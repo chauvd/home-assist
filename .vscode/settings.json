@@ -1,0 +1,13 @@
+{
+  "js/ts.tsdk.path": "node_modules/typescript/lib",
+  "eslint.workingDirectories": [{ "mode": "auto" }],
+  "prettier.requireConfig": true,
+  "files.watcherExclude": {
+    "**/.nx/**": true,
+    "**/dist/**": true,
+    "**/runtime/**": true
+  },
+  "git.openRepositoryInParentFolders": "never",
+  "git.autoRepositoryDetection": "subFolders",
+  "git.autofetch": true
+}

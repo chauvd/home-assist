@@ -1,0 +1,11 @@
+{
+  "singleQuote": true,
+  "trailingComma": "all",
+  "endOfLine": "lf",
+  "overrides": [
+    {
+      "files": ["*.bat", "*.cmd"],
+      "options": { "endOfLine": "crlf" }
+    }
+  ]
+}

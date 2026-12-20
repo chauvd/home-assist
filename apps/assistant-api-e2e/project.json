@@ -1,0 +1,23 @@
+{
+  "name": "assistant-api-e2e",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "implicitDependencies": [
+    "assistant-api"
+  ],
+  "targets": {
+    "e2e": {
+      "command": "jest --passWithNoTests",
+      "outputs": [
+        "{workspaceRoot}/coverage/{e2eProjectRoot}"
+      ],
+      "dependsOn": [
+        "assistant-api:build",
+        "assistant-api:serve"
+      ],
+      "options": {
+        "cwd": "apps/assistant-api-e2e"
+      }
+    }
+  }
+}

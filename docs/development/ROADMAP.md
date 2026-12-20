@@ -1,0 +1,1003 @@
+# Home Assist — Implementation Roadmap
+
+## 1. Purpose
+
+This document defines the phased implementation plan for Home Assist, from initial local development through deployment to dedicated home lab infrastructure.
+
+It is the authoritative source for:
+
+- Implementation priorities.
+- Development phases.
+- Feature dependencies.
+- Deliverables.
+- Acceptance criteria.
+- Implementation progress.
+- Technical blockers.
+- Outstanding architectural decisions.
+- Deferred capabilities.
+
+The roadmap is a living document and must be maintained alongside implementation.
+
+Refer to the [root README](../../README.md) for the project overview and [AGENTS.md](../../AGENTS.md) for repository-wide engineering instructions.
+
+## 2. Development Objectives
+
+The initial development effort focuses on establishing a functional, secure, local-first home assistant capable of interacting with household devices through natural language.
+
+The platform will initially operate on a Windows development workstation using Docker Desktop and a native Ollama installation.
+
+The workstation will also act as the initial assistant satellite, providing microphone, camera, speaker, and display capabilities.
+
+The architecture must support eventual migration to dedicated Linux-based home lab infrastructure without requiring substantial application redesign.
+
+### Primary Objectives
+
+- Establish a stable and maintainable development workspace.
+- Deploy Home Assistant and supporting infrastructure locally.
+- Integrate existing Leviton smart switches and dimmers.
+- Establish local AI inference through Ollama.
+- Implement local speech recognition and synthesis.
+- Develop a custom conversational agent.
+- Implement secure and deterministic device interaction.
+- Develop a browser-based assistant satellite.
+- Introduce multimodal and hands-free interaction.
+- Prepare the platform for dedicated home lab deployment.
+
+### Initial Non-Goals
+
+The following are not required for the initial local development MVP:
+
+- Kubernetes.
+- Multi-node high availability.
+- Distributed AI inference.
+- Custom hardware manufacturing.
+- Mobile application development.
+- Autonomous security system operation.
+- Cloud-based AI inference.
+- Google Nest implementation.
+- UniFi implementation.
+- Continuous audio or video recording.
+- Advanced household personalization.
+
+These capabilities may be reconsidered through subsequent roadmap revisions.
+
+## 3. Roadmap Management
+
+### 3.1 Status Definitions
+
+| Status | Description |
+|---|---|
+| Not Started | Work has not begun. |
+| In Progress | Implementation is actively underway. |
+| Blocked | Progress depends on an unresolved issue or dependency. |
+| In Review | Implementation is complete but requires validation or review. |
+| Complete | Acceptance criteria have been satisfied and verified. |
+| Deferred | Implementation has intentionally been postponed. |
+| Cancelled | The capability is no longer planned. |
+
+Task completion is represented using Markdown checkboxes.
+
+- `[ ]` — Outstanding.
+- `[x]` — Completed and verified.
+
+A task must not be marked complete solely because code has been generated.
+
+### 3.2 Roadmap Maintenance
+
+The roadmap must be reviewed before beginning implementation and updated as part of each relevant change.
+
+Updates should include:
+
+- Completed tasks.
+- Current phase status.
+- Newly discovered dependencies.
+- Technical blockers.
+- Changes to acceptance criteria.
+- Deferred work.
+- Relevant architectural decisions.
+- Actual validation results.
+
+New tasks may be introduced when they are necessary to satisfy existing objectives.
+
+Material changes to scope, architecture, security, infrastructure, or implementation priorities require explicit approval.
+
+Completed phases should remain in the document to preserve implementation history.
+
+### 3.3 Current Focus
+
+| Attribute | Value |
+|---|---|
+| Current phase | Phase 0 — Repository Bootstrap |
+| Current milestone | M0 — Development Foundation |
+| Overall status | In Progress |
+| Development environment | Windows / Docker Desktop |
+| Production target | Linux home lab |
+| Initial device integration | Leviton |
+| Initial satellite | Windows workstation / browser |
+| Last reviewed | 2026-12-20 |
+
+See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
+
+## 4. Milestone Overview
+
+| Milestone | Description | Required phases | Status |
+|---|---|---|---|
+| M0 | Stable development foundation | 0–1 | In Progress |
+| M1 | Operational home automation | 2–3 | Not Started |
+| M2 | Local AI and speech infrastructure | 4–5 | Not Started |
+| M3 | Secure conversational agent | 6–7 | Not Started |
+| M4 | Voice-controlled lighting MVP | 8–9 | Not Started |
+| M5 | Multimodal and hands-free assistant | 10–11 | Not Started |
+| M6 | Persistent and resilient assistant | 12–13 | Not Started |
+| M7 | Home lab deployment readiness | 14 | Not Started |
+| M8 | Expanded household ecosystem | 15+ | Deferred |
+
+## 5. Phase Overview
+
+| Phase | Description | Status |
+|---:|---|---|
+| 0 | Repository bootstrap and engineering foundation | In Progress |
+| 1 | Local container infrastructure | Not Started |
+| 2 | Home Assistant deployment | Not Started |
+| 3 | Leviton device integration | Not Started |
+| 4 | Ollama and local AI integration | Not Started |
+| 5 | Local speech processing infrastructure | Not Started |
+| 6 | Assistant API foundation | Not Started |
+| 7 | Agent orchestration and secure device tools | Not Started |
+| 8 | Assistant Web and browser satellite | Not Started |
+| 9 | End-to-end voice interaction | Not Started |
+| 10 | Multimodal vision capabilities | Not Started |
+| 11 | Wake word and hands-free interaction | Not Started |
+| 12 | Persistence and contextual memory | Not Started |
+| 13 | Observability, security, and operational hardening | Not Started |
+| 14 | Home lab deployment preparation | Not Started |
+| 15 | Google Nest integration | Deferred |
+| 16 | UniFi integration | Deferred |
+| 17 | Dedicated assistant satellites | Deferred |
+| 18 | Advanced household intelligence | Deferred |
+
+The detailed plan currently extends through Phase 13. Its acceptance criteria and completion gate remain to be defined. Phases 14–18 are listed here at overview level.
+
+Independent tasks may be implemented in parallel when dependencies are satisfied and doing so does not compromise security or architectural consistency.
+
+---
+
+## Phase 0 — Repository Bootstrap and Engineering Foundation
+
+**Status:** In Progress
+
+**Milestone:** M0
+
+**Dependencies:** None
+
+### Objective
+
+Establish a stable, reproducible, and maintainable Nx development workspace.
+
+### Deliverables
+
+#### Repository
+
+- [ ] Verify Git repository initialization.
+- [x] Establish root `README.md`.
+- [x] Establish root `AGENTS.md`.
+- [x] Establish `docs/development/ROADMAP.md`.
+- [x] Establish documentation directory conventions with [library](../libs/README.md), [infrastructure](../infrastructure/README.md) and [deployment](../deployment/README.md) guides under `docs/`.
+- [ ] Configure `.gitignore`.
+- [ ] Ensure secrets and generated runtime files are excluded from Git.
+
+#### Development Toolchain
+
+- [ ] Verify installed Node.js version.
+- [ ] Select and document the supported Node.js runtime.
+- [ ] Pin the pnpm version.
+- [ ] Verify Nx package version alignment.
+- [ ] Resolve TypeScript peer dependency compatibility.
+- [ ] Review approved dependency build scripts.
+- [ ] Verify dependency supply-chain policies.
+- [ ] Review deprecated dependencies.
+- [ ] Perform an initial dependency vulnerability audit.
+- [ ] Enable strict peer dependency validation where compatible.
+
+#### Applications
+
+- [ ] Generate the NestJS Assistant API.
+- [ ] Generate the React and Vite Assistant Web.
+- [ ] Configure React Router.
+- [ ] Configure ESLint.
+- [ ] Configure Prettier.
+- [ ] Configure strict TypeScript.
+- [ ] Configure Vitest.
+- [ ] Verify NestJS decorator metadata support in tests.
+- [ ] Configure Playwright.
+- [ ] Establish initial Nx project tags.
+- [ ] Configure architectural module boundaries.
+
+#### Architecture Documentation
+
+- [x] Document the system architecture.
+- [x] Document the voice processing architecture.
+- [x] Document the agent execution architecture.
+- [x] Establish ADR conventions.
+- [ ] Record initial architectural decisions.
+- [x] Establish initial security and privacy requirements.
+
+### Verification notes
+
+- Reviewed the [architecture and privacy requirements](../../README.md), [agent execution rules](../../AGENTS.md#13-agent-architecture), [development guide](README.md) and [ADR template](../adr/README.md#template). Checked relative documentation links and Markdown fences.
+- Git discovery resolves to the parent directory. Confirm repository ownership before relying on affected-project validation.
+
+### Acceptance Criteria
+
+- Dependencies install successfully using the committed lockfile.
+- No unresolved incompatible peer dependencies remain.
+- Nx discovers all expected projects.
+- Existing application build targets succeed.
+- Existing lint targets succeed.
+- Existing unit test targets succeed.
+- TypeScript validation succeeds.
+- Repository instructions and development documentation are available.
+- The workspace can be reproduced without undocumented manual changes.
+
+### Completion Gate
+
+The development workspace is ready for infrastructure and application implementation.
+
+---
+
+## Phase 1 — Local Container Infrastructure
+
+**Status:** Not Started
+
+**Milestone:** M0
+
+**Dependencies:** Phase 0
+
+### Objective
+
+Establish a portable Docker Compose development environment.
+
+### Deliverables
+
+- [ ] Establish root `compose.yaml`.
+- [ ] Establish local development Compose overrides where required.
+- [ ] Establish `.env.example`.
+- [ ] Document environment variable requirements.
+- [ ] Configure internal Docker networking.
+- [ ] Configure persistent storage conventions.
+- [ ] Establish container image versioning conventions.
+- [ ] Establish container health check conventions.
+- [ ] Configure application development containers.
+- [ ] Support frontend and backend development workflows.
+- [ ] Document host-based development alternatives.
+- [ ] Establish PowerShell development scripts where beneficial.
+- [ ] Document service startup and shutdown procedures.
+- [ ] Document Docker Desktop networking limitations.
+- [ ] Establish safe container and volume management procedures.
+
+### Acceptance Criteria
+
+- Docker Compose configuration validates successfully.
+- The development environment can be started using documented commands.
+- Application services can communicate over the internal Docker network.
+- Internal infrastructure ports are not unnecessarily exposed.
+- Persistent data survives ordinary container restarts.
+- No credentials are committed to source control.
+- Development workflows support Windows.
+- The deployment structure remains portable to Linux.
+
+### Completion Gate
+
+A reproducible local infrastructure foundation exists for subsequent services.
+
+---
+
+## Phase 2 — Home Assistant Deployment
+
+**Status:** Not Started
+
+**Milestone:** M1
+
+**Dependencies:** Phase 1
+
+### Objective
+
+Deploy Home Assistant as the independent household automation and device integration platform.
+
+### Deliverables
+
+- [ ] Deploy Home Assistant Container.
+- [ ] Configure persistent Home Assistant storage.
+- [ ] Separate version-controlled configuration from runtime state.
+- [ ] Configure timezone.
+- [ ] Establish initial Home Assistant administration.
+- [ ] Document initial onboarding.
+- [ ] Document credential management.
+- [ ] Document Home Assistant REST API access.
+- [ ] Document Home Assistant WebSocket API access.
+- [ ] Verify authenticated API connectivity.
+- [ ] Verify entity state retrieval.
+- [ ] Verify Home Assistant event subscriptions.
+- [ ] Establish initial backup and recovery procedures.
+- [ ] Document Docker Desktop device discovery limitations.
+
+### Acceptance Criteria
+
+- Home Assistant is accessible from the development workstation.
+- Home Assistant configuration persists across container restarts.
+- Authenticated REST and WebSocket communication is verified.
+- Home Assistant remains operational independently of the custom assistant.
+- Runtime credentials and authentication state are excluded from Git.
+- Backup and recovery procedures are documented.
+
+### Completion Gate
+
+Home Assistant is operational and available as the authoritative device integration platform.
+
+---
+
+## Phase 3 — Leviton Device Integration
+
+**Status:** Not Started
+
+**Milestone:** M1
+
+**Dependencies:** Phase 2
+
+### Objective
+
+Integrate existing or newly installed Leviton smart switches and dimmers into Home Assistant.
+
+### Deliverables
+
+#### Integration Assessment
+
+- [ ] Inventory Leviton device models.
+- [ ] Identify device firmware versions.
+- [ ] Identify supported communication protocols.
+- [ ] Determine Matter compatibility.
+- [ ] Determine vendor cloud integration compatibility.
+- [ ] Document local and cloud-dependent control options.
+- [ ] Select the initial integration approach.
+
+#### Device Configuration
+
+- [ ] Configure the selected Home Assistant integration.
+- [ ] Discover or import supported devices.
+- [ ] Establish consistent entity naming conventions.
+- [ ] Organize devices into Home Assistant areas.
+- [ ] Classify devices according to their physical function.
+- [ ] Identify approved lighting entities.
+- [ ] Establish representative lighting scenes.
+
+#### Validation
+
+- [ ] Verify device state retrieval.
+- [ ] Verify on and off control.
+- [ ] Verify dimming control.
+- [ ] Verify physical switch state synchronization.
+- [ ] Verify state change events.
+- [ ] Evaluate internet outage behaviour where practical.
+- [ ] Document observed integration limitations.
+
+### Acceptance Criteria
+
+- At least one representative Leviton lighting device is available through Home Assistant.
+- Device state can be retrieved reliably.
+- Approved lighting devices can be controlled manually through Home Assistant.
+- Dimming functionality is verified where supported.
+- Device entities are explicitly classified.
+- Local versus cloud dependencies are documented.
+- Physical device validation is performed with explicit user approval.
+
+### Completion Gate
+
+Home Assistant can reliably control an approved lighting device.
+
+### Fallback
+
+If Matter commissioning is incompatible with the Windows development environment, document the limitation and use an approved supported alternative.
+
+Matter commissioning may be deferred until Linux home lab deployment.
+
+---
+
+## Phase 4 — Ollama and Local AI Integration
+
+**Status:** Not Started
+
+**Milestone:** M2
+
+**Dependencies:** Phase 1
+
+### Objective
+
+Establish configurable local language model inference using the existing native Ollama installation.
+
+### Deliverables
+
+- [ ] Verify the existing Ollama installation.
+- [ ] Inventory installed models.
+- [ ] Document available inference hardware.
+- [ ] Establish container-to-host connectivity.
+- [ ] Restrict Ollama network exposure.
+- [ ] Establish configurable model identifiers.
+- [ ] Define language model provider contracts.
+- [ ] Implement an Ollama provider adapter.
+- [ ] Implement provider health checks.
+- [ ] Support basic conversational requests.
+- [ ] Support streaming responses.
+- [ ] Support cancellation.
+- [ ] Evaluate structured output support.
+- [ ] Evaluate tool-calling support.
+- [ ] Implement response validation.
+- [ ] Establish inference timeout and concurrency limits.
+- [ ] Document model selection criteria.
+- [ ] Establish mocked provider tests.
+
+### Acceptance Criteria
+
+- Containerized applications can communicate with the native Ollama instance.
+- Ollama is not publicly exposed.
+- Model identifiers are configurable.
+- A conversational request can be completed locally.
+- Streaming and cancellation behaviour are verified.
+- Provider failures are handled predictably.
+- Unit tests do not require live Ollama inference.
+
+### Completion Gate
+
+The platform can perform local language model inference through a replaceable provider interface.
+
+---
+
+## Phase 5 — Local Speech Processing Infrastructure
+
+**Status:** Not Started
+
+**Milestone:** M2
+
+**Dependencies:** Phase 1
+
+### Objective
+
+Establish local speech recognition and speech synthesis services.
+
+### Deliverables
+
+#### Speech-to-Text
+
+- [ ] Deploy a Wyoming-compatible Faster Whisper service.
+- [ ] Configure speech recognition models.
+- [ ] Configure supported languages.
+- [ ] Establish persistent model storage.
+- [ ] Define speech-to-text provider contracts.
+- [ ] Implement a Wyoming speech recognition adapter.
+- [ ] Validate supported audio formats.
+- [ ] Establish audio conversion requirements.
+- [ ] Verify transcription using prerecorded audio fixtures.
+
+#### Text-to-Speech
+
+- [ ] Deploy a Wyoming-compatible Piper service.
+- [ ] Configure an initial voice.
+- [ ] Establish persistent voice model storage.
+- [ ] Define text-to-speech provider contracts.
+- [ ] Implement a Wyoming speech synthesis adapter.
+- [ ] Verify generated audio output.
+- [ ] Document supported audio formats.
+
+#### Operational Requirements
+
+- [ ] Configure service health checks.
+- [ ] Establish processing timeouts.
+- [ ] Establish audio payload limits.
+- [ ] Support cancellation where applicable.
+- [ ] Document CPU and memory requirements.
+- [ ] Establish speech service integration tests.
+
+### Acceptance Criteria
+
+- A prerecorded audio fixture can be transcribed locally.
+- A text response can be synthesized into playable audio locally.
+- Speech processing does not require an external cloud service.
+- Service failures produce meaningful application errors.
+- Audio payload limits are enforced.
+- Raw audio is not persisted by default.
+
+### Completion Gate
+
+Local speech recognition and synthesis are available through defined provider interfaces.
+
+---
+
+## Phase 6 — Assistant API Foundation
+
+**Status:** Not Started
+
+**Milestone:** M3
+
+**Dependencies:** Phases 0–2
+
+### Objective
+
+Establish the trusted NestJS backend and application composition layer.
+
+### Deliverables
+
+- [ ] Establish application module organization.
+- [ ] Configure typed environment validation.
+- [ ] Establish application configuration conventions.
+- [ ] Establish API request and response conventions.
+- [ ] Establish runtime input validation.
+- [ ] Configure structured error handling.
+- [ ] Configure structured logging.
+- [ ] Establish correlation identifiers.
+- [ ] Implement application health endpoints.
+- [ ] Implement dependency health reporting.
+- [ ] Establish shared browser-compatible contracts.
+- [ ] Establish Home Assistant provider contracts.
+- [ ] Implement Home Assistant REST integration.
+- [ ] Implement Home Assistant WebSocket integration.
+- [ ] Implement entity state retrieval.
+- [ ] Implement area resolution.
+- [ ] Establish real-time communication contracts.
+- [ ] Establish graceful shutdown behaviour.
+- [ ] Establish the initial client authentication approach.
+- [ ] Configure backend authorization foundations.
+- [ ] Establish API unit and integration tests.
+
+### Acceptance Criteria
+
+- The Assistant API starts successfully in the development environment.
+- Required configuration is validated at startup.
+- Application and dependency health can be inspected.
+- Home Assistant connectivity can be verified.
+- Entity information can be retrieved through controlled application interfaces.
+- Privileged credentials remain backend-only.
+- Authentication and authorization requirements are established before device mutation endpoints are exposed.
+- Relevant automated tests pass.
+
+### Completion Gate
+
+The trusted application backend is ready to host conversational and device interaction capabilities.
+
+---
+
+## Phase 7 — Agent Orchestration and Secure Device Tools
+
+**Status:** Not Started
+
+**Milestone:** M3
+
+**Dependencies:** Phases 3, 4, and 6
+
+### Objective
+
+Implement a custom conversational agent with controlled access to household automation.
+
+### Deliverables
+
+#### Agent Foundation
+
+- [ ] Define agent request and response contracts.
+- [ ] Establish conversation session handling.
+- [ ] Establish prompt management conventions.
+- [ ] Establish intent routing.
+- [ ] Support general conversational requests.
+- [ ] Support deterministic Home Assistant command handling.
+- [ ] Establish structured tool invocation.
+- [ ] Implement a tool registry.
+- [ ] Implement tool input validation.
+- [ ] Implement bounded tool execution.
+- [ ] Implement cancellation.
+- [ ] Implement agent execution limits.
+
+#### Authorization
+
+- [ ] Define device authorization policies.
+- [ ] Establish explicit entity allowlists.
+- [ ] Establish device classification requirements.
+- [ ] Implement deny-by-default handling.
+- [ ] Establish service and entity operation restrictions.
+- [ ] Implement policy evaluation before execution.
+- [ ] Establish confirmation requirements for future sensitive actions.
+- [ ] Establish audit event contracts.
+- [ ] Test prompt injection and authorization bypass scenarios.
+
+#### Initial Tools
+
+- [ ] List approved entities.
+- [ ] Retrieve approved entity state.
+- [ ] Retrieve Home Assistant areas.
+- [ ] Turn approved lighting entities on.
+- [ ] Turn approved lighting entities off.
+- [ ] Adjust approved lighting brightness.
+- [ ] Activate approved lighting scenes.
+- [ ] Verify resulting device state where practical.
+
+#### Agent Reliability
+
+- [ ] Handle invalid tool arguments.
+- [ ] Handle unknown entities.
+- [ ] Handle ambiguous device references.
+- [ ] Handle unavailable devices.
+- [ ] Handle denied operations.
+- [ ] Handle unavailable AI providers.
+- [ ] Prevent uncontrolled agent loops.
+- [ ] Distinguish requested, executed, and verified actions.
+
+### Acceptance Criteria
+
+- Text-based requests can be processed through the agent.
+- Approved lighting commands can be executed through validated tools.
+- Unauthorized entities and operations are rejected.
+- The language model cannot bypass authorization policies.
+- Deterministic Home Assistant command paths enforce equivalent authorization.
+- The agent does not expose arbitrary service execution.
+- Device action results are reported accurately.
+- Automated tests do not interact with physical household devices.
+- Security-sensitive policy tests pass.
+
+### Completion Gate
+
+A secure text-based conversational agent can interact with approved lighting entities.
+
+---
+
+## Phase 8 — Assistant Web and Browser Satellite
+
+**Status:** Not Started
+
+**Milestone:** M4
+
+**Dependencies:** Phase 6
+
+### Objective
+
+Develop the initial user-facing assistant application and browser-based satellite.
+
+### Deliverables
+
+#### Application Foundation
+
+- [ ] Establish application layout.
+- [ ] Establish React Router navigation.
+- [ ] Establish dashboard layout.
+- [ ] Establish fullscreen satellite layout.
+- [ ] Establish settings layout.
+- [ ] Establish API client contracts.
+- [ ] Establish client authentication.
+- [ ] Establish connection state management.
+- [ ] Establish application error handling.
+- [ ] Establish accessible interface conventions.
+
+#### Initial Routes
+
+- [ ] `/`
+- [ ] `/assistant`
+- [ ] `/satellite`
+- [ ] `/settings`
+- [ ] `/settings/media`
+- [ ] `/admin/diagnostics`
+
+#### Conversational Interface
+
+- [ ] Implement text input.
+- [ ] Implement conversational transcripts.
+- [ ] Implement streaming response rendering.
+- [ ] Implement cancellation.
+- [ ] Implement connection recovery.
+- [ ] Implement processing indicators.
+- [ ] Implement error presentation.
+
+#### Media Device Management
+
+- [ ] Enumerate available microphones.
+- [ ] Enumerate available speakers where supported.
+- [ ] Enumerate available cameras.
+- [ ] Implement device selection.
+- [ ] Implement microphone permission handling.
+- [ ] Implement camera permission handling.
+- [ ] Implement microphone testing.
+- [ ] Implement audio playback testing.
+- [ ] Implement visible media activation indicators.
+- [ ] Implement media resource cleanup.
+
+#### Testing
+
+- [ ] Establish React component tests.
+- [ ] Establish mocked API tests.
+- [ ] Establish Playwright navigation tests.
+- [ ] Establish simulated media permission tests.
+- [ ] Establish connection failure tests.
+
+### Acceptance Criteria
+
+- The web application can communicate with the Assistant API.
+- Text-based conversations are functional.
+- Users can select available media devices.
+- Media permission denial is handled gracefully.
+- Microphone and camera activation are visible.
+- Long-lived assistant sessions survive appropriate route transitions.
+- Privileged backend credentials are not exposed to the browser.
+- Relevant frontend and browser tests pass.
+
+### Completion Gate
+
+The Windows workstation can function as an interactive browser-based assistant satellite.
+
+---
+
+## Phase 9 — End-to-End Voice Interaction
+
+**Status:** Not Started
+
+**Milestone:** M4
+
+**Dependencies:** Phases 5, 7, and 8
+
+### Objective
+
+Deliver the initial voice-controlled home automation MVP.
+
+### Deliverables
+
+- [ ] Implement push-to-talk activation.
+- [ ] Implement microphone audio capture.
+- [ ] Implement supported audio encoding or conversion.
+- [ ] Implement bounded audio transfer.
+- [ ] Integrate speech-to-text processing.
+- [ ] Display recognized speech.
+- [ ] Route transcribed commands through the agent.
+- [ ] Execute approved Home Assistant tools.
+- [ ] Verify device action results.
+- [ ] Generate conversational responses.
+- [ ] Integrate text-to-speech processing.
+- [ ] Implement browser audio playback.
+- [ ] Implement cancellation throughout the voice pipeline.
+- [ ] Establish listening, processing, and speaking states.
+- [ ] Handle microphone and speech service failures.
+- [ ] Handle unavailable AI inference.
+- [ ] Handle unavailable Home Assistant connectivity.
+- [ ] Establish end-to-end voice tests using prerecorded audio.
+- [ ] Establish opt-in physical device validation.
+- [ ] Establish initial voice processing latency measurements.
+
+### MVP Acceptance Scenario
+
+The user opens the Assistant Web application and activates push-to-talk.
+
+The user speaks:
+
+> Turn on the kitchen lights and dim them to fifty percent.
+
+The system:
+
+1. Captures microphone audio.
+2. Transcribes the audio locally.
+3. Resolves the requested lighting entity.
+4. Validates the requested action.
+5. Authorizes the entity and operation.
+6. Executes the command through Home Assistant.
+7. Verifies the resulting device state where practical.
+8. Generates an appropriate response.
+9. Synthesizes the response locally.
+10. Plays the response through the workstation speaker.
+11. Displays the conversation and execution outcome.
+
+### Acceptance Criteria
+
+- The complete voice pipeline operates locally.
+- At least one approved Leviton lighting entity can be controlled by voice.
+- Unauthorized operations are rejected.
+- Device action outcomes are represented accurately.
+- Audio is not retained by default.
+- Failures produce meaningful user feedback.
+- Manual Home Assistant control remains available when the custom assistant fails.
+- The deterministic test suite passes.
+- Physical device validation is explicitly authorized and recorded.
+
+### Completion Gate
+
+**M4 — Voice-Controlled Lighting MVP**
+
+The initial local development MVP is operational.
+
+---
+
+## Phase 10 — Multimodal Vision Capabilities
+
+**Status:** Not Started
+
+**Milestone:** M5
+
+**Dependencies:** Phases 4, 6, and 8
+
+### Objective
+
+Enable explicit user-requested visual interaction using locally hosted multimodal models.
+
+### Deliverables
+
+- [ ] Evaluate compatible Ollama vision models.
+- [ ] Define vision provider contracts.
+- [ ] Implement a vision provider adapter.
+- [ ] Implement explicit webcam activation.
+- [ ] Implement single-image capture.
+- [ ] Implement image preview.
+- [ ] Implement image format validation.
+- [ ] Implement image size limits.
+- [ ] Implement local image analysis.
+- [ ] Integrate image context into conversations.
+- [ ] Support cancellation.
+- [ ] Establish camera privacy controls.
+- [ ] Establish image processing tests.
+- [ ] Document model and hardware limitations.
+
+### Acceptance Criteria
+
+- Users can explicitly capture an image from the workstation camera.
+- Images can be analyzed by a local multimodal model.
+- Camera activation is clearly indicated.
+- Images are not retained by default.
+- Images are not transmitted to external services.
+- Unsupported models and formats are handled gracefully.
+
+### Completion Gate
+
+The assistant supports user-initiated local visual understanding.
+
+---
+
+## Phase 11 — Wake Word and Hands-Free Interaction
+
+**Status:** Not Started
+
+**Milestone:** M5
+
+**Dependencies:** Phase 9
+
+### Objective
+
+Introduce hands-free assistant activation without compromising privacy.
+
+### Deliverables
+
+- [ ] Evaluate openWakeWord.
+- [ ] Evaluate browser-based wake word processing.
+- [ ] Evaluate native satellite requirements.
+- [ ] Document browser background execution limitations.
+- [ ] Select an appropriate wake word architecture.
+- [ ] Establish explicit user opt-in.
+- [ ] Implement wake word activation.
+- [ ] Implement voice activity detection.
+- [ ] Implement listening timeouts.
+- [ ] Implement silence detection.
+- [ ] Implement microphone mute controls.
+- [ ] Implement activation indicators.
+- [ ] Implement false activation handling.
+- [ ] Evaluate acoustic echo cancellation.
+- [ ] Evaluate interruption and barge-in behaviour.
+- [ ] Establish wake word evaluation fixtures.
+
+### Acceptance Criteria
+
+- Hands-free interaction requires explicit enablement.
+- Wake word processing occurs locally.
+- Continuous audio recording is not enabled.
+- Audio is not continuously transmitted to remote services.
+- Users can disable listening immediately.
+- Wake word activation and microphone state are visible.
+- False activations and background execution limitations are documented.
+
+### Completion Gate
+
+The assistant supports privacy-conscious hands-free activation.
+
+---
+
+## Phase 12 — Persistence and Contextual Memory
+
+**Status:** Not Started
+
+**Milestone:** M6
+
+**Dependencies:** Phases 6–9
+
+### Objective
+
+Introduce persistent application state and explicitly authorized assistant memory.
+
+### Deliverables
+
+- [ ] Define persistence requirements.
+- [ ] Select a PostgreSQL data access approach.
+- [ ] Deploy PostgreSQL.
+- [ ] Configure persistent database storage.
+- [ ] Establish database migrations.
+- [ ] Establish repository interfaces.
+- [ ] Implement user preferences.
+- [ ] Implement satellite configuration persistence.
+- [ ] Implement authorized entity mapping persistence.
+- [ ] Implement audit event persistence.
+- [ ] Implement optional conversation history.
+- [ ] Define assistant memory semantics.
+- [ ] Implement explicitly retained contextual memory.
+- [ ] Establish retention policies.
+- [ ] Implement data deletion mechanisms.
+- [ ] Establish backup and restore procedures.
+- [ ] Establish database integration tests.
+
+### Acceptance Criteria
+
+- Application state persists across service restarts.
+- Database migrations are reproducible.
+- Sensitive data retention is configurable.
+- Conversation history and long-term memory are not enabled without appropriate configuration.
+- Users can remove retained assistant data.
+- Home Assistant remains authoritative for device state.
+- Database integration tests use isolated infrastructure.
+
+### Completion Gate
+
+The assistant can retain authorized preferences, configuration, and contextual information.
+
+---
+
+## Phase 13 — Observability, Security, and Operational Hardening
+
+**Status:** Not Started
+
+**Milestone:** M6
+
+**Dependencies:** Phases 6–9
+
+### Objective
+
+Prepare the local platform for reliable continuous operation.
+
+Security and reliability requirements apply throughout earlier phases. This phase consolidates and validates operational hardening rather than introducing security for the first time.
+
+### Deliverables
+
+#### Observability
+
+- [ ] Establish OpenTelemetry instrumentation.
+- [ ] Implement request tracing.
+- [ ] Implement provider dependency tracing.
+- [ ] Implement inference duration measurements.
+- [ ] Implement speech processing measurements.
+- [ ] Implement tool execution measurements.
+- [ ] Implement service availability reporting.
+- [ ] Establish operational dashboards.
+- [ ] Establish log retention policies.
+- [ ] Verify sensitive data exclusion from telemetry.
+
+#### Security
+
+- [ ] Establish a documented threat model.
+- [ ] Review authentication mechanisms.
+- [ ] Review authorization policies.
+- [ ] Review agent prompt injection protections.
+- [ ] Review physical device execution boundaries.
+- [ ] Review credential storage.
+- [ ] Review container permissions.
+- [ ] Review published network ports.
+- [ ] Review dependency vulnerabilities.
+- [ ] Review media privacy controls.
+- [ ] Establish production HTTPS requirements.
+- [ ] Establish security audit procedures.
+
+#### Reliability
+
+- [ ] Validate service restart behaviour.
+- [ ] Validate dependency outage handling.
+- [ ] Validate AI inference failure handling.
+- [ ] Validate speech service failure handling.
+- [ ] Validate Home Assistant independence.
+- [ ] Validate graceful shutdown.
+- [ ] Validate resource cleanup.
+- [ ] Establish resource utilization baselines.
+- [ ] Establish backup procedures.
+- [ ] Perform backup restoration exercises.
