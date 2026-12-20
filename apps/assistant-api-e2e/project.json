@@ -2,6 +2,7 @@
   "name": "assistant-api-e2e",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
+  "tags": ["platform:server", "type:e2e"],
   "implicitDependencies": [
     "assistant-api"
   ],

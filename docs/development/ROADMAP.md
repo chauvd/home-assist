@@ -136,7 +136,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 
 | Phase | Description | Status |
 |---:|---|---|
-| 0 | Repository bootstrap and engineering foundation | In Progress |
+| 0 | Repository bootstrap and engineering foundation | In Review |
 | 1 | Local container infrastructure | Not Started |
 | 2 | Home Assistant deployment | Not Started |
 | 3 | Leviton device integration | Not Started |
@@ -164,7 +164,7 @@ Independent tasks may be implemented in parallel when dependencies are satisfied
 
 ## Phase 0 — Repository Bootstrap and Engineering Foundation
 
-**Status:** In Progress
+**Status:** In Review
 
 **Milestone:** M0
 
@@ -178,40 +178,40 @@ Establish a stable, reproducible, and maintainable Nx development workspace.
 
 #### Repository
 
-- [ ] Verify Git repository initialization.
+- [x] Verify Git repository initialization.
 - [x] Establish root `README.md`.
 - [x] Establish root `AGENTS.md`.
 - [x] Establish `docs/development/ROADMAP.md`.
 - [x] Establish documentation directory conventions with [library](../libs/README.md), [infrastructure](../infrastructure/README.md) and [deployment](../deployment/README.md) guides under `docs/`.
-- [ ] Configure `.gitignore`.
-- [ ] Ensure secrets and generated runtime files are excluded from Git.
+- [x] Configure `.gitignore`.
+- [x] Ensure secrets and generated runtime files are excluded from Git.
 
 #### Development Toolchain
 
-- [ ] Verify installed Node.js version.
-- [ ] Select and document the supported Node.js runtime.
-- [ ] Pin the pnpm version.
-- [ ] Verify Nx package version alignment.
-- [ ] Resolve TypeScript peer dependency compatibility.
-- [ ] Review approved dependency build scripts.
-- [ ] Verify dependency supply-chain policies.
-- [ ] Review deprecated dependencies.
-- [ ] Perform an initial dependency vulnerability audit.
-- [ ] Enable strict peer dependency validation where compatible.
+- [x] Verify installed Node.js version.
+- [x] Select and document the supported Node.js runtime.
+- [x] Pin the pnpm version.
+- [x] Verify Nx package version alignment.
+- [x] Resolve TypeScript peer dependency compatibility.
+- [x] Review approved dependency build scripts.
+- [x] Verify dependency supply-chain policies.
+- [x] Review deprecated dependencies.
+- [x] Perform an initial dependency vulnerability audit.
+- [x] Enable strict peer dependency validation where compatible.
 
 #### Applications
 
-- [ ] Generate the NestJS Assistant API.
-- [ ] Generate the React and Vite Assistant Web.
-- [ ] Configure React Router.
-- [ ] Configure ESLint.
-- [ ] Configure Prettier.
-- [ ] Configure strict TypeScript.
-- [ ] Configure Vitest.
-- [ ] Verify NestJS decorator metadata support in tests.
-- [ ] Configure Playwright.
-- [ ] Establish initial Nx project tags.
-- [ ] Configure architectural module boundaries.
+- [x] Generate the NestJS Assistant API.
+- [x] Generate the React and Vite Assistant Web.
+- [x] Configure React Router.
+- [x] Configure ESLint.
+- [x] Configure Prettier.
+- [x] Configure strict TypeScript.
+- [x] Configure Vitest.
+- [x] Verify NestJS decorator metadata support in tests.
+- [x] Configure Playwright.
+- [x] Establish initial Nx project tags.
+- [x] Configure architectural module boundaries.
 
 #### Architecture Documentation
 
@@ -219,13 +219,21 @@ Establish a stable, reproducible, and maintainable Nx development workspace.
 - [x] Document the voice processing architecture.
 - [x] Document the agent execution architecture.
 - [x] Establish ADR conventions.
-- [ ] Record initial architectural decisions.
+- [x] Record [initial architectural decisions](../adr/README.md#bootstrap-decisions).
 - [x] Establish initial security and privacy requirements.
 
 ### Verification notes
 
+- ADR-0001 through ADR-0003 document the workspace, application boundaries and Home Assistant ownership. All Phase 0 tasks are checked. Reproducing the workspace from a clean checkout remains the final acceptance check.
+- Reviewed both scripts allowed by [pnpm workspace policy](../../pnpm-workspace.yaml). Nx 24.1.1 checks platform support and can update the Nx Cloud client when configured. `@parcel/watcher` 2.6.0 runs `node-gyp rebuild` only when a source build is explicitly requested.
 - Reviewed the [architecture and privacy requirements](../../README.md), [agent execution rules](../../AGENTS.md#13-agent-architecture), [development guide](README.md) and [ADR template](../adr/README.md#template). Checked relative documentation links and Markdown fences.
-- Git discovery resolves to the parent directory. Confirm repository ownership before relying on affected-project validation.
+- Git resolves to the Home Assist repository root. `node scripts/check-workspace.mjs` passed the pnpm pin and ignore checks. `git ls-files -ci --exclude-standard` found no tracked files matching ignore rules.
+- Node.js 26.15.1 is installed. The workspace pins pnpm 12.30.1 and enables strict peer validation. Nx and all direct Nx plugins match 24.1.1.
+- Reviewed eight lockfile deprecations across `glob` (three versions), `inflight`, `memfs`, `node-abort-controller`, `uuid` and `whatwg-encoding`.
+- `pnpm audit` reported 25 vulnerabilities (1 critical, 8 high, 15 moderate, 1 low). Remediation remains open. Prioritize the critical finding in `websocket-driver`.
+- Local Nx discovered all four projects. All nine uncached lint, typecheck and build tasks passed, along with both direct API TypeScript checks. All four Vitest tests passed, including the NestJS controller test that requires constructor injection.
+- NVM still blocked pnpm in the sandbox (NVM4306). Under the Windows user profile, pnpm 12.30.1 discovered all four Nx projects and reported no peer issues with TypeScript 6.0.3. `pnpm install --frozen-lockfile` passed the supply-chain checks in the existing workspace. Clean checkout reproduction remains unverified.
+- All six application and test TypeScript configurations passed strict compilation. All four projects have platform and type tags. ESLint rejected a relative import from the web app into the API. See the [dependency rules](../libs/README.md#dependency-rules). API E2E execution remains unsafe because teardown kills the process on the configured port.
 
 ### Acceptance Criteria
 

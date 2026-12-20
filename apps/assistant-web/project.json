@@ -3,7 +3,7 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/assistant-web/src",
   "projectType": "application",
-  "tags": [],
+  "tags": ["platform:browser", "type:app"],
   "// targets": "to see all targets run: nx show project assistant-web --web",
   "targets": {}
 }

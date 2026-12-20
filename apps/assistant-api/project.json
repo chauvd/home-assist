@@ -3,7 +3,7 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/assistant-api/src",
   "projectType": "application",
-  "tags": [],
+  "tags": ["platform:server", "type:app"],
   "targets": {
     "prune-lockfile": {
       "dependsOn": [

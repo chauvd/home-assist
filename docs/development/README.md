@@ -37,10 +37,11 @@ pnpm exec vitest run
 pnpm nx run-many -t typecheck
 pnpm exec tsc --noEmit -p apps/assistant-api/tsconfig.app.json
 pnpm exec tsc --noEmit -p apps/assistant-api/tsconfig.spec.json
+pnpm exec tsc --noEmit -p apps/assistant-api-e2e/tsconfig.spec.json
 pnpm nx run-many -t build
 ```
 
-The root Vitest configuration discovers API unit tests and web component tests. The API currently lacks an Nx typecheck target, so run both direct compiler checks. Builds write generated output. With a verified Git base, use `pnpm nx affected -t lint typecheck build` for scoped checks.
+The root Vitest configuration discovers API unit tests and web component tests. Run the three direct compiler checks to cover API sources, unit tests and E2E support files without executing teardown. Builds write generated output. With a verified Git base, use `pnpm nx affected -t lint typecheck build` for scoped checks.
 
 ## Testing strategy
 

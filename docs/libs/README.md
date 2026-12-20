@@ -4,6 +4,12 @@ Use Nx to generate libraries under the root `libs/` directory as capabilities ar
 
 Keep shared contracts browser-compatible and free of server dependencies. Give each project platform and type tags and expose a public entry point.
 
+## Dependency rules
+
+The [ESLint configuration](../../eslint.config.mjs) allows browser and server projects to import libraries on their own platform and shared libraries. Shared projects can import only shared libraries. Domain libraries (`type:domain`) cannot depend on infrastructure adapters (`type:integration`).
+
+The API and its E2E suite use `platform:server`. The web app and its Playwright suite use `platform:browser`. Applications (`type:app`) and test suites (`type:e2e`) cannot be imported by other projects.
+
 ## Planned boundaries
 
 | Area | Responsibilities |
