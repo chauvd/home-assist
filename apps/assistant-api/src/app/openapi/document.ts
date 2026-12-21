@@ -51,7 +51,7 @@ export function documentFor(discovery: DiscoveryService) {
       title: 'Home Assist API',
       version: '1.0.0',
       description:
-        'Local assistant HTTP endpoints. Only Home routes require a reader key.',
+        'Local assistant HTTP endpoints. Home reads and agent turns require a reader key. Actions require a separate writer key.',
     },
     paths,
     components,

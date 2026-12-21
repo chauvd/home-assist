@@ -11,6 +11,7 @@ interface Description {
   output: Content;
   errors?: number[];
   reader?: boolean;
+  writer?: boolean;
   parameters?: object[];
 }
 const string = { type: 'string' };
@@ -34,7 +35,145 @@ const homeErrors = [401, 429, 503, 504];
 const providerErrors = [400, 413, 429, 502, 503, 504];
 const speech = choice('ready', 'busy', 'unavailable');
 const inference = choice('ready', 'disabled', 'unavailable');
+const lightSchema = object({
+  entityId: string,
+  state: choice('on', 'off', 'unknown', 'unavailable'),
+  brightness: { type: 'integer', minimum: 0, maximum: 255, nullable: true },
+  area: { ...string, nullable: true },
+});
 export const operations = {
+  action: {
+    tag: 'Agent',
+    summary: 'Request one approved lighting action',
+    writer: true,
+    description:
+      'Disabled by default. May operate a physical device. Check outcome even on HTTP 200. Never automatically retry an unknown outcome. Scene verification checks activation only.',
+    input: json({
+      oneOf: [
+        object({
+          message: {
+            ...string,
+            minLength: 1,
+            maxLength: 256,
+            description:
+              'turn on light.example, turn off light.example, set light.example brightness to 128 or activate scene.example',
+          },
+        }),
+        object({
+          tool: choice('lights.on', 'lights.off'),
+          arguments: object({
+            entityId: { ...string, pattern: '^light\\.[a-z0-9_]{1,128}$' },
+          }),
+        }),
+        object({
+          tool: choice('lights.brightness'),
+          arguments: object({
+            entityId: { ...string, pattern: '^light\\.[a-z0-9_]{1,128}$' },
+            brightness: { type: 'integer', minimum: 1, maximum: 255 },
+          }),
+        }),
+        object({
+          tool: choice('scenes.activate'),
+          arguments: object({
+            entityId: { ...string, pattern: '^scene\\.[a-z0-9_]{1,128}$' },
+          }),
+        }),
+      ],
+    }),
+    output: json(
+      object({
+        tool: choice(
+          'lights.on',
+          'lights.off',
+          'lights.brightness',
+          'scenes.activate',
+        ),
+        entityId: string,
+        outcome: choice('not_executed', 'unknown', 'executed', 'verified'),
+      }),
+    ),
+    errors: [400, 401, 403, 413, 429],
+  },
+  agent: {
+    tag: 'Agent',
+    summary: 'Process one read-only turn',
+    description:
+      'Use list lights, list areas, state of light.example or where is light.example? Set mode to chat for model text without tools. Omit sessionId for stateless chat, pass new to start or a returned ID to continue. Send endSession alone to forget it.',
+    reader: true,
+    input: json(
+      {
+        oneOf: [
+          object(
+            {
+              message: {
+                ...string,
+                minLength: 1,
+                maxLength: 4096,
+                pattern: '\\S',
+              },
+              mode: { ...choice('home'), default: 'home' },
+            },
+            ['message'],
+          ),
+          object(
+            {
+              message: {
+                ...string,
+                minLength: 1,
+                maxLength: 4096,
+                pattern: '\\S',
+              },
+              mode: choice('chat'),
+              sessionId: {
+                oneOf: [choice('new'), { ...string, format: 'uuid' }],
+              },
+            },
+            ['message', 'mode'],
+          ),
+          object({ endSession: { ...string, format: 'uuid' } }),
+          object({
+            tool: choice('lights.list', 'areas.list'),
+            arguments: { type: 'object', additionalProperties: false },
+          }),
+          object({
+            tool: choice('lights.state', 'lights.area'),
+            arguments: object({
+              entityId: { ...string, pattern: '^light\\.[a-z0-9_]{1,128}$' },
+            }),
+          }),
+        ],
+      },
+      { message: 'list lights' },
+    ),
+    output: json({
+      oneOf: [
+        object(
+          {
+            kind: choice('chat'),
+            text: { ...string, maxLength: 16384 },
+            sessionId: { ...string, format: 'uuid' },
+          },
+          ['kind', 'text'],
+        ),
+        object({ kind: choice('session.ended') }),
+        object({
+          kind: choice('areas.list'),
+          areas: { type: 'array', items: string },
+        }),
+        object({
+          kind: choice('lights.list'),
+          entityIds: { type: 'array', items: string },
+        }),
+        object({ kind: choice('lights.state'), light: lightSchema }),
+        object({
+          kind: choice('lights.area'),
+          entityId: string,
+          area: { ...string, nullable: true },
+        }),
+      ],
+    }),
+    errors: [401, 403, 404, ...providerErrors],
+  },
   index: {
     tag: 'System',
     summary: 'API greeting',
@@ -134,25 +273,12 @@ export const operations = {
         example: 'light.example',
       },
     ],
-    output: json(
-      object({
-        entityId: string,
-        state: choice('on', 'off', 'unknown', 'unavailable'),
-        brightness: {
-          type: 'integer',
-          minimum: 0,
-          maximum: 255,
-          nullable: true,
-        },
-        area: { ...string, nullable: true },
-      }),
-      {
-        entityId: 'light.example',
-        state: 'on',
-        brightness: 128,
-        area: 'Example',
-      },
-    ),
+    output: json(lightSchema, {
+      entityId: 'light.example',
+      state: 'on',
+      brightness: 128,
+      area: 'Example',
+    }),
     errors: [400, 403, ...homeErrors],
   },
   openapi: {
@@ -174,8 +300,9 @@ export const ApiOperation = (id: OperationId) => SetMetadata(operationKey, id);
 
 const failures: Record<number, string> = {
   400: 'Invalid request',
-  401: 'Reader authentication required or disabled',
-  403: 'Light not approved',
+  401: 'Authentication required or operation disabled',
+  403: 'Entity or operation not approved',
+  404: 'Session not found or expired',
   413: 'Payload too large',
   422: 'No speech detected',
   429: 'Provider busy',
@@ -192,6 +319,12 @@ const headers = {
 };
 export const components = {
   securitySchemes: {
+    writer: {
+      type: 'http',
+      scheme: 'bearer',
+      description:
+        'Separate local lighting writer key. Never supply a reader, operator or Home Assistant credential.',
+    },
     reader: {
       type: 'http',
       scheme: 'bearer',
@@ -228,6 +361,7 @@ export function operation(id: OperationId) {
     summary: spec.summary,
     description: spec.description,
     ...(spec.reader ? { security: [{ reader: [] }] } : {}),
+    ...(spec.writer ? { security: [{ writer: [] }] } : {}),
     ...(spec.parameters ? { parameters: spec.parameters } : {}),
     ...(spec.input
       ? { requestBody: { required: true, content: spec.input } }

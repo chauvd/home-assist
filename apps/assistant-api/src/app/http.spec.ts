@@ -30,6 +30,10 @@ it('discovers the public HTTP surface without leaking household settings', async
   ).flatMap((methods) => Object.values(methods).map((op) => op.operationId));
   expect(ids.sort()).toEqual(Object.keys(operations).sort());
   const light = spec.paths['/api/home/lights/{id}'].get;
+  expect(spec.paths['/api/agent/actions'].post.security).toEqual([
+    { writer: [] },
+  ]);
+  expect(spec.paths['/api/agent'].post.security).toEqual([{ reader: [] }]);
   expect(light.parameters[0]).toMatchObject({
     name: 'id',
     required: true,

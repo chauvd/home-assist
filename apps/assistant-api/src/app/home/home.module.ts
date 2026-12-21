@@ -26,15 +26,25 @@ import {
 } from './home.config';
 import { HOME, type HomeProvider } from './home';
 import { HomeAssistant } from './home-assistant';
+import { WRITER } from './home';
+import { HomeLighting } from './lighting';
+import {
+  ActionController,
+  ActionService,
+  WriterGuard,
+} from '../agent/action.controller';
+import type { LightState } from '@home-assist/contracts';
 
 @Injectable()
-class ClientGuard implements CanActivate {
+export class HomeService {
+  private readonly shutdown = new AbortController();
+  private active = 0;
   constructor(
     @Inject(HOME_CONFIG) private readonly config: HomeConfig | null,
+    @Inject(HOME) private readonly provider: HomeProvider | null,
   ) {}
-  canActivate(context: ExecutionContext) {
-    const req = context.switchToHttp().getRequest<IncomingMessage>();
-    const actual = Buffer.from(req.headers.authorization ?? '');
+  requireReader(authorization?: string) {
+    const actual = Buffer.from(authorization ?? '');
     const expected = Buffer.from('Bearer ' + this.config?.client);
     if (
       !this.config ||
@@ -42,41 +52,63 @@ class ClientGuard implements CanActivate {
       !timingSafeEqual(actual, expected)
     )
       throw new UnauthorizedException();
-    return true;
   }
-}
-
-@Injectable()
-class HomeService {
-  private readonly shutdown = new AbortController();
-  private active = 0;
-  constructor(
-    @Inject(HOME_CONFIG) private readonly config: HomeConfig | null,
-    @Inject(HOME) private readonly provider: HomeProvider | null,
-  ) {}
+  approvedLights() {
+    if (!this.config) throw new ServiceUnavailableException();
+    return [...this.config.approved].sort();
+  }
   onModuleDestroy() {
     this.shutdown.abort();
   }
+  async read(id: string, client: AbortSignal): Promise<LightState>;
+  async read(
+    id: string | undefined,
+    client: AbortSignal,
+  ): Promise<LightState | { status: string }>;
   async read(id: string | undefined, client: AbortSignal) {
     if (!this.config || !this.provider) throw new ServiceUnavailableException();
     if (id !== undefined) {
       if (!lightId.test(id)) throw new BadRequestException();
       if (!this.config.approved.has(id)) throw new ForbiddenException();
     }
+    return this.run(client, async (provider, signal) => {
+      if (id) return provider.readLight(id, signal);
+      await provider.health(signal);
+      return { status: 'ready' };
+    });
+  }
+  listAreas(client: AbortSignal) {
+    return this.run(client, (provider, signal) => provider.listAreas(signal));
+  }
+  private async run<T>(
+    client: AbortSignal,
+    operation: (provider: HomeProvider, signal: AbortSignal) => Promise<T>,
+  ) {
+    if (!this.config || !this.provider) throw new ServiceUnavailableException();
+    if (client.aborted || this.shutdown.signal.aborted)
+      throw new ServiceUnavailableException();
     if (this.active >= 4) throw new HttpException('busy', 429);
     const timeout = AbortSignal.timeout(5000);
     const signal = AbortSignal.any([timeout, client, this.shutdown.signal]);
     this.active++;
     try {
-      if (id) return await this.provider.readLight(id, signal);
-      await this.provider.health(signal);
-      return { status: 'ready' };
+      return await operation(this.provider, signal);
     } catch {
       if (timeout.aborted) throw new HttpException('timeout', 504);
       throw new ServiceUnavailableException();
     } finally {
       this.active--;
     }
+  }
+}
+
+@Injectable()
+export class ClientGuard implements CanActivate {
+  constructor(@Inject(HomeService) private readonly service: HomeService) {}
+  canActivate(context: ExecutionContext) {
+    const req = context.switchToHttp().getRequest<IncomingMessage>();
+    this.service.requireReader(req.headers.authorization);
+    return true;
   }
 }
 
@@ -110,8 +142,22 @@ class HomeController {
 }
 
 @Module({
-  controllers: [HomeController],
+  exports: [HomeService, ClientGuard],
+  controllers: [HomeController, ActionController],
   providers: [
+    WriterGuard,
+    ActionService,
+    {
+      provide: WRITER,
+      inject: [HOME_CONFIG],
+      useFactory: (config: HomeConfig | null) =>
+        config?.writer
+          ? new HomeLighting(
+              { origin: config.origin, token: config.token },
+              { lights: config.writer.lights, scenes: config.writer.scenes },
+            )
+          : null,
+    },
     HomeService,
     ClientGuard,
     { provide: HOME_CONFIG, useFactory: () => homeConfig(process.env) ?? null },

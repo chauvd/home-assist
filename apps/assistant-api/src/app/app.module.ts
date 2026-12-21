@@ -1,4 +1,6 @@
 import { DiscoveryModule } from '@nestjs/core';
+import { AgentController } from './agent/agent.controller';
+import { AgentService } from './agent/agent.service';
 import { OpenApiController } from './openapi/openapi.controller';
 import { HealthController } from './health.controller';
 import { HomeModule } from './home/home.module';
@@ -16,12 +18,14 @@ import { SpeechModule } from './speech/speech.module';
 @Module({
   imports: [DiscoveryModule, ConfigurationModule, SpeechModule, HomeModule],
   controllers: [
+    AgentController,
     OpenApiController,
     AppController,
     InferenceController,
     HealthController,
   ],
   providers: [
+    AgentService,
     AppService,
     {
       provide: LANGUAGE_MODEL,
