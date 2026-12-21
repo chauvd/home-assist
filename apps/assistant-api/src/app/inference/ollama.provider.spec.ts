@@ -20,6 +20,30 @@ function mockFetch() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('local inference', () => {
+  it('keeps system instructions, chat history and the current user turn in distinct roles', async () => {
+    const request = mockFetch()
+      .mockResolvedValueOnce(Response.json(local))
+      .mockResolvedValueOnce(
+        new Response(chunk('ok') + '\n' + chunk('', true)),
+      );
+    const context = {
+      system: 'Chat only',
+      history: [
+        { role: 'user', content: 'hello' },
+        { role: 'assistant', content: 'hi' },
+      ],
+    } as const;
+    const stream = new OllamaProvider(config).chat('next', signal, context);
+    expect((await stream.next()).value).toBe('ok');
+    expect((await stream.next()).done).toBe(true);
+    expect(JSON.parse(String(request.mock.calls[1][1]?.body)).messages).toEqual(
+      [
+        { role: 'system', content: context.system },
+        ...context.history,
+        { role: 'user', content: 'next' },
+      ],
+    );
+  });
   it.each([
     { OLLAMA_BASE_URL: 'https://example.org' },
     { OLLAMA_BASE_URL: 'http://localhost:70000' },

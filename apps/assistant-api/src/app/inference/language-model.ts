@@ -1,8 +1,20 @@
 export const LANGUAGE_MODEL = Symbol('LANGUAGE_MODEL');
 
+export interface ChatContext {
+  readonly system: string;
+  readonly history: readonly {
+    readonly role: 'user' | 'assistant';
+    readonly content: string;
+  }[];
+}
+
 export interface LanguageModel {
   health(): Promise<'ready' | 'disabled' | 'unavailable'>;
-  chat(message: string, signal: AbortSignal): AsyncIterable<string>;
+  chat(
+    message: string,
+    signal: AbortSignal,
+    context?: ChatContext,
+  ): AsyncIterable<string>;
 }
 
 export class InferenceError extends Error {

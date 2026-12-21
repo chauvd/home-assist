@@ -1,4 +1,8 @@
-import { InferenceError, type LanguageModel } from './language-model';
+import {
+  InferenceError,
+  type LanguageModel,
+  type ChatContext,
+} from './language-model';
 import type { ollamaConfig } from './ollama.config';
 import { readLines, parseRecord, readChat, record } from './ollama-response';
 
@@ -62,7 +66,7 @@ export class OllamaProvider implements LanguageModel {
     return this.probe;
   }
 
-  async *chat(message: string, client: AbortSignal) {
+  async *chat(message: string, client: AbortSignal, context?: ChatContext) {
     if (this.active >= this.config.concurrency)
       throw new InferenceError('busy');
     const timeout = AbortSignal.timeout(this.config.timeoutMs);
@@ -76,7 +80,15 @@ export class OllamaProvider implements LanguageModel {
         {
           model: this.config.model,
           stream: true,
-          messages: [{ role: 'user', content: message }],
+          messages: [
+            ...(context
+              ? [
+                  { role: 'system', content: context.system },
+                  ...context.history,
+                ]
+              : []),
+            { role: 'user', content: message },
+          ],
           ...(thinking ? { think: false } : {}),
           options: { num_predict: 1024 },
         },
