@@ -10,6 +10,13 @@ x-development: &development
 services:
   api:
     <<: *development
+    networks: [applications, inference]
+    environment:
+      API_BIND_HOST: '0.0.0.0'
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-}
+      OLLAMA_TIMEOUT_MS: ${OLLAMA_TIMEOUT_MS:-60000}
+      OLLAMA_CONCURRENCY: ${OLLAMA_CONCURRENCY:-1}
     command: ['pnpm', 'nx', 'serve', 'assistant-api']
     volumes:
       - api-cache:/workspace/.nx/cache
@@ -24,6 +31,22 @@ services:
       interval: 10s
       timeout: 5s
       start_period: 60s
+      retries: 3
+
+  ollama:
+    image: ollama/ollama:0.40.25
+    gpus: all
+    networks: [inference]
+    environment:
+      OLLAMA_NO_CLOUD: '1'
+    volumes:
+      - ollama-models:/root/.ollama/models
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'ollama', 'list']
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
       retries: 3
 
   web:
@@ -51,10 +74,13 @@ services:
       retries: 3
 
 networks:
+  inference:
+    internal: true
   frontend:
   applications:
     internal: true
 
 volumes:
+  ollama-models:
   api-cache:
   web-cache:
