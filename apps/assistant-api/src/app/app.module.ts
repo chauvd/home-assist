@@ -5,9 +5,10 @@ import { InferenceController } from './inference/inference.controller';
 import { LANGUAGE_MODEL } from './inference/language-model';
 import { ollamaConfig } from './inference/ollama.config';
 import { OllamaProvider } from './inference/ollama.provider';
+import { SpeechModule } from './speech/speech.module';
 
 @Module({
-  imports: [],
+  imports: [SpeechModule],
   controllers: [AppController, InferenceController],
   providers: [
     AppService,
