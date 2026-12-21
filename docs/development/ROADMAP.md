@@ -105,16 +105,16 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                          |
-| -------------------------- | ------------------------------ |
-| Current phase              | Phase 0 — Repository Bootstrap |
-| Current milestone          | M0 — Development Foundation    |
-| Overall status             | In Progress                    |
-| Development environment    | Windows / Docker Desktop       |
-| Production target          | Linux home lab                 |
-| Initial device integration | Leviton                        |
-| Initial satellite          | Windows workstation / browser  |
-| Last reviewed              | 2026-12-20                     |
+| Attribute                  | Value                                    |
+| -------------------------- | ---------------------------------------- |
+| Current phase              | Phase 1 — Local Container Infrastructure |
+| Current milestone          | M0 — Development Foundation              |
+| Overall status             | In Progress                              |
+| Development environment    | Windows / Docker Desktop                 |
+| Production target          | Linux home lab                           |
+| Initial device integration | Leviton                                  |
+| Initial satellite          | Windows workstation / browser            |
+| Last reviewed              | 2026-12-20                               |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
@@ -136,8 +136,8 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 
 | Phase | Description                                        | Status      |
 | ----: | -------------------------------------------------- | ----------- |
-|     0 | Repository bootstrap and engineering foundation    | In Review   |
-|     1 | Local container infrastructure                     | Not Started |
+|     0 | Repository bootstrap and engineering foundation    | Complete    |
+|     1 | Local container infrastructure                     | In Review   |
 |     2 | Home Assistant deployment                          | Not Started |
 |     3 | Leviton device integration                         | Not Started |
 |     4 | Ollama and local AI integration                    | Not Started |
@@ -164,7 +164,7 @@ Independent tasks may be implemented in parallel when dependencies are satisfied
 
 ## Phase 0 — Repository Bootstrap and Engineering Foundation
 
-**Status:** In Review
+**Status:** Complete
 
 **Milestone:** M0
 
@@ -217,7 +217,7 @@ Establish a stable, reproducible, and maintainable Nx development workspace.
 
 - [x] Configure Husky, ESLint, Prettier, lint-staged and Conventional Commits.
 - [x] Configure affected lint and type checks with isolated unit tests before push.
-- [ ] Verify the [CI workflow](../../.github/workflows/ci.yml) on GitHub.
+- [x] Verify the [CI workflow](../../.github/workflows/ci.yml) on GitHub.
 
 #### Architecture Documentation
 
@@ -230,8 +230,8 @@ Establish a stable, reproducible, and maintainable Nx development workspace.
 
 ### Verification notes
 
-- ADR-0001 through ADR-0003 document the workspace, application boundaries and Home Assistant ownership. Clean checkout reproduction remains open.
-- [ADR-0004](../adr/0004-change-validation.md) documents the commit and push checks. Local CI checks and builds passed. Commitlint accepted a conventional message and rejected an invalid one. Hosted CI and branch protection remain unverified.
+- ADR-0001 through ADR-0003 document the workspace, application boundaries and Home Assistant ownership. The hosted Ubuntu run below verified a fresh checkout with a frozen install, application checks and builds.
+- [ADR-0004](../adr/0004-change-validation.md) documents the commit and push checks. Local CI checks and builds passed. Commitlint accepted a conventional message and rejected an invalid one. [GitHub Actions run 50698307211](https://github.com/chauvd/home-assist/actions/runs/50698307211) passed for `f3ea10f` on `main`. Branch protection remains unverified.
 - Reviewed both scripts allowed by [pnpm workspace policy](../../pnpm-workspace.yaml). Nx 24.1.1 checks platform support and can update the Nx Cloud client when configured. `@parcel/watcher` 2.6.0 runs `node-gyp rebuild` only when a source build is explicitly requested.
 - Reviewed the [architecture and privacy requirements](../../README.md), [agent execution rules](../../AGENTS.md#13-agent-architecture), [development guide](README.md) and [ADR template](../adr/README.md#template). Checked relative documentation links and Markdown fences.
 - Git resolves to the Home Assist repository root. `node scripts/check-workspace.mjs` passed the pnpm pin and ignore checks. `git ls-files -ci --exclude-standard` found no tracked files matching ignore rules.
@@ -239,7 +239,7 @@ Establish a stable, reproducible, and maintainable Nx development workspace.
 - Reviewed eight lockfile deprecations across `glob` (three versions), `inflight`, `memfs`, `node-abort-controller`, `uuid` and `whatwg-encoding`.
 - `pnpm audit` reported 25 vulnerabilities (1 critical, 8 high, 15 moderate, 1 low). Remediation remains open. Prioritize the critical finding in `websocket-driver`.
 - Local Nx discovered all four projects. All nine uncached lint, typecheck and build tasks passed, along with both direct API TypeScript checks. All four Vitest tests passed, including the NestJS controller test that requires constructor injection.
-- NVM still blocked pnpm in the sandbox (NVM4306). Under the Windows user profile, pnpm 12.30.1 discovered all four Nx projects and reported no peer issues with TypeScript 6.0.3. `pnpm install --frozen-lockfile` passed the supply-chain checks in the existing workspace. Clean checkout reproduction remains unverified.
+- NVM still blocked pnpm in the sandbox (NVM4306). Under the Windows user profile, pnpm 12.30.1 discovered all four Nx projects and reported no peer issues with TypeScript 6.0.3. `pnpm install --frozen-lockfile` passed the supply-chain checks in the existing workspace.
 - All six application and test TypeScript configurations passed strict compilation. All four projects have platform and type tags. ESLint rejected a relative import from the web app into the API. See the [dependency rules](../libs/README.md#dependency-rules). API E2E execution remains unsafe because teardown kills the process on the configured port.
 
 ### Acceptance Criteria
@@ -262,7 +262,7 @@ The development workspace is ready for infrastructure and application implementa
 
 ## Phase 1 — Local Container Infrastructure
 
-**Status:** Not Started
+**Status:** In Review
 
 **Milestone:** M0
 
@@ -274,21 +274,27 @@ Establish a portable Docker Compose development environment.
 
 ### Deliverables
 
-- [ ] Establish root `compose.yaml`.
-- [ ] Establish local development Compose overrides where required.
-- [ ] Establish `.env.example`.
-- [ ] Document environment variable requirements.
-- [ ] Configure internal Docker networking.
-- [ ] Configure persistent storage conventions.
-- [ ] Establish container image versioning conventions.
-- [ ] Establish container health check conventions.
-- [ ] Configure application development containers.
-- [ ] Support frontend and backend development workflows.
-- [ ] Document host-based development alternatives.
-- [ ] Establish PowerShell development scripts where beneficial.
-- [ ] Document service startup and shutdown procedures.
-- [ ] Document Docker Desktop networking limitations.
-- [ ] Establish safe container and volume management procedures.
+- [x] Establish root `compose.yaml`.
+- [x] Establish local development Compose overrides where required.
+- [x] Establish `.env.example`.
+- [x] Document environment variable requirements.
+- [x] Configure internal Docker networking.
+- [x] Configure persistent storage conventions.
+- [x] Establish container image versioning conventions.
+- [x] Establish container health check conventions.
+- [x] Configure application development containers.
+- [x] Support frontend and backend development workflows.
+- [x] Document host-based development alternatives.
+- [x] Establish PowerShell development scripts where beneficial.
+- [x] Document service startup and shutdown procedures.
+- [x] Document Docker Desktop networking limitations.
+- [x] Establish safe container and volume management procedures.
+
+### Verification notes
+
+- On Windows with Docker Desktop and Linux containers, both the base and merged Compose configurations validated. The [local stack](../deployment/README.md#local-containers) built with a frozen lockfile and both services became healthy. Only the web service published a host port, bound to `127.0.0.1:4200`.
+- The [PowerShell smoke test](../../scripts/test-compose.ps1) verified the page and proxied API before and after a stop and start. A temporary file in the API cache volume survived and was removed. Neither service needs household credentials.
+- Web lint, typecheck and build passed uncached. All four Vitest tests passed. The remaining portability check is to repeat startup and the HTTP checks on a native Linux host. The Compose files use relative paths and named volumes.
 
 ### Acceptance Criteria
 

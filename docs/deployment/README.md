@@ -1,19 +1,29 @@
 # Deployment
 
-Reserve `deployment/local/` for workstation overrides and `deployment/homelab/` for Linux deployment settings when these environments are implemented. Use portable paths and document required network access. No Compose services are configured yet.
-
 ## Local containers
 
-The planned Windows environment uses Docker Desktop with Linux containers and Docker Compose. Applications may run locally or in containers. Ollama runs on the host. A compatible GPU is recommended for inference and optional for general development. See [service addresses and configuration](../infrastructure/README.md).
-
-Once the corresponding Compose configuration is implemented, use these commands to start, inspect, follow logs and stop services.
+Use Docker Desktop in Linux container mode on Windows or Docker Engine with Compose on Linux. Run from the repository root. The initial build needs registry access. No credentials or local environment file are required. Stop any host web server on port 4200 or set `WEB_PORT` in an ignored `.env` file.
 
 ```powershell
-docker compose up -d
+docker compose config --quiet
+docker compose up --build --wait --wait-timeout 180
 docker compose ps
-docker compose logs -f
+./scripts/test-compose.ps1
+docker compose logs --tail 50 api web
+docker compose stop
+docker compose start --wait
 docker compose down
 ```
+
+Open [Assistant Web](http://127.0.0.1:4200/) and [the API through Vite](http://127.0.0.1:4200/api) before stopping services. Adjust the port if overridden. Without PowerShell, check the web page and run `curl -fsS http://127.0.0.1:4200/api`. Expect a JSON message containing `Hello API`.
+
+The automatic [local override](../../compose.override.yaml) mounts only the two source directories read-only and enables polling for edits on Windows. Rebuild after changing dependencies, configuration or files outside those directories. Use `docker compose -f compose.yaml up --build --wait` for an image-only run. See the [host workflow](../development/README.md#applications) to run either application outside Docker.
+
+Use `stop` to pause development. Ordinary `down` removes containers and networks but keeps named volumes. Avoid volume removal and pruning. Before any intentional cleanup, identify the owning project and back up persistent service data. The current volumes contain only Nx caches.
+
+### Network limitations
+
+The development server listens on host loopback only. Docker Desktop runs Linux containers inside a VM. Reaching a device by IP does not establish multicast or mDNS discovery. Check IPv6 routing, multicast and firewall rules separately before testing Matter or local device discovery. Do not expose the development server to the LAN to work around discovery failures.
 
 ## Home Lab Deployment
 
