@@ -1,3 +1,4 @@
+import { ApiOperation } from '../openapi/operations';
 import type { ChatEvent } from '@home-assist/contracts';
 import { Body, Controller, Get, Inject, Post, Res } from '@nestjs/common';
 import { once } from 'node:events';
@@ -22,11 +23,13 @@ export class InferenceController {
     @Inject(LANGUAGE_MODEL) private readonly provider: LanguageModel,
   ) {}
 
+  @ApiOperation('inferenceHealth')
   @Get('health')
   async health() {
     return { status: await this.provider.health() };
   }
 
+  @ApiOperation('chat')
   @Post('chat')
   async chat(@Body() input: unknown, @Res() res: ServerResponse) {
     res.setHeader('Cache-Control', 'no-store');

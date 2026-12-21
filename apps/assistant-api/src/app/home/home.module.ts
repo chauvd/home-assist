@@ -1,3 +1,4 @@
+import { ApiOperation } from '../openapi/operations';
 import {
   BadRequestException,
   Controller,
@@ -93,10 +94,12 @@ class HomeController {
       res.off('close', cancel);
     }
   }
+  @ApiOperation('homeHealth')
   @Get('health')
   health(@Res({ passthrough: true }) res: ServerResponse) {
     return this.read(res);
   }
+  @ApiOperation('light')
   @Get('lights/:id')
   light(
     @Param('id') id: string,

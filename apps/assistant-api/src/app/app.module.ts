@@ -1,3 +1,5 @@
+import { DiscoveryModule } from '@nestjs/core';
+import { OpenApiController } from './openapi/openapi.controller';
 import { HealthController } from './health.controller';
 import { HomeModule } from './home/home.module';
 import { Module } from '@nestjs/common';
@@ -12,8 +14,13 @@ import { OllamaProvider } from './inference/ollama.provider';
 import { SpeechModule } from './speech/speech.module';
 
 @Module({
-  imports: [ConfigurationModule, SpeechModule, HomeModule],
-  controllers: [AppController, InferenceController, HealthController],
+  imports: [DiscoveryModule, ConfigurationModule, SpeechModule, HomeModule],
+  controllers: [
+    OpenApiController,
+    AppController,
+    InferenceController,
+    HealthController,
+  ],
   providers: [
     AppService,
     {

@@ -1,3 +1,4 @@
+import { ApiOperation } from '../openapi/operations';
 import {
   Body,
   Controller,
@@ -55,6 +56,7 @@ export class SpeechController {
     }
   }
 
+  @ApiOperation('transcribe')
   @Post('transcribe')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
@@ -68,6 +70,7 @@ export class SpeechController {
     });
   }
 
+  @ApiOperation('synthesize')
   @Post('synthesize')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')

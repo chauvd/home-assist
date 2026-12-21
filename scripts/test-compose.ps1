@@ -22,7 +22,15 @@ try {
     }
     $response = Invoke-RestMethod -Uri "$url/api" -TimeoutSec 10 -MaximumRedirection 0
     if ($response.message -ne 'Hello API') { throw 'Unexpected API response.' }
-    Write-Output "Web and API proxy checks passed at $url."
+    $reference = Invoke-WebRequest -UseBasicParsing -Uri "$url/api/docs" -TimeoutSec 10 -MaximumRedirection 0
+    if ($reference.Content -notmatch 'href="/api/openapi.json"') {
+        throw 'Expected the API reference with a link to the OpenAPI document.'
+    }
+    $spec = Invoke-RestMethod -Uri "$url/api/openapi.json" -TimeoutSec 10 -MaximumRedirection 0
+    if (!$spec.openapi -or !$spec.paths.'/api/health'.get -or !$spec.paths.'/api/docs'.get) {
+        throw 'Missing OpenAPI routes. Check whether the API image needs a rebuild.'
+    }
+    Write-Output "Web, API proxy and OpenAPI discovery checks passed at $url."
 }
 finally {
     Pop-Location

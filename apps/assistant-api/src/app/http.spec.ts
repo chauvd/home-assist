@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { AppModule } from './app.module';
 import { configureHttp } from './http';
+import { operations } from './openapi/operations';
 import { Settings } from './configuration/settings';
 import { HOME_CONFIG } from './home/home.config';
 import { HOME, type HomeProvider } from './home/home';
@@ -18,6 +19,53 @@ const health = vi.fn<HomeProvider['health']>().mockResolvedValue(undefined);
 let app: NestExpressApplication;
 let url: string;
 const logs: string[] = [];
+it('discovers the public HTTP surface without leaking household settings', async () => {
+  const res = await fetch(url + '/openapi.json');
+  expect(res.status).toBe(200);
+  expect(res.headers.get('content-type')).toContain('application/json');
+  const spec = await res.json();
+  expect(spec.openapi).toBe('3.0.3');
+  const ids = Object.values<Record<string, { operationId: string }>>(
+    spec.paths,
+  ).flatMap((methods) => Object.values(methods).map((op) => op.operationId));
+  expect(ids.sort()).toEqual(Object.keys(operations).sort());
+  const light = spec.paths['/api/home/lights/{id}'].get;
+  expect(light.parameters[0]).toMatchObject({
+    name: 'id',
+    required: true,
+    in: 'path',
+  });
+  expect(light.security).toEqual([{ reader: [] }]);
+  expect(spec.paths['/api/home/health'].get.security).toEqual(light.security);
+  expect(spec.paths['/api/health'].get.security).toBeUndefined();
+  expect(
+    spec.paths['/api/inference/chat'].post.responses[200].content[
+      'application/x-ndjson'
+    ],
+  ).toBeDefined();
+  expect(
+    spec.paths['/api/speech/transcribe'].post.requestBody.content['audio/wav']
+      .schema.format,
+  ).toBe('binary');
+  expect(
+    spec.paths['/api/speech/synthesize'].post.responses[200].content[
+      'audio/wav'
+    ].schema.format,
+  ).toBe('binary');
+  for (const privateValue of [client, id, '/reload', '/plan', '39741'])
+    expect(JSON.stringify(spec)).not.toContain(privateValue);
+});
+it('serves a self-contained reference without remote scripts', async () => {
+  const res = await fetch(url + '/docs');
+  expect(res.headers.get('content-type')).toContain('text/html');
+  expect(res.headers.get('content-security-policy')).toContain(
+    "default-src 'none'",
+  );
+  const page = await res.text();
+  expect(page).toContain('href="/api/openapi.json"');
+  expect(page).toContain('/api/home/lights/{id}');
+  expect(page).not.toContain('<script');
+});
 beforeAll(async () => {
   vi.stubEnv('ASSISTANT_OPERATOR_KEY_FILE', undefined);
   vi.spyOn(console, 'info').mockImplementation((message) => logs.push(message));
