@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
+    "settings": "ts-node --transpile-only -P apps/assistant-api/tsconfig.cli.json apps/assistant-api/src/app/configuration/cli.ts",
     "prepare": "husky",
     "typecheck:api": "tsc --noEmit -p apps/assistant-api/tsconfig.app.json && tsc --noEmit -p apps/assistant-api/tsconfig.spec.json && tsc --noEmit -p apps/assistant-api-e2e/tsconfig.spec.json",
     "check": "nx run-many -t lint typecheck && pnpm run typecheck:api && vitest run",

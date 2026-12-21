@@ -94,7 +94,7 @@ export class WyomingClient {
   private readonly shutdown = new AbortController();
   constructor(
     private readonly endpoint: { host: string; port: number },
-    private readonly timeoutMs: number,
+    private readonly timeoutMs: number | (() => number),
   ) {}
   onModuleDestroy() {
     this.shutdown.abort();
@@ -106,7 +106,9 @@ export class WyomingClient {
     receive: (event: WyomingEvent) => T | undefined,
   ): Promise<T> {
     if (this.active) throw new SpeechError('busy');
-    const timeout = AbortSignal.timeout(this.timeoutMs);
+    const timeout = AbortSignal.timeout(
+      typeof this.timeoutMs === 'function' ? this.timeoutMs() : this.timeoutMs,
+    );
     const signal = AbortSignal.any([client, timeout, this.shutdown.signal]);
     if (signal.aborted) throw new SpeechError('cancelled');
     const socket = createConnection({ ...this.endpoint, signal });

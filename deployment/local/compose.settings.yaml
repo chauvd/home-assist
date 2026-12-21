@@ -1,0 +1,12 @@
+services:
+  api:
+    environment:
+      ASSISTANT_CONFIG_FILE: /etc/home-assist/assistant.json
+      ASSISTANT_OPERATOR_KEY_FILE: /etc/home-assist/operator.key
+    volumes:
+      - type: bind
+        source: ./config/local
+        target: /etc/home-assist
+        read_only: true
+        bind:
+          create_host_path: false

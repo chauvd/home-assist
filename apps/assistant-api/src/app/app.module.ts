@@ -3,18 +3,27 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { InferenceController } from './inference/inference.controller';
 import { LANGUAGE_MODEL } from './inference/language-model';
-import { ollamaConfig } from './inference/ollama.config';
+import { ConfigurationModule } from './configuration/configuration.module';
+import { Settings } from './configuration/settings';
+
 import { OllamaProvider } from './inference/ollama.provider';
 import { SpeechModule } from './speech/speech.module';
 
 @Module({
-  imports: [SpeechModule],
+  imports: [ConfigurationModule, SpeechModule],
   controllers: [AppController, InferenceController],
   providers: [
     AppService,
     {
       provide: LANGUAGE_MODEL,
-      useFactory: () => new OllamaProvider(ollamaConfig(process.env)),
+      inject: [Settings],
+      useFactory: (settings: Settings) =>
+        new OllamaProvider({
+          ...settings.inference,
+          get timeoutMs() {
+            return settings.timeouts.inference;
+          },
+        }),
     },
   ],
 })

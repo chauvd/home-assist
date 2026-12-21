@@ -1,4 +1,5 @@
 **/.git
+config/local
 **/.nx
 **/.vscode
 **/.idea

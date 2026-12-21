@@ -49,6 +49,7 @@ vitest.config.*.timestamp*
 vite.config.*.timestamp*
 
 # Local configuration and credentials
+/config/local/
 .env
 .env.*
 !.env.example

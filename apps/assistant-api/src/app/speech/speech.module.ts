@@ -1,24 +1,31 @@
+import { ConfigurationModule } from '../configuration/configuration.module';
+import { Settings } from '../configuration/settings';
 import { Module } from '@nestjs/common';
-import { RECOGNIZER, SYNTHESIZER, speechConfig } from './speech';
+import { RECOGNIZER, SYNTHESIZER } from './speech';
 import { SpeechController } from './speech.controller';
 import { PiperSynthesizer, WhisperRecognizer } from './wyoming.providers';
 
 @Module({
+  imports: [ConfigurationModule],
   controllers: [SpeechController],
   providers: [
     {
       provide: RECOGNIZER,
-      useFactory: () => {
-        const config = speechConfig(process.env);
-        return new WhisperRecognizer(config.whisper, config.timeoutMs);
-      },
+      inject: [Settings],
+      useFactory: (settings: Settings) =>
+        new WhisperRecognizer(
+          settings.speech.whisper,
+          () => settings.timeouts.speech,
+        ),
     },
     {
       provide: SYNTHESIZER,
-      useFactory: () => {
-        const config = speechConfig(process.env);
-        return new PiperSynthesizer(config.piper, config.timeoutMs);
-      },
+      inject: [Settings],
+      useFactory: (settings: Settings) =>
+        new PiperSynthesizer(
+          settings.speech.piper,
+          () => settings.timeouts.speech,
+        ),
     },
   ],
   exports: [RECOGNIZER, SYNTHESIZER],

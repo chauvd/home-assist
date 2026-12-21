@@ -1,4 +1,5 @@
 /// <reference types='vitest' />
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
@@ -8,6 +9,12 @@ export default defineConfig(() => ({
   cacheDir: '../../node_modules/.vite/apps/assistant-web',
   server: {
     port: 4200,
+    fs: {
+      allow: [
+        import.meta.dirname,
+        fileURLToPath(new URL('../../node_modules', import.meta.url)),
+      ],
+    },
     host: 'localhost',
     proxy: process.env.DEV_API_PROXY
       ? { '/api': process.env.DEV_API_PROXY }

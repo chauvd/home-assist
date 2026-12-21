@@ -20,6 +20,10 @@ $target = if ($manageAutomation) { 'Home Assistant and development applications'
 $automation = @('-p', 'home-assist-automation', '-f', 'compose.home-assistant.yaml')
 $apps = @('-p', 'home-assist', '-f', 'compose.yaml', '-f', 'compose.override.yaml')
 
+if (Test-Path -LiteralPath "$PSScriptRoot/../config/local" -PathType Container) {
+    $apps += @('-f', 'deployment/local/compose.settings.yaml')
+}
+
 function Invoke-PlatformCompose {
     param([string[]]$Project, [string[]]$Command)
     docker compose @Project @Command

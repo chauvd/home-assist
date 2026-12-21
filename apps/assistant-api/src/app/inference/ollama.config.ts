@@ -1,3 +1,4 @@
+import { limits } from '../configuration/limits';
 export function ollamaConfig(env: NodeJS.ProcessEnv) {
   const origin = env.OLLAMA_BASE_URL ?? 'http://127.0.0.1:11434';
   if (
@@ -21,7 +22,11 @@ export function ollamaConfig(env: NodeJS.ProcessEnv) {
   return {
     origin,
     model,
-    timeoutMs: limit('OLLAMA_TIMEOUT_MS', 60000, 300000),
+    timeoutMs: limit(
+      limits.inference.key,
+      limits.inference.fallback,
+      limits.inference.max,
+    ),
     concurrency: limit('OLLAMA_CONCURRENCY', 1, 4),
   };
 }
