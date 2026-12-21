@@ -31,6 +31,8 @@ Use `-WhatIf` to preview the action. Both configurations are checked before chan
 
 ## Local containers
 
+Compose includes an unpublished [Ollama service](../infrastructure/README.md#ollama). Check [GPU requirements](#ollama-runtime) before startup. The stack starts without an installed model. For [local chat](../development/README.md#local-chat), configure an installed model before startup.
+
 Use Docker Desktop in Linux container mode on Windows or Docker Engine with Compose on Linux. Run from the repository root. The initial build needs registry access. No credentials or local environment file are required. Stop any host web server on port 4200 or set `WEB_PORT` in an ignored `.env` file.
 
 ```powershell
@@ -48,7 +50,24 @@ Open [Assistant Web](http://127.0.0.1:4200/) and [the API through Vite](http://1
 
 The automatic [local override](../../compose.override.yaml) mounts only the two source directories read-only and enables polling for edits on Windows. Rebuild after changing dependencies, configuration or files outside those directories. Use `docker compose -f compose.yaml up --build --wait` for an image-only run. See the [host workflow](../development/README.md#applications) to run either application outside Docker.
 
-Use `stop` to pause development. Ordinary `down` removes containers and networks but keeps named volumes. Avoid volume removal and pruning. Before any intentional cleanup, identify the owning project and back up persistent service data. The current volumes contain only Nx caches.
+Use `stop` to pause development. Ordinary `down` removes containers and networks but keeps named volumes. Avoid volume removal and pruning. The development volumes include Nx caches and persistent model data.
+
+### Ollama runtime
+
+Docker mode requires Compose 2.30 or newer and NVIDIA GPU access from Linux containers. On Windows use the [Docker Desktop WSL2 GPU backend](https://docs.docker.com/desktop/features/gpu/). Set `OLLAMA_CHAT_MODEL` in the ignored root `.env` to the full name of a local model. Use the following commands from the repository root.
+
+```powershell
+docker compose stop ollama
+./scripts/ollama.ps1 Import
+docker compose up -d --wait ollama api
+./scripts/ollama.ps1 List
+./scripts/ollama.ps1 Verify
+./scripts/ollama.ps1 Status
+```
+
+Import reads `OLLAMA_MODELS` or `~/.ollama/models`. Use `-Source` for another models directory. Finish downloads first and allow space for a second copy. The helper copies local blobs, metadata and manifests into `home-assist_ollama-models`. It skips verified matches, rejects conflicting files and leaves previously verified files intact on failure. Resolve conflicts before retrying. To add a model, explicitly obtain it in the native store and repeat the import. The isolated server cannot pull models from the internet.
+
+List shows installed models. Verify checks GPU visibility and API model readiness. Send a [chat request](../development/README.md#local-chat) before using Status to see loaded models and GPU use. Stop unused inference workloads to free VRAM.
 
 ### Network limitations
 

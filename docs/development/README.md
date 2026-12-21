@@ -36,6 +36,25 @@ Installation runs Husky through `prepare`. Run `pnpm run prepare` to restore hoo
 
 Use [`.env.example`](../../.env.example) for optional local overrides. Inspect inferred targets with `pnpm nx show project assistant-api` or `pnpm nx show project assistant-web`. Use `pnpm nx graph` to explore project dependencies.
 
+## Local chat
+
+Follow the [runtime setup](../deployment/README.md#ollama-runtime) and use `./scripts/ollama.ps1 List` to select an imported model. Set `OLLAMA_CHAT_MODEL` in the ignored root `.env` or the current shell before creating containers. For a host-run API, use `http://127.0.0.1:3000/api/inference` directly. The API listens on loopback by default. Compose sets `API_BIND_HOST=0.0.0.0` inside the unpublished API container for the web proxy.
+
+```powershell
+docker compose up -d --build --wait api ollama web
+$url = 'http://127.0.0.1:4200/api/inference'
+Invoke-RestMethod "$url/health"
+$body = @{ message = 'Describe a rainbow in one sentence.' } | ConvertTo-Json
+Invoke-RestMethod "$url/chat" -Method Post -ContentType application/json -Body $body
+```
+
+Use the configured web port if it differs. After a model change run `docker compose up -d --wait api` to apply it to the API. See [Ollama configuration](../infrastructure/README.md#ollama) for limits. The [platform script](../../scripts/platform.ps1) preserves existing containers on ordinary startup.
+
+- `GET /api/inference/health` returns a `status` of `disabled`, `ready` or `unavailable`. Ready indicates validated local model metadata. The application health check stays independent of inference.
+- `POST /api/inference/chat` accepts JSON with a nonblank `message` up to 4096 UTF-16 code units and optional boolean `stream`. Each request is independent. The default response is `{ "message": "..." }`.
+- With `stream: true`, read newline-delimited JSON. Each `delta` has a `text` field. Require a final `done` event for success. A terminal `error` event or a truncated stream indicates failure. Abort the client request to cancel generation.
+- Before streaming starts, errors use HTTP 400 for invalid input, 429 for concurrency limits, 502 for malformed model replies, 503 for unavailable inference and 504 for timeouts. Treat all generated text as untrusted.
+
 ## Validation
 
 **API E2E warning.** The [generated teardown](../../apps/assistant-api-e2e/src/support/global-teardown.ts) kills the process on the configured port even if another application owns it. Avoid the API E2E project's `test` and `e2e` targets and unrestricted workspace test runs until teardown tracks process ownership.

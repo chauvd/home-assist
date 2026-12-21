@@ -24,7 +24,7 @@ Refer to the [root README](../../README.md) for the project overview and [AGENTS
 
 The initial development effort focuses on establishing a functional, secure, local-first home assistant capable of interacting with household devices through natural language.
 
-The platform will initially operate on a Windows development workstation using Docker Desktop and a native Ollama installation.
+The platform will initially operate on a Windows development workstation using Docker Desktop with GPU-enabled Ollama.
 
 The workstation will also act as the initial assistant satellite, providing microphone, camera, speaker, and display capabilities.
 
@@ -105,16 +105,16 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                                     |
-| -------------------------- | ----------------------------------------- |
-| Current phase              | Phase 4 — Ollama and Local AI Integration |
-| Current milestone          | M2 — Local AI and speech infrastructure   |
-| Overall status             | In Progress                               |
-| Development environment    | Windows / Docker Desktop                  |
-| Production target          | Linux home lab                            |
-| Initial device integration | Leviton                                   |
-| Initial satellite          | Windows workstation / browser             |
-| Last reviewed              | 2026-12-21                                |
+| Attribute                  | Value                                            |
+| -------------------------- | ------------------------------------------------ |
+| Current phase              | Phase 5 — Local Speech Processing Infrastructure |
+| Current milestone          | M2 — Local AI and speech infrastructure          |
+| Overall status             | In Progress                                      |
+| Development environment    | Windows / Docker Desktop                         |
+| Production target          | Linux home lab                                   |
+| Initial device integration | Leviton                                          |
+| Initial satellite          | Windows workstation / browser                    |
+| Last reviewed              | 2026-12-21                                       |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
@@ -124,7 +124,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 | --------- | ----------------------------------- | --------------- | ----------- |
 | M0        | Stable development foundation       | 0–1             | Complete    |
 | M1        | Operational home automation         | 2–3             | Complete    |
-| M2        | Local AI and speech infrastructure  | 4–5             | Not Started |
+| M2        | Local AI and speech infrastructure  | 4–5             | In Progress |
 | M3        | Secure conversational agent         | 6–7             | Not Started |
 | M4        | Voice-controlled lighting MVP       | 8–9             | Not Started |
 | M5        | Multimodal and hands-free assistant | 10–11           | Not Started |
@@ -140,7 +140,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 |     1 | Local container infrastructure                     | Complete    |
 |     2 | Home Assistant deployment                          | Complete    |
 |     3 | Leviton device integration                         | Complete    |
-|     4 | Ollama and local AI integration                    | Not Started |
+|     4 | Ollama and local AI integration                    | Complete    |
 |     5 | Local speech processing infrastructure             | Not Started |
 |     6 | Assistant API foundation                           | Not Started |
 |     7 | Agent orchestration and secure device tools        | Not Started |
@@ -441,7 +441,7 @@ Matter commissioning may be deferred until Linux home lab deployment.
 
 ## Phase 4 — Ollama and Local AI Integration
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M2
 
@@ -449,32 +449,43 @@ Matter commissioning may be deferred until Linux home lab deployment.
 
 ### Objective
 
-Establish configurable local language model inference using the existing native Ollama installation.
+Establish configurable local language model inference with GPU-enabled Docker.
 
 ### Deliverables
 
-- [ ] Verify the existing Ollama installation.
-- [ ] Inventory installed models.
-- [ ] Document available inference hardware.
-- [ ] Establish container-to-host connectivity.
-- [ ] Restrict Ollama network exposure.
-- [ ] Establish configurable model identifiers.
-- [ ] Define language model provider contracts.
-- [ ] Implement an Ollama provider adapter.
-- [ ] Implement provider health checks.
-- [ ] Support basic conversational requests.
-- [ ] Support streaming responses.
-- [ ] Support cancellation.
-- [ ] Evaluate structured output support.
-- [ ] Evaluate tool-calling support.
-- [ ] Implement response validation.
-- [ ] Establish inference timeout and concurrency limits.
-- [ ] Document model selection criteria.
-- [ ] Establish mocked provider tests.
+- [x] Verify the existing Ollama installation.
+- [x] Inventory installed models.
+- [x] Document available inference hardware.
+- [x] Establish container-to-host connectivity.
+- [x] Restrict Ollama network exposure.
+- [x] Establish configurable model identifiers.
+- [x] Define language model provider contracts.
+- [x] Implement an Ollama provider adapter.
+- [x] Implement provider health checks.
+- [x] Support basic conversational requests.
+- [x] Support streaming responses.
+- [x] Support cancellation.
+- [x] Evaluate structured output support.
+- [x] Evaluate tool-calling support.
+- [x] Implement response validation.
+- [x] Establish inference timeout and concurrency limits.
+- [x] Document model selection criteria.
+- [x] Establish mocked provider tests.
+- [x] Deploy GPU-enabled Ollama in Docker and verify model migration.
+
+### Verification notes
+
+- Native Ollama 0.40.25 listened on Windows loopback only. The workstation has an Intel Core Ultra 9 275HX, integrated Intel graphics and an NVIDIA GeForce RTX 5080 Laptop GPU. The installed `qwen3:latest` and `gemma4:12b` models both reported completion and tool support. Gemma also reported vision and audio. Qwen reported about 5.6 GB allocated in VRAM during evaluation.
+- After removing the native deployment option, Compose listed only `api`, `ollama` and `web`. Platform command tests, GPU readiness, a live chat request, API lint and build, and all 32 Vitest tests passed.
+- [ADR-0006](../adr/0006-docker-ollama.md) records the Docker deployment. Imported 20 verified files without downloading weights. Both model digests matched native inventory. Docker Ollama 0.40.25 reported Qwen at 100% GPU on the RTX 5080. The private service has no published port. The API connects directly to the Docker service.
+- Qwen3 generated 96 tokens per request with the same synthetic prompt and settings. Median generation speed across three warm requests was 90.9 tokens/s in Docker and 73.5 tokens/s on Windows. Median warm request times were 1.079 s and 1.328 s respectively. These small sequential samples exclude the first request and do not establish a general performance advantage.
+- The [chat endpoint](README.md#local-chat) returned a complete reply through the web proxy and streamed deltas followed by a completion event. During a long stream, a concurrent request returned 429. After client cancellation, another request succeeded. The application smoke test passed.
+- Synthetic native Qwen evaluations returned the requested integer using a JSON schema and selected the expected mock tool with its argument. No tools executed. These checks do not establish reliability on other prompts or models.
+- Both API compiler checks, all nine uncached Nx lint, typecheck and build tasks, and 32 Vitest tests passed. Mocked tests cover cancellation, timeout, provider errors, model rejection, input validation and malformed streams.
 
 ### Acceptance Criteria
 
-- Containerized applications can communicate with the native Ollama instance.
+- Containerized applications can communicate with the private Ollama service.
 - Ollama is not publicly exposed.
 - Model identifiers are configurable.
 - A conversational request can be completed locally.

@@ -10,6 +10,8 @@ These records capture established repository decisions. Acceptance describes the
 - [ADR-0002 — Separate the browser client from the trusted API](0002-application-boundaries.md)
 - [ADR-0003 — Keep Home Assistant authoritative for device state and execution](0003-local-automation.md)
 - [ADR-0004 — Validate changes locally and in CI](0004-change-validation.md)
+- [ADR-0005 — Reach local Ollama through a private relay](0005-ollama-relay.md)
+- [ADR-0006 — Run Ollama on the private GPU network by default](0006-docker-ollama.md)
 
 ## Template
 

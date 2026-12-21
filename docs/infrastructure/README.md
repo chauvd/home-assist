@@ -17,14 +17,14 @@ The intended local infrastructure consists of:
 | Home Assistant |         8123 | Docker                                      |
 | Assistant API  |         3000 | Docker or local development process         |
 | Assistant Web  |         4200 | Vite development server (preview uses 4300) |
-| Ollama         |        11434 | Native host                                 |
+| Ollama         |        11434 | GPU container                               |
 | Whisper        |        10300 | Docker                                      |
 | Piper          |        10200 | Docker                                      |
 | openWakeWord   |        10400 | Docker, optional                            |
 | PostgreSQL     |         5432 | Docker, internal                            |
 | MQTT           |         1883 | Docker, optional                            |
 
-The default project includes the two assistant applications. [Home Assistant](../deployment/README.md#home-assistant-container) runs in a separate Compose project. Ollama runs on the host. The remaining services are planned.
+The default project includes the assistant applications and a private Ollama GPU service. [Home Assistant](../deployment/README.md#home-assistant-container) can run separately or on an external VM. The remaining services are planned.
 
 ## Home Assistant access
 
@@ -60,25 +60,18 @@ For an [independently managed Home Assistant OS VM](../deployment/README.md#inde
 
 ## Ollama
 
-During local development, Ollama runs natively on the host workstation to simplify GPU access.
+The [Docker service](../adr/0006-docker-ollama.md) uses a named model volume, disables cloud inference and exposes no host port. See [model import and verification](../deployment/README.md#ollama-runtime). No model is pulled at startup.
 
-Containers communicate with the host Ollama instance through:
+| Setting              | Behaviour                                                                                                                                                 |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OLLAMA_CHAT_MODEL`  | Exact installed local name from `ollama list`. Empty disables chat. The API checks local model metadata and completion capability before sending prompts. |
+| `OLLAMA_BASE_URL`    | Host-run API defaults to `http://127.0.0.1:11434`. Compose sets `http://ollama:11434`.                                                                    |
+| `OLLAMA_TIMEOUT_MS`  | Total model request budget, 1–300000 ms. Defaults to 60000.                                                                                               |
+| `OLLAMA_CONCURRENCY` | Maximum simultaneous chat requests per API process, 1–4. Defaults to one. Excess requests fail immediately.                                               |
 
-```text
-http://host.docker.internal:11434
-```
+Choose a completion-capable model that fits available GPU memory with room for context. Measure first-token latency and timeout rates with synthetic prompts before increasing concurrency. Evaluate schema adherence and tool selection per model. Neither advertised capability enables tools. The current interface is text only.
 
-Host-based development processes may use:
-
-```text
-http://localhost:11434
-```
-
-Ollama must be configured to accept connections from the intended container network. Access must be restricted through appropriate host firewall rules.
-
-The Ollama API must not be publicly exposed.
-
-Language and vision models are configurable and should be selected according to available hardware, inference performance, and tool-calling capabilities.
+See the [local chat workflow](../development/README.md#local-chat). Keep these development endpoints on loopback. They perform no device actions and retain no conversation history in the application.
 
 ## Container configuration examples
 
@@ -89,10 +82,7 @@ The intended configuration includes:
 ```dotenv
 TZ=America/Toronto
 
-OLLAMA_BASE_URL=http://host.docker.internal:11434
 OLLAMA_CHAT_MODEL=
-OLLAMA_VISION_MODEL=
-
 
 WHISPER_HOST=whisper
 WHISPER_PORT=10300
