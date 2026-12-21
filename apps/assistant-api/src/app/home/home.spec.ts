@@ -36,6 +36,24 @@ it('requires complete private configuration, distinct keys and a local client li
       randomBytes(32).toString('hex'),
     );
     expect(homeConfig(env)?.approved.has(entity)).toBe(true);
+    expect(homeConfig(env)?.writer).toBeUndefined();
+    const key = join(dir, 'writer');
+    writeFileSync(key, randomBytes(32).toString('hex'));
+    const writes = {
+      ...env,
+      ASSISTANT_WRITER_KEY_FILE: key,
+      HOME_ASSISTANT_WRITABLE_LIGHTS: entity,
+      HOME_ASSISTANT_LIGHTING_SCENES: 'scene.example',
+    };
+    expect(homeConfig(writes)?.writer?.scenes.has('scene.example')).toBe(true);
+    for (const override of [
+      { ASSISTANT_WRITER_KEY_FILE: env.ASSISTANT_CLIENT_KEY_FILE },
+      { ASSISTANT_WRITER_KEY_FILE: undefined },
+      { ASSISTANT_OPERATOR_KEY_FILE: key },
+      { HOME_ASSISTANT_WRITABLE_LIGHTS: 'light.other' },
+      { HOME_ASSISTANT_LIGHTING_SCENES: 'scene.*' },
+    ])
+      expect(() => homeConfig({ ...writes, ...override })).toThrow();
     for (const override of [
       { HOME_ASSISTANT_URL: 'http://test.invalid' },
       { HOME_ASSISTANT_URL: origin + '/api' },
@@ -83,6 +101,36 @@ const state = {
   state: 'on',
   attributes: { brightness: 99, secret: 'private' },
 };
+it('projects only approved areas and resolves inherited assignments in one exchange', async () => {
+  const multiple = new HomeAssistant({
+    origin,
+    token,
+    approved: new Set([entity, 'light.other']),
+  });
+  const { sent } = mockSocket([
+    auth,
+    result(1, {
+      [entity]: { entity_id: entity, area_id: 'study' },
+      'light.other': {
+        entity_id: 'light.other',
+        area_id: null,
+        device_id: 'lamp',
+      },
+    }),
+    result(2, [{ id: 'lamp', area_id: 'den' }]),
+    result(3, [
+      { area_id: 'study', name: 'Study' },
+      { area_id: 'den', name: 'Den' },
+      { area_id: 'hidden', name: 'Hidden' },
+    ]),
+  ]);
+  expect(await multiple.listAreas(signal)).toEqual(['Den', 'Study']);
+  expect(sent[1]).toEqual({
+    id: 1,
+    type: 'config/entity_registry/get_entries',
+    entity_ids: [entity, 'light.other'],
+  });
+});
 it.each([true, false])(
   'resolves an approved light and prioritizes its own area (%s)',
   async (direct) => {

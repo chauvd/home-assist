@@ -19,8 +19,20 @@ export function registry(
   origin: string,
   token: string,
   signal: AbortSignal,
+  entity: readonly string[],
+): Promise<string[]>;
+export function registry(
+  origin: string,
+  token: string,
+  signal: AbortSignal,
   entity?: string,
-): Promise<string | null> {
+): Promise<string | null>;
+export function registry(
+  origin: string,
+  token: string,
+  signal: AbortSignal,
+  entity?: string | readonly string[],
+): Promise<string | string[] | null> {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(
@@ -30,9 +42,11 @@ export function registry(
       'connect' | 'authentication' | 'ping' | 'entity' | 'device' | 'area' =
       'connect';
     let id = 0;
-    let target = '';
+    const areas = new Set<string>();
+    const devices = new Set<string>();
+    const batch = Array.isArray(entity);
     let done = false;
-    function finish(value?: string | null) {
+    function finish(value?: string | string[] | null) {
       if (done) return;
       done = true;
       signal.removeEventListener('abort', fail);
@@ -44,13 +58,21 @@ export function registry(
     function fail() {
       finish();
     }
-    function command(type: string, fields: Record<string, string> = {}) {
+    function command(
+      type: string,
+      fields: Record<string, string | readonly string[]> = {},
+    ) {
       socket.send(JSON.stringify({ type, id: ++id, ...fields }));
     }
-    function area(value: unknown) {
-      const areaId = label(value);
-      if (!areaId) return finish(null);
-      target = areaId;
+    function collect(entry: unknown, id: string) {
+      if (!record(entry) || entry.entity_id !== id) return invalid();
+      const area = label(entry.area_id);
+      if (area) areas.add(area);
+      else if (entry.device_id !== null)
+        devices.add(label(entry.device_id) ?? invalid());
+    }
+    function resolveAreas() {
+      if (!areas.size) return finish(batch ? [] : null);
       phase = 'area';
       command('config/area_registry/list');
     }
@@ -68,7 +90,12 @@ export function registry(
         if (frame.type !== 'auth_ok') return fail();
         if (entity) {
           phase = 'entity';
-          command('config/entity_registry/get', { entity_id: entity });
+          if (typeof entity === 'string')
+            command('config/entity_registry/get', { entity_id: entity });
+          else
+            command('config/entity_registry/get_entries', {
+              entity_ids: entity,
+            });
         } else {
           phase = 'ping';
           command('ping');
@@ -81,16 +108,26 @@ export function registry(
       if (frame.type !== 'result' || frame.success !== true) return fail();
       const row = frame.result;
       if (phase === 'entity') {
-        if (!record(row) || row.entity_id !== entity) return fail();
-        if (row.area_id !== null || row.device_id === null)
-          return area(row.area_id);
-        target = label(row.device_id) ?? invalid();
+        if (!entity || !record(row)) return fail();
+        if (typeof entity === 'string') collect(row, entity);
+        else
+          for (const id of entity) {
+            if (row[id] !== null) collect(row[id], id);
+          }
+        if (!devices.size) return resolveAreas();
         phase = 'device';
         command('config/device_registry/list');
       } else if (phase === 'device') {
-        area(lookup(row, 'id', target).area_id);
+        for (const device of devices) {
+          const area = label(lookup(row, 'id', device).area_id);
+          if (area) areas.add(area);
+        }
+        resolveAreas();
       } else {
-        finish(label(lookup(row, 'area_id', target).name) ?? invalid());
+        const names = [...areas].map(
+          (id) => label(lookup(row, 'area_id', id).name) ?? invalid(),
+        );
+        finish(batch ? [...new Set(names)].sort() : names[0]);
       }
     }
     signal.addEventListener('abort', fail, { once: true });
