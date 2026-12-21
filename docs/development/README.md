@@ -14,16 +14,25 @@ pnpm nx report
 pnpm nx show projects
 ```
 
-EditorConfig and Git normalize text to LF except Windows batch scripts. The recommended VS Code Prettier extension reads the root configuration. A workspace Prettier CLI is not installed.
+EditorConfig and Git normalize text to LF except Windows batch scripts. The recommended VS Code Prettier extension and workspace CLI use the root configuration.
+
+## Commit and push checks
+
+Installation runs Husky through `prepare`. Run `pnpm run prepare` to restore hooks in an existing checkout. Verify that `git config --get core.hooksPath` returns `.husky/_`.
+
+- On commit, lint-staged applies ESLint fixes to staged JavaScript and TypeScript and formats supported staged files with Prettier. Review automatic edits with `git diff --cached` if a check fails.
+- Use Conventional Commits such as `feat(api): add health endpoint` or `docs: update setup guide`. Scopes are optional. Commitlint rejects malformed messages.
+- Before pushing, Nx checks lint and types for projects affected since the common ancestor with `origin/main`. Missing history or a non-HEAD push triggers a full check of the working tree. Direct API typechecks and Vitest always run for updates. Use `pnpm run check` for the full local check.
+- [CI](../../.github/workflows/ci.yml) validates commit messages and checks changed files without fixes on pull requests and pushes to `main`. Formatting checks begin with the commit introducing lint-staged. CI also runs `pnpm run check:ci` for workspace checks and builds. Require the `validate` job in repository settings to enforce it before merging.
 
 ## Applications
 
-| Nx project | Purpose | Command or configuration |
-|---|---|---|
-| `assistant-api` | NestJS API | `pnpm nx serve assistant-api` on port 3000 under `/api` |
-| `assistant-web` | React SPA | `pnpm nx dev assistant-web` on port 4200, preview on 4300 |
-| `assistant-api-e2e` | Jest and Axios HTTP smoke test | See the teardown warning below |
-| `assistant-web-e2e` | Playwright browser tests | `pnpm nx e2e assistant-web-e2e` starts or reuses a web server |
+| Nx project          | Purpose                        | Command or configuration                                      |
+| ------------------- | ------------------------------ | ------------------------------------------------------------- |
+| `assistant-api`     | NestJS API                     | `pnpm nx serve assistant-api` on port 3000 under `/api`       |
+| `assistant-web`     | React SPA                      | `pnpm nx dev assistant-web` on port 4200, preview on 4300     |
+| `assistant-api-e2e` | Jest and Axios HTTP smoke test | See the teardown warning below                                |
+| `assistant-web-e2e` | Playwright browser tests       | `pnpm nx e2e assistant-web-e2e` starts or reuses a web server |
 
 Use [`.env.example`](../../.env.example) for optional local overrides. Inspect inferred targets with `pnpm nx show project assistant-api` or `pnpm nx show project assistant-web`. Use `pnpm nx graph` to explore project dependencies.
 
@@ -47,15 +56,15 @@ The root Vitest configuration discovers API unit tests and web component tests. 
 
 The intended layers below include future tooling. The generated HTTP suite still uses Jest and Axios.
 
-| Test category | Technology | Purpose |
-|---|---|---|
-| Unit | Vitest | Isolated application and domain logic |
-| Component | Vitest and React Testing Library | User interface behaviour |
-| API | Vitest and Supertest | HTTP endpoints and application behaviour |
-| Integration | Vitest and Testcontainers | Infrastructure and provider interactions |
-| End-to-end | Playwright | Complete browser workflows |
-| AI evaluation | Dedicated evaluation suites | Model and agent behaviour |
-| Hardware | Opt-in integration suites | Physical device interactions |
+| Test category | Technology                       | Purpose                                  |
+| ------------- | -------------------------------- | ---------------------------------------- |
+| Unit          | Vitest                           | Isolated application and domain logic    |
+| Component     | Vitest and React Testing Library | User interface behaviour                 |
+| API           | Vitest and Supertest             | HTTP endpoints and application behaviour |
+| Integration   | Vitest and Testcontainers        | Infrastructure and provider interactions |
+| End-to-end    | Playwright                       | Complete browser workflows               |
+| AI evaluation | Dedicated evaluation suites      | Model and agent behaviour                |
+| Hardware      | Opt-in integration suites        | Physical device interactions             |
 
 Normal automated tests must not require physical smart home devices, live AI inference, or external cloud services.
 

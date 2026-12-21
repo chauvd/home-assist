@@ -65,15 +65,15 @@ These capabilities may be reconsidered through subsequent roadmap revisions.
 
 ### 3.1 Status Definitions
 
-| Status | Description |
-|---|---|
-| Not Started | Work has not begun. |
-| In Progress | Implementation is actively underway. |
-| Blocked | Progress depends on an unresolved issue or dependency. |
-| In Review | Implementation is complete but requires validation or review. |
-| Complete | Acceptance criteria have been satisfied and verified. |
-| Deferred | Implementation has intentionally been postponed. |
-| Cancelled | The capability is no longer planned. |
+| Status      | Description                                                   |
+| ----------- | ------------------------------------------------------------- |
+| Not Started | Work has not begun.                                           |
+| In Progress | Implementation is actively underway.                          |
+| Blocked     | Progress depends on an unresolved issue or dependency.        |
+| In Review   | Implementation is complete but requires validation or review. |
+| Complete    | Acceptance criteria have been satisfied and verified.         |
+| Deferred    | Implementation has intentionally been postponed.              |
+| Cancelled   | The capability is no longer planned.                          |
 
 Task completion is represented using Markdown checkboxes.
 
@@ -105,56 +105,56 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute | Value |
-|---|---|
-| Current phase | Phase 0 — Repository Bootstrap |
-| Current milestone | M0 — Development Foundation |
-| Overall status | In Progress |
-| Development environment | Windows / Docker Desktop |
-| Production target | Linux home lab |
-| Initial device integration | Leviton |
-| Initial satellite | Windows workstation / browser |
-| Last reviewed | 2026-12-20 |
+| Attribute                  | Value                          |
+| -------------------------- | ------------------------------ |
+| Current phase              | Phase 0 — Repository Bootstrap |
+| Current milestone          | M0 — Development Foundation    |
+| Overall status             | In Progress                    |
+| Development environment    | Windows / Docker Desktop       |
+| Production target          | Linux home lab                 |
+| Initial device integration | Leviton                        |
+| Initial satellite          | Windows workstation / browser  |
+| Last reviewed              | 2026-12-20                     |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
 ## 4. Milestone Overview
 
-| Milestone | Description | Required phases | Status |
-|---|---|---|---|
-| M0 | Stable development foundation | 0–1 | In Progress |
-| M1 | Operational home automation | 2–3 | Not Started |
-| M2 | Local AI and speech infrastructure | 4–5 | Not Started |
-| M3 | Secure conversational agent | 6–7 | Not Started |
-| M4 | Voice-controlled lighting MVP | 8–9 | Not Started |
-| M5 | Multimodal and hands-free assistant | 10–11 | Not Started |
-| M6 | Persistent and resilient assistant | 12–13 | Not Started |
-| M7 | Home lab deployment readiness | 14 | Not Started |
-| M8 | Expanded household ecosystem | 15+ | Deferred |
+| Milestone | Description                         | Required phases | Status      |
+| --------- | ----------------------------------- | --------------- | ----------- |
+| M0        | Stable development foundation       | 0–1             | In Progress |
+| M1        | Operational home automation         | 2–3             | Not Started |
+| M2        | Local AI and speech infrastructure  | 4–5             | Not Started |
+| M3        | Secure conversational agent         | 6–7             | Not Started |
+| M4        | Voice-controlled lighting MVP       | 8–9             | Not Started |
+| M5        | Multimodal and hands-free assistant | 10–11           | Not Started |
+| M6        | Persistent and resilient assistant  | 12–13           | Not Started |
+| M7        | Home lab deployment readiness       | 14              | Not Started |
+| M8        | Expanded household ecosystem        | 15+             | Deferred    |
 
 ## 5. Phase Overview
 
-| Phase | Description | Status |
-|---:|---|---|
-| 0 | Repository bootstrap and engineering foundation | In Review |
-| 1 | Local container infrastructure | Not Started |
-| 2 | Home Assistant deployment | Not Started |
-| 3 | Leviton device integration | Not Started |
-| 4 | Ollama and local AI integration | Not Started |
-| 5 | Local speech processing infrastructure | Not Started |
-| 6 | Assistant API foundation | Not Started |
-| 7 | Agent orchestration and secure device tools | Not Started |
-| 8 | Assistant Web and browser satellite | Not Started |
-| 9 | End-to-end voice interaction | Not Started |
-| 10 | Multimodal vision capabilities | Not Started |
-| 11 | Wake word and hands-free interaction | Not Started |
-| 12 | Persistence and contextual memory | Not Started |
-| 13 | Observability, security, and operational hardening | Not Started |
-| 14 | Home lab deployment preparation | Not Started |
-| 15 | Google Nest integration | Deferred |
-| 16 | UniFi integration | Deferred |
-| 17 | Dedicated assistant satellites | Deferred |
-| 18 | Advanced household intelligence | Deferred |
+| Phase | Description                                        | Status      |
+| ----: | -------------------------------------------------- | ----------- |
+|     0 | Repository bootstrap and engineering foundation    | In Review   |
+|     1 | Local container infrastructure                     | Not Started |
+|     2 | Home Assistant deployment                          | Not Started |
+|     3 | Leviton device integration                         | Not Started |
+|     4 | Ollama and local AI integration                    | Not Started |
+|     5 | Local speech processing infrastructure             | Not Started |
+|     6 | Assistant API foundation                           | Not Started |
+|     7 | Agent orchestration and secure device tools        | Not Started |
+|     8 | Assistant Web and browser satellite                | Not Started |
+|     9 | End-to-end voice interaction                       | Not Started |
+|    10 | Multimodal vision capabilities                     | Not Started |
+|    11 | Wake word and hands-free interaction               | Not Started |
+|    12 | Persistence and contextual memory                  | Not Started |
+|    13 | Observability, security, and operational hardening | Not Started |
+|    14 | Home lab deployment preparation                    | Not Started |
+|    15 | Google Nest integration                            | Deferred    |
+|    16 | UniFi integration                                  | Deferred    |
+|    17 | Dedicated assistant satellites                     | Deferred    |
+|    18 | Advanced household intelligence                    | Deferred    |
 
 The detailed plan currently extends through Phase 13. Its acceptance criteria and completion gate remain to be defined. Phases 14–18 are listed here at overview level.
 
@@ -213,6 +213,12 @@ Establish a stable, reproducible, and maintainable Nx development workspace.
 - [x] Establish initial Nx project tags.
 - [x] Configure architectural module boundaries.
 
+#### Developer quality checks
+
+- [x] Configure Husky, ESLint, Prettier, lint-staged and Conventional Commits.
+- [x] Configure affected lint and type checks with isolated unit tests before push.
+- [ ] Verify the [CI workflow](../../.github/workflows/ci.yml) on GitHub.
+
 #### Architecture Documentation
 
 - [x] Document the system architecture.
@@ -224,7 +230,8 @@ Establish a stable, reproducible, and maintainable Nx development workspace.
 
 ### Verification notes
 
-- ADR-0001 through ADR-0003 document the workspace, application boundaries and Home Assistant ownership. All Phase 0 tasks are checked. Reproducing the workspace from a clean checkout remains the final acceptance check.
+- ADR-0001 through ADR-0003 document the workspace, application boundaries and Home Assistant ownership. Clean checkout reproduction remains open.
+- [ADR-0004](../adr/0004-change-validation.md) documents the commit and push checks. Local CI checks and builds passed. Commitlint accepted a conventional message and rejected an invalid one. Hosted CI and branch protection remain unverified.
 - Reviewed both scripts allowed by [pnpm workspace policy](../../pnpm-workspace.yaml). Nx 24.1.1 checks platform support and can update the Nx Cloud client when configured. `@parcel/watcher` 2.6.0 runs `node-gyp rebuild` only when a source build is explicitly requested.
 - Reviewed the [architecture and privacy requirements](../../README.md), [agent execution rules](../../AGENTS.md#13-agent-architecture), [development guide](README.md) and [ADR template](../adr/README.md#template). Checked relative documentation links and Markdown fences.
 - Git resolves to the Home Assist repository root. `node scripts/check-workspace.mjs` passed the pnpm pin and ignore checks. `git ls-files -ci --exclude-standard` found no tracked files matching ignore rules.
