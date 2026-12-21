@@ -1,0 +1,10 @@
+services:
+  model-import:
+    image: node:26.15.1-bookworm-slim
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    volumes:
+      - ollama-models:/models
+      - ./scripts/import-ollama.mjs:/import.mjs:ro
+    command: ['node', '/import.mjs']
