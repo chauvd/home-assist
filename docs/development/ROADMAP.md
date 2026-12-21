@@ -105,16 +105,16 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                                |
-| -------------------------- | ------------------------------------ |
-| Current phase              | Phase 3 — Leviton Device Integration |
-| Current milestone          | M1 — Operational home automation     |
-| Overall status             | In Progress                          |
-| Development environment    | Windows / Docker Desktop             |
-| Production target          | Linux home lab                       |
-| Initial device integration | Leviton                              |
-| Initial satellite          | Windows workstation / browser        |
-| Last reviewed              | 2026-12-20                           |
+| Attribute                  | Value                                     |
+| -------------------------- | ----------------------------------------- |
+| Current phase              | Phase 4 — Ollama and Local AI Integration |
+| Current milestone          | M2 — Local AI and speech infrastructure   |
+| Overall status             | In Progress                               |
+| Development environment    | Windows / Docker Desktop                  |
+| Production target          | Linux home lab                            |
+| Initial device integration | Leviton                                   |
+| Initial satellite          | Windows workstation / browser             |
+| Last reviewed              | 2026-12-21                                |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
@@ -123,7 +123,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 | Milestone | Description                         | Required phases | Status      |
 | --------- | ----------------------------------- | --------------- | ----------- |
 | M0        | Stable development foundation       | 0–1             | Complete    |
-| M1        | Operational home automation         | 2–3             | In Progress |
+| M1        | Operational home automation         | 2–3             | Complete    |
 | M2        | Local AI and speech infrastructure  | 4–5             | Not Started |
 | M3        | Secure conversational agent         | 6–7             | Not Started |
 | M4        | Voice-controlled lighting MVP       | 8–9             | Not Started |
@@ -139,7 +139,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 |     0 | Repository bootstrap and engineering foundation    | Complete    |
 |     1 | Local container infrastructure                     | Complete    |
 |     2 | Home Assistant deployment                          | Complete    |
-|     3 | Leviton device integration                         | Not Started |
+|     3 | Leviton device integration                         | Complete    |
 |     4 | Ollama and local AI integration                    | Not Started |
 |     5 | Local speech processing infrastructure             | Not Started |
 |     6 | Assistant API foundation                           | Not Started |
@@ -368,7 +368,7 @@ Home Assistant is operational and available as the authoritative device integrat
 
 ## Phase 3 — Leviton Device Integration
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M1
 
@@ -382,33 +382,40 @@ Integrate existing or newly installed Leviton smart switches and dimmers into Ho
 
 #### Integration Assessment
 
-- [ ] Inventory Leviton device models.
-- [ ] Identify device firmware versions.
-- [ ] Identify supported communication protocols.
-- [ ] Determine Matter compatibility.
-- [ ] Determine vendor cloud integration compatibility.
-- [ ] Document local and cloud-dependent control options.
-- [ ] Select the initial integration approach.
+- [x] Inventory Leviton device models.
+- [x] Identify device firmware versions.
+- [x] Identify supported communication protocols.
+- [x] Determine Matter compatibility.
+- [x] Determine vendor cloud integration compatibility.
+- [x] Document local and cloud-dependent control options.
+- [x] Select the initial integration approach (Matter over Wi-Fi).
 
 #### Device Configuration
 
-- [ ] Configure the selected Home Assistant integration.
-- [ ] Discover or import supported devices.
-- [ ] Establish consistent entity naming conventions.
-- [ ] Organize devices into Home Assistant areas.
-- [ ] Classify devices according to their physical function.
-- [ ] Identify approved lighting entities.
-- [ ] Establish representative lighting scenes.
+- [x] Configure the selected Home Assistant integration.
+- [x] Discover or import supported devices.
+- [x] Establish consistent entity naming conventions.
+- [x] Organize devices into Home Assistant areas.
+- [x] Classify devices according to their physical function.
+- [x] Identify approved lighting entities.
+- [x] Establish representative lighting scenes.
 
 #### Validation
 
-- [ ] Verify device state retrieval.
-- [ ] Verify on and off control.
-- [ ] Verify dimming control.
-- [ ] Verify physical switch state synchronization.
-- [ ] Verify state change events.
-- [ ] Evaluate internet outage behaviour where practical.
-- [ ] Document observed integration limitations.
+- [x] Verify device state retrieval.
+- [x] Verify on and off control.
+- [x] Verify dimming control.
+- [x] Verify physical switch state synchronization.
+- [x] Verify state change events.
+- [x] Evaluate internet outage behaviour where practical.
+- [x] Document observed integration limitations.
+
+### Verification notes
+
+- On 2026-12-21 the owner confirmed successful Matter pairing of the [D26HD](../infrastructure/README.md#leviton-d26hd) running firmware 2.4.5 with Home Assistant OS. The vendor cloud integration does not explicitly list this model. The selected Matter path uses local control. No separate cloud compatibility test or internet outage result was reported.
+- The owner confirmed the connected load is a light and reported checking its state and controlling it manually in Home Assistant. The owner subsequently confirmed completion of the remaining Phase 3 checklist. This records owner validation of the Home Assistant setup. No automated control has been authorized.
+- The owner reported setting up Home Assistant OS on Hyper-V, recreating the home and configuring automatic backups. The legacy container was stopped with its volume retained. This checkout uses the [external provider](../deployment/README.md#independently-managed-home-assistant). Phase 2 API results apply to the original container.
+- The original Docker bridge lacked non-loopback IPv6. Pairing succeeded on the VM. Hyper-V switch details and VM backup recovery have not been independently verified.
 
 ### Acceptance Criteria
 

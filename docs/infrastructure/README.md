@@ -37,6 +37,27 @@ For a one-time test, use a dedicated non-administrator account with access to th
 
 The [check](../../scripts/test-home-assistant.ps1) reports subscription acknowledgement and disconnects without waiting for a household event or calling a device service. If the state check fails, verify the Sun integration and account permissions. Keep persistent integration credentials on a trusted backend. A token alone does not enforce device allowlists.
 
+## Leviton D26HD
+
+The owner paired the Decora Smart Wi-Fi second-generation D26HD dimmer running firmware 2.4.5 with Home Assistant OS on Hyper-V using Matter over Wi-Fi. Keep addresses, pairing codes and household names outside Git.
+
+| Route              | Requirements and trade-offs                                                                                                                                                                                                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Matter over Wi-Fi  | [Leviton documents Matter firmware 2.1.0 or later](https://leviton.com/support/resources/product-support/decora-smart-support/decora-smart-wi-fi/how-do-i-update-my-decora-smart-wi-fi-2nd-gen-device-to-support-matter). Prefer local Matter control when available. Upgrading removes an existing HomeKit pairing. |
+| HomeKit over Wi-Fi | For pre-Matter firmware with HomeKit support, look under **Settings → Devices & services** for an unpaired [HomeKit Device](https://www.home-assistant.io/integrations/homekit_controller/). Discovery needs mDNS. Leave an existing pairing intact until a migration is approved.                                   |
+| My Leviton cloud   | [Leviton Decora Wi-Fi](https://www.home-assistant.io/integrations/decora_wifi/) uses the vendor API and requires internet access. Its known-working list omits D26HD. Model compatibility is unverified.                                                                                                             |
+
+[Home Assistant Matter](https://www.home-assistant.io/integrations/matter/) needs a Matter Server with local IPv6 and mDNS connectivity. The original Docker Desktop bridge had IPv6 disabled. The active deployment uses Home Assistant OS on Hyper-V. See the [network limitations](../deployment/README.md#network-limitations) before changing the deployment.
+
+### Commissioning prerequisites
+
+For an [independently managed Home Assistant OS VM](../deployment/README.md#independently-managed-home-assistant), connect the Companion app to the VM. The Docker container's loopback address is specific to the laptop. [Docker Desktop host networking](https://docs.docker.com/engine/network/drivers/host/) alone does not establish LAN multicast reachability.
+
+1. Verify that the Matter Server host has local IPv6 and mDNS connectivity on the dimmer's network. For [Home Assistant OS on Hyper-V](https://www.home-assistant.io/installation/windows/), this requires an external virtual switch. Verify network access before moving an existing installation.
+2. Confirm the Home Assistant Companion app can sign in securely on the trusted network. In **Settings → Devices & services**, add the Matter integration. On a standard HAOS installation, accept the default to install the official Matter Server app. Verify its connection before opening a pairing window.
+3. Follow the [Matter commissioning guide](https://www.home-assistant.io/integrations/matter/) in the phone app. For first-time commissioning, use the private code from My Leviton. If a Matter controller already manages the dimmer, use that controller's sharing flow instead. Avoid resetting the dimmer.
+4. Confirm the resulting entity and read its state. Verify the connected load is lighting and obtain explicit approval for the specific entity and operations before any on/off or brightness test.
+
 ## Ollama
 
 During local development, Ollama runs natively on the host workstation to simplify GPU access.
