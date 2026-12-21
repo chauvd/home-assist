@@ -1,0 +1,21 @@
+# Temporary network for initial model downloads. Never attach the API here.
+services:
+  whisper:
+    command:
+      [
+        '--model',
+        '${WHISPER_MODEL:-tiny-int8}',
+        '--language',
+        '${WHISPER_LANGUAGE:-en}',
+        '--stt-library',
+        'faster-whisper',
+      ]
+    networks: !override [speech-download]
+    restart: 'no'
+  piper:
+    command: ['--voice', '${PIPER_VOICE:-en_US-lessac-low}']
+    networks: !override [speech-download]
+    restart: 'no'
+
+networks:
+  speech-download:

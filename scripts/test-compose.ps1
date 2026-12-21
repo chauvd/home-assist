@@ -5,9 +5,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Compose validation failed.' }
     $services = ($config | ConvertFrom-Json).services
     $ports = @($services.web.ports)
-    if ($services.api.ports -or $services.ollama.ports -or $ports.Count -ne 1 -or
+    if ($services.api.ports -or $services.ollama.ports -or
+        $services.whisper.ports -or $services.piper.ports -or $ports.Count -ne 1 -or
         $ports[0].host_ip -ne '127.0.0.1' -or $ports[0].target -ne 4200) {
-        throw 'Expected only a loopback web port and no published API or inference ports.'
+        throw 'Expected only a loopback web port and no published API, inference or speech ports.'
     }
 
     $binding = docker compose port web 4200

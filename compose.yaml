@@ -10,13 +10,16 @@ x-development: &development
 services:
   api:
     <<: *development
-    networks: [applications, inference]
+    networks: [applications, inference, speech]
     environment:
       API_BIND_HOST: '0.0.0.0'
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-}
       OLLAMA_TIMEOUT_MS: ${OLLAMA_TIMEOUT_MS:-60000}
       OLLAMA_CONCURRENCY: ${OLLAMA_CONCURRENCY:-1}
+      WHISPER_HOST: whisper
+      PIPER_HOST: piper
+      SPEECH_TIMEOUT_MS: ${SPEECH_TIMEOUT_MS:-30000}
     command: ['pnpm', 'nx', 'serve', 'assistant-api']
     volumes:
       - api-cache:/workspace/.nx/cache
@@ -49,6 +52,40 @@ services:
       start_period: 30s
       retries: 3
 
+  whisper:
+    image: rhasspy/wyoming-whisper:3.13.0
+    logging:
+      driver: none
+    profiles: [speech]
+    networks: [speech]
+    command:
+      - --model
+      - ${WHISPER_MODEL:-tiny-int8}
+      - --language
+      - ${WHISPER_LANGUAGE:-en}
+      - --stt-library
+      - faster-whisper
+      - --local-files-only
+    volumes:
+      - whisper-models:/data
+    cpus: 2
+    mem_limit: 2g
+    restart: unless-stopped
+
+  piper:
+    image: rhasspy/wyoming-piper:2.5.7
+    logging:
+      driver: none
+    profiles: [speech]
+    networks: [speech]
+    command:
+      ['--voice', '${PIPER_VOICE:-en_US-lessac-low}', '--local-files-only']
+    volumes:
+      - piper-voices:/data
+    cpus: 2
+    mem_limit: 1g
+    restart: unless-stopped
+
   web:
     <<: *development
     networks: [applications, frontend]
@@ -74,6 +111,8 @@ services:
       retries: 3
 
 networks:
+  speech:
+    internal: true
   inference:
     internal: true
   frontend:
@@ -81,6 +120,8 @@ networks:
     internal: true
 
 volumes:
+  whisper-models:
+  piper-voices:
   ollama-models:
   api-cache:
   web-cache:
