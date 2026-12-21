@@ -2,6 +2,8 @@
 
 Keep reproducible service configuration in the root `infrastructure/` directory as services are introduced. Store credentials separately and direct generated state to named volumes or the ignored root `runtime/` directory. Never place a live Home Assistant configuration directory under source control.
 
+For the split between deployment inputs and reloadable API settings, see the [configuration lifecycle](configuration.md). The settings below describe the current platform.
+
 ## Development services
 
 [Compose](../../compose.yaml) runs the API and web scaffolds as the unprivileged Node user. Only the web service publishes a port on host loopback. Set `WEB_PORT` to an available host port (default 4200). Vite uses the server-side `DEV_API_PROXY` setting to forward `/api` to `http://api:3000` on the internal applications network. The API has no external network. For local processes, set the proxy to `http://localhost:3000` if needed. Do not put credentials in proxy URLs.
@@ -27,6 +29,8 @@ The intended local infrastructure consists of:
 The default project includes the assistant applications and a private Ollama GPU service. The optional speech profile adds Whisper and Piper. [Home Assistant](../deployment/README.md#home-assistant-container) can run separately or on an external VM. The remaining services are planned.
 
 ## Home Assistant access
+
+For an independently managed HAOS VM use the [host API runbook](../development/api.md). The host API requires an explicit lighting allowlist, a backend token file and a separate reader key file. The Compose API remains isolated. The direct checks below apply to the separate Docker Home Assistant deployment.
 
 The local deployment publishes only `127.0.0.1:8123`. Use the following endpoints from this workstation. Container loopback points to the individual container. The assistant applications currently have no route to Home Assistant through Docker service discovery or a configured access token.
 

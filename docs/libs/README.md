@@ -10,13 +10,17 @@ The [ESLint configuration](../../eslint.config.mjs) allows browser and server pr
 
 The API and its E2E suite use `platform:server`. The web app and its Playwright suite use `platform:browser`. Applications (`type:app`) and test suites (`type:e2e`) cannot be imported by other projects.
 
+## Implemented libraries
+
+The [contracts project](../../libs/shared/contracts/README.md) exports browser-compatible types for health, light state, chat events and errors through `@home-assist/contracts`. It has no runtime platform dependencies.
+
 ## Planned boundaries
 
-| Area | Responsibilities |
-|---|---|
-| `agent/` | Core orchestration, tools, policies, prompts and memory |
-| `integrations/` | Home Assistant, Ollama and Wyoming adapters |
-| `media/` | Audio and vision processing |
-| `shared/` | Public contracts and configuration with explicit platform boundaries |
+| Area            | Responsibilities                                                     |
+| --------------- | -------------------------------------------------------------------- |
+| `agent/`        | Core orchestration, tools, policies, prompts and memory              |
+| `integrations/` | Home Assistant, Ollama and Wyoming adapters                          |
+| `media/`        | Audio and vision processing                                          |
+| `shared/`       | Public contracts and configuration with explicit platform boundaries |
 
 Follow the [Nx dependency rules](../../AGENTS.md#8-nx-module-boundaries).

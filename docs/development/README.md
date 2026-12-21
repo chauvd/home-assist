@@ -2,6 +2,8 @@
 
 Run commands from the directory containing `nx.json`. See the [project overview](../../README.md) for the intended architecture and the [roadmap](ROADMAP.md) for current progress.
 
+The default setup uses environment variables. See the [configuration workflow](../infrastructure/configuration.md) for optional file settings, validation and live reload.
+
 ## Setup
 
 Use Git, Node.js 26 or later (development version in [`.nvmrc`](../../.nvmrc)) and pnpm 12.30.1 from [package.json](../../package.json). Use PowerShell for Windows scripts and a modern browser for the web app. Unit tests run without credentials, containers, models or physical devices.
@@ -26,6 +28,8 @@ Installation runs Husky through `prepare`. Run `pnpm run prepare` to restore hoo
 - [CI](../../.github/workflows/ci.yml) validates commit messages and checks changed files without fixes on pull requests and pushes to `main`. Formatting checks begin with the commit introducing lint-staged. CI also runs `pnpm run check:ci` for workspace checks and builds. Require the `validate` job in repository settings to enforce it before merging.
 
 ## Applications
+
+Browse `/api/docs` or import `/api/openapi.json`. See the [Assistant API guide](api.md) for local URLs, health endpoints, HTTP contracts and the opt-in read-only HAOS check.
 
 | Nx project          | Purpose                        | Command or configuration                                      |
 | ------------------- | ------------------------------ | ------------------------------------------------------------- |

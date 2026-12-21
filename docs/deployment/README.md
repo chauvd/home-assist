@@ -2,6 +2,8 @@
 
 ## Whole platform
 
+`Start` preserves running containers. `Refresh` rebuilds and recreates managed services and can interrupt them. The platform script adds the [settings overlay](../../deployment/local/compose.settings.yaml) when `config/local` exists. Follow the [configuration workflow](../infrastructure/configuration.md) to enable it on just the API and reload timeouts without rebuilding.
+
 ### Independently managed Home Assistant
 
 For an existing Home Assistant OS VM or another external installation, run the following once per checkout from the repository root. The Git-ignored marker makes all three actions manage only the Docker applications.
@@ -31,6 +33,8 @@ Use `-WhatIf` to preview the action. Both configurations are checked before chan
 
 ## Local containers
 
+The API health check uses `GET /api/health` and stays independent of inference, speech and HAOS. To test read-only HAOS access use the [host API procedure](../development/api.md). The Compose deployment does not mount Home Assistant credentials or enable LAN access.
+
 Compose includes an unpublished [Ollama service](../infrastructure/README.md#ollama). Check [GPU requirements](#ollama-runtime) before startup. The stack starts without an installed model. For [local chat](../development/README.md#local-chat), configure an installed model before startup.
 
 Use Docker Desktop in Linux container mode on Windows or Docker Engine with Compose on Linux. Run from the repository root. The initial build needs registry access. No credentials or local environment file are required. Stop any host web server on port 4200 or set `WEB_PORT` in an ignored `.env` file.
@@ -49,6 +53,8 @@ docker compose down
 Open [Assistant Web](http://127.0.0.1:4200/) and [the API through Vite](http://127.0.0.1:4200/api) before stopping services. Adjust the port if overridden. Without PowerShell, check the web page and run `curl -fsS http://127.0.0.1:4200/api`. Expect a JSON message containing `Hello API`.
 
 The automatic [local override](../../compose.override.yaml) mounts only the two source directories read-only and enables polling for edits on Windows. Rebuild after changing dependencies, configuration or files outside those directories. Use `docker compose -f compose.yaml up --build --wait` for an image-only run. See the [host workflow](../development/README.md#applications) to run either application outside Docker.
+
+If `/api` responds but `/api/docs` returns 404, the running API may still be serving an older build. Shared contracts and TypeScript path mappings are copied into the image. Rebuild just the API with `docker compose up -d --build --no-deps --wait api`. If the settings overlay is active, use the [overlay command](../infrastructure/configuration.md#enable-docker-settings) to preserve it. Run `./scripts/test-compose.ps1` to verify both discovery URLs through the web proxy.
 
 Use `stop` to pause development. Ordinary `down` removes containers and networks but keeps named volumes. Avoid volume removal and pruning. The development volumes include Nx caches and persistent model data.
 

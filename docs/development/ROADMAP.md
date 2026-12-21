@@ -105,16 +105,16 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                              |
-| -------------------------- | ---------------------------------- |
-| Current phase              | Phase 6 — Assistant API Foundation |
-| Current milestone          | M3 — Secure conversational agent   |
-| Overall status             | In Progress                        |
-| Development environment    | Windows / Docker Desktop           |
-| Production target          | Linux home lab                     |
-| Initial device integration | Leviton                            |
-| Initial satellite          | Windows workstation / browser      |
-| Last reviewed              | 2026-12-21                         |
+| Attribute                  | Value                                                 |
+| -------------------------- | ----------------------------------------------------- |
+| Current phase              | Phase 7 — Agent Orchestration and Secure Device Tools |
+| Current milestone          | M3 — Secure conversational agent                      |
+| Overall status             | In Progress                                           |
+| Development environment    | Windows / Docker Desktop                              |
+| Production target          | Linux home lab                                        |
+| Initial device integration | Leviton                                               |
+| Initial satellite          | Windows workstation / browser                         |
+| Last reviewed              | 2026-12-21                                            |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
@@ -125,7 +125,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 | M0        | Stable development foundation       | 0–1             | Complete    |
 | M1        | Operational home automation         | 2–3             | Complete    |
 | M2        | Local AI and speech infrastructure  | 4–5             | Complete    |
-| M3        | Secure conversational agent         | 6–7             | Not Started |
+| M3        | Secure conversational agent         | 6–7             | In Progress |
 | M4        | Voice-controlled lighting MVP       | 8–9             | Not Started |
 | M5        | Multimodal and hands-free assistant | 10–11           | Not Started |
 | M6        | Persistent and resilient assistant  | 12–13           | Not Started |
@@ -142,7 +142,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 |     3 | Leviton device integration                         | Complete    |
 |     4 | Ollama and local AI integration                    | Complete    |
 |     5 | Local speech processing infrastructure             | Complete    |
-|     6 | Assistant API foundation                           | Not Started |
+|     6 | Assistant API foundation                           | Complete    |
 |     7 | Agent orchestration and secure device tools        | Not Started |
 |     8 | Assistant Web and browser satellite                | Not Started |
 |     9 | End-to-end voice interaction                       | Not Started |
@@ -567,7 +567,7 @@ Local speech recognition and synthesis are available through defined provider in
 
 ## Phase 6 — Assistant API Foundation
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M3
 
@@ -579,27 +579,28 @@ Establish the trusted NestJS backend and application composition layer.
 
 ### Deliverables
 
-- [ ] Establish application module organization.
-- [ ] Configure typed environment validation.
-- [ ] Establish application configuration conventions.
-- [ ] Establish API request and response conventions.
-- [ ] Establish runtime input validation.
-- [ ] Configure structured error handling.
-- [ ] Configure structured logging.
-- [ ] Establish correlation identifiers.
-- [ ] Implement application health endpoints.
-- [ ] Implement dependency health reporting.
-- [ ] Establish shared browser-compatible contracts.
-- [ ] Establish Home Assistant provider contracts.
-- [ ] Implement Home Assistant REST integration.
-- [ ] Implement Home Assistant WebSocket integration.
-- [ ] Implement entity state retrieval.
-- [ ] Implement area resolution.
-- [ ] Establish real-time communication contracts.
-- [ ] Establish graceful shutdown behaviour.
-- [ ] Establish the initial client authentication approach.
-- [ ] Configure backend authorization foundations.
-- [ ] Establish API unit and integration tests.
+- [x] Establish application module organization.
+- [x] Configure typed environment validation.
+- [x] Establish application configuration conventions. See [ADR-0008](../adr/0008-configuration.md) and the [configuration workflow](../infrastructure/configuration.md).
+- [x] Establish API request and response conventions.
+- [x] Publish [OpenAPI discovery and a local API reference](api.md#discover-endpoints).
+- [x] Establish runtime input validation.
+- [x] Configure structured error handling.
+- [x] Configure structured logging.
+- [x] Establish correlation identifiers.
+- [x] Implement application health endpoints.
+- [x] Implement dependency health reporting.
+- [x] Establish shared browser-compatible contracts.
+- [x] Establish Home Assistant provider contracts.
+- [x] Implement Home Assistant REST integration.
+- [x] Implement Home Assistant WebSocket integration.
+- [x] Implement entity state retrieval.
+- [x] Implement area resolution.
+- [x] Establish real-time communication contracts.
+- [x] Establish graceful shutdown behaviour.
+- [x] Establish the initial client authentication approach.
+- [x] Configure backend authorization foundations.
+- [x] Establish API unit and integration tests.
 
 ### Acceptance Criteria
 
@@ -615,6 +616,22 @@ Establish the trusted NestJS backend and application composition layer.
 ### Completion Gate
 
 The trusted application backend is ready to host conversational and device interaction capabilities.
+
+### API verification
+
+On 2026-12-21, the running API image lacked shared contracts and returned 404 for discovery. After a targeted API rebuild, the web proxy on port 4200 returned HTTP 200 for the reference and served an OpenAPI 3.0.3 document with 11 paths. The [Compose smoke test](../../scripts/test-compose.ps1) now checks both endpoints.
+
+On 2026-12-21, the compiled API's OpenAPI 3.0.3 document passed validation against the [official schema](https://spec.openapis.org/oas/3.0/schema/2024-10-18). The local reference included all 11 paths and the root advertised both discovery links. All 93 Vitest tests, 11 uncached Nx tasks and three direct API TypeScript checks passed after adding discovery.
+
+On 2026-12-21, 91 Vitest tests, 11 uncached Nx tasks, three direct API TypeScript checks and Compose validation with and without the settings overlay passed. Tests covered authentication, allowlist enforcement, request correlation, error redaction, speech probes, disconnects and shutdown. The compiled host API and [read-only check](../../scripts/test-assistant-home.mjs) passed against a synthetic loopback REST and WebSocket server, including device area inheritance. No household device or real credential was used.
+
+Phase 6 closed on 2026-12-21 after repeating the 93 tests, 11 uncached Nx tasks, direct API type checks, compiled loopback integration and web proxy discovery checks. [ADR-0009](../adr/0009-read-only-home-access.md) covers local read access. The Compose API retains its existing network isolation. No device mutation routes are exposed.
+
+**Deployment follow-up.** Live HAOS access remains unverified. Before relying on household state, run the [host API check](api.md) against the independent VM with a trusted HTTPS origin or secure loopback tunnel, separate credentials and an explicitly approved light.
+
+### Configuration verification
+
+On 2026-12-21, workspace lint, typechecking, builds, isolated Vitest and Compose overlay validation passed. A compiled host API accepted a CLI reload with synthetic settings. Tests covered rejected and concurrent changes, rollback and an active chat stream. Vite denied access to the configuration example. Live container reload remains unverified. The operator key covers only local configuration management. The separate local reader key covers approved state reads. Browser authentication and device mutations remain outside this phase.
 
 ---
 
