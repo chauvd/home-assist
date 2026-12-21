@@ -12,4 +12,5 @@ COPY --chown=node:node apps/assistant-api/package.json apps/assistant-api/
 RUN pnpm install --frozen-lockfile && mkdir -p .nx/cache
 
 COPY --chown=node:node nx.json tsconfig.base.json eslint.config.mjs vitest.config.mts jest.preset.js ./
+COPY --chown=node:node libs/shared/contracts/ libs/shared/contracts/
 COPY --chown=node:node apps/ apps/

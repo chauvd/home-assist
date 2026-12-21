@@ -1,0 +1,13 @@
+{
+  "name": "contracts",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/shared/contracts/src",
+  "projectType": "library",
+  "tags": ["platform:shared", "type:contract", "scope:shared"],
+  "// targets": "to see all targets run: nx show project contracts --web",
+  "targets": {
+    "typecheck": {
+      "command": "tsc --noEmit -p libs/shared/contracts/tsconfig.lib.json"
+    }
+  }
+}
