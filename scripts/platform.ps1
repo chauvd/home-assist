@@ -1,0 +1,51 @@
+[CmdletBinding(SupportsShouldProcess)]
+param(
+    [Parameter(Mandatory, Position = 0)]
+    [ValidateSet('Start', 'Stop', 'Refresh')]
+    [string]$Action
+)
+
+$ErrorActionPreference = 'Stop'
+$automation = @('-p', 'home-assist-automation', '-f', 'compose.home-assistant.yaml')
+$apps = @('-p', 'home-assist', '-f', 'compose.yaml', '-f', 'compose.override.yaml')
+
+function Invoke-PlatformCompose {
+    param([string[]]$Project, [string[]]$Command)
+    docker compose @Project @Command
+    if ($LASTEXITCODE -ne 0) {
+        throw "Compose failed for $($Project[1]) during $($Command[0]) (exit $LASTEXITCODE)."
+    }
+}
+
+Push-Location (Join-Path $PSScriptRoot '..')
+try {
+    if (!$PSCmdlet.ShouldProcess('Home Assistant and development applications', $Action)) {
+        return
+    }
+
+    Invoke-PlatformCompose $automation @('config', '--quiet')
+    Invoke-PlatformCompose $apps @('config', '--quiet')
+
+    if ($Action -eq 'Stop') {
+        # Compose stop ignores absent and stopped containers, retaining their volumes.
+        Invoke-PlatformCompose $apps @('stop')
+        Invoke-PlatformCompose $automation @('stop')
+        return
+    }
+
+    $mode = '--no-recreate'
+    if ($Action -eq 'Refresh') {
+        # Prepare both projects before interrupting any running service.
+        Invoke-PlatformCompose $apps @('build', '--pull', '--no-cache')
+        Invoke-PlatformCompose $automation @('pull')
+        $mode = '--force-recreate'
+    }
+
+    # Compose leaves running containers alone on normal startup and waits for health.
+    $up = @('up', '-d', $mode, '--wait', '--wait-timeout', '300')
+    Invoke-PlatformCompose $automation $up
+    Invoke-PlatformCompose $apps $up
+}
+finally {
+    Pop-Location
+}
