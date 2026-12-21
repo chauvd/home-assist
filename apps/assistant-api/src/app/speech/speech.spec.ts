@@ -102,6 +102,18 @@ describe('Wyoming providers over loopback', () => {
         ),
     );
   });
+  it('checks the advertised speech capability without sending audio', async () => {
+    const endpoint = await service((client) =>
+      client.once('data', (data) => {
+        expect(data).toEqual(encode('describe'));
+        client.end(encode('info', { asr: [{ name: 'test' }] }));
+      }),
+    );
+    expect(await new WhisperRecognizer(endpoint, 2000).health()).toBe('ready');
+    expect(await new PiperSynthesizer(endpoint, 2000).health()).toBe(
+      'unavailable',
+    );
+  });
   it('sends ordered PCM frames and accepts a transcript', async () => {
     const events: string[] = [];
     const received: Buffer[] = [];

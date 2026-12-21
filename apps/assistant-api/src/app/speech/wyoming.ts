@@ -89,8 +89,10 @@ export async function* decode(
   if (pending.length) throw new SpeechError('invalid_response');
 }
 
-export class WyomingClient {
+export abstract class WyomingClient {
+  protected abstract readonly capability: 'asr' | 'tts';
   private active = false;
+  private probing = false;
   private readonly shutdown = new AbortController();
   constructor(
     private readonly endpoint: { host: string; port: number },
@@ -100,10 +102,31 @@ export class WyomingClient {
     this.shutdown.abort();
   }
 
-  async request<T>(
+  async health(): Promise<'ready' | 'busy' | 'unavailable'> {
+    if (this.active || this.probing) return 'busy';
+    try {
+      await this.request(
+        encode('describe'),
+        AbortSignal.timeout(2000),
+        ({ type, data }) => {
+          const items = data[this.capability];
+          if (type !== 'info' || !Array.isArray(items) || !items.length)
+            throw new SpeechError('invalid_response');
+          return true;
+        },
+        true,
+      );
+      return 'ready';
+    } catch {
+      return 'unavailable';
+    }
+  }
+
+  protected async request<T>(
     request: Buffer,
     client: AbortSignal,
     receive: (event: WyomingEvent) => T | undefined,
+    probe = false,
   ): Promise<T> {
     if (this.active) throw new SpeechError('busy');
     const timeout = AbortSignal.timeout(
@@ -112,7 +135,8 @@ export class WyomingClient {
     const signal = AbortSignal.any([client, timeout, this.shutdown.signal]);
     if (signal.aborted) throw new SpeechError('cancelled');
     const socket = createConnection({ ...this.endpoint, signal });
-    this.active = true;
+    if (probe) this.probing = true;
+    else this.active = true;
     try {
       socket.write(request);
       for await (const event of decode(socket)) {
@@ -128,7 +152,8 @@ export class WyomingClient {
       throw new SpeechError('unavailable');
     } finally {
       socket.destroy();
-      this.active = false;
+      if (probe) this.probing = false;
+      else this.active = false;
     }
   }
 }

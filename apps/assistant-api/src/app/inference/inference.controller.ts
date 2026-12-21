@@ -1,3 +1,4 @@
+import type { ChatEvent } from '@home-assist/contracts';
 import { Body, Controller, Get, Inject, Post, Res } from '@nestjs/common';
 import { once } from 'node:events';
 import type { ServerResponse } from 'node:http';
@@ -63,7 +64,11 @@ export class InferenceController {
         }
         if (!res.headersSent)
           res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
-        if (!res.write(JSON.stringify({ type: 'delta', text }) + '\n')) {
+        if (
+          !res.write(
+            JSON.stringify({ type: 'delta', text } satisfies ChatEvent) + '\n',
+          )
+        ) {
           await once(res, 'drain', {
             signal: AbortSignal.any([client.signal, AbortSignal.timeout(5000)]),
           });
@@ -75,7 +80,10 @@ export class InferenceController {
       if (res.destroyed) return;
       const code = error instanceof InferenceError ? error.code : 'unavailable';
       if (res.headersSent)
-        res.end(JSON.stringify({ type: 'error', error: code }) + '\n');
+        res.end(
+          JSON.stringify({ type: 'error', error: code } satisfies ChatEvent) +
+            '\n',
+        );
       else json(statuses[code], { error: code });
     } finally {
       res.off('close', cancel);

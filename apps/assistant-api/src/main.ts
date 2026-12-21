@@ -3,27 +3,19 @@
  * This is only a minimal backend to get started.
  */
 
+import { Settings } from './app/configuration/settings';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { maxWaveBytes } from './app/speech/wave';
+import { configureHttp } from './app/http';
 import { AppModule } from './app/app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  app.useBodyParser('raw', {
-    type: 'audio/wav',
-    limit: maxWaveBytes,
-    inflate: false,
-  });
-  const globalPrefix = 'api';
-  app.setGlobalPrefix(globalPrefix);
-  const port = process.env.PORT || 3000;
+  configureHttp(app);
+  const { port, host } = app.get(Settings);
   app.enableShutdownHooks();
-  await app.listen(
-    port,
-    process.env.API_BIND_HOST === '0.0.0.0' ? '0.0.0.0' : '127.0.0.1',
-  );
+  await app.listen(port, host);
   // Set when Nx waits for this server to be ready
   if (process.env.NX_READY_SIGNAL_SOCKET) {
     try {
@@ -36,9 +28,7 @@ async function bootstrap() {
       // @nx/js isn't installed
     }
   }
-  Logger.log(
-    `🚀 Application is running on: http://localhost:${port}/${globalPrefix}`,
-  );
+  Logger.log(`🚀 Application is running on: http://localhost:${port}/api`);
 }
 
 bootstrap();

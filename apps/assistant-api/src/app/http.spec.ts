@@ -1,0 +1,160 @@
+import { Test } from '@nestjs/testing';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { randomBytes } from 'node:crypto';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { AppModule } from './app.module';
+import { configureHttp } from './http';
+import { Settings } from './configuration/settings';
+import { HOME_CONFIG } from './home/home.config';
+import { HOME, type HomeProvider } from './home/home';
+import { LANGUAGE_MODEL } from './inference/language-model';
+import { RECOGNIZER, SYNTHESIZER } from './speech/speech';
+
+const id = 'light.test';
+const client = randomBytes(32).toString('hex');
+const headers = { authorization: 'Bearer ' + client };
+const readLight = vi.fn<HomeProvider['readLight']>();
+const health = vi.fn<HomeProvider['health']>().mockResolvedValue(undefined);
+let app: NestExpressApplication;
+let url: string;
+const logs: string[] = [];
+beforeAll(async () => {
+  vi.stubEnv('ASSISTANT_OPERATOR_KEY_FILE', undefined);
+  vi.spyOn(console, 'info').mockImplementation((message) => logs.push(message));
+  app = await startApi(true);
+  url = (await app.getUrl()) + '/api';
+});
+async function startApi(enabled: boolean) {
+  const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(Settings)
+    .useValue(new Settings({}))
+    .overrideProvider(HOME_CONFIG)
+    .useValue(enabled ? { client, approved: new Set([id]) } : null)
+    .overrideProvider(HOME)
+    .useValue({ health, readLight })
+    .overrideProvider(LANGUAGE_MODEL)
+    .useValue({ health: async () => 'disabled' })
+    .overrideProvider(RECOGNIZER)
+    .useValue({ health: async () => 'unavailable' })
+    .overrideProvider(SYNTHESIZER)
+    .useValue({ health: async () => 'ready' })
+    .compile();
+  const server = module.createNestApplication<NestExpressApplication>();
+  configureHttp(server);
+  await server.listen(0, '127.0.0.1');
+  return server;
+}
+it('disables home access by default even for a well-formed bearer key', async () => {
+  const server = await startApi(false);
+  try {
+    const res = await fetch((await server.getUrl()) + '/api/home/health', {
+      headers,
+    });
+    expect(res.status).toBe(401);
+  } finally {
+    await server.close();
+  }
+});
+afterAll(async () => {
+  await app.close();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+it('separates liveness from dependency failures and correlates sanitized logs', async () => {
+  const res = await fetch(url + '/health');
+  expect(await res.json()).toEqual({ status: 'ok' });
+  const requestId = res.headers.get('x-request-id');
+  expect(requestId).toBeTruthy();
+  expect(logs.some((log) => JSON.parse(log).requestId === requestId)).toBe(
+    true,
+  );
+  const deps = await fetch(url + '/health/dependencies');
+  expect(await deps.json()).toEqual({
+    inference: 'disabled',
+    recognition: 'unavailable',
+    synthesis: 'ready',
+  });
+  expect(health).not.toHaveBeenCalled();
+});
+it('denies missing, invalid and unapproved credentials and rejects mutations', async () => {
+  const path = url + '/home/lights/';
+  for (const [route, authorization, status] of [
+    [id, '', 401],
+    [id, 'Bearer wrong', 401],
+    ['switch.test', headers.authorization, 400],
+    ['light.other', headers.authorization, 403],
+  ] as const) {
+    const res = await fetch(path + route, { headers: { authorization } });
+    expect(res.status).toBe(status);
+  }
+  expect((await fetch(path + id, { method: 'POST', headers })).status).toBe(
+    404,
+  );
+  expect(readLight).not.toHaveBeenCalled();
+});
+it('returns only approved state, maps failures and omits private data from logs', async () => {
+  const value = {
+    entityId: id,
+    state: 'on',
+    brightness: 50,
+    area: 'Office',
+  } as const;
+  readLight
+    .mockResolvedValueOnce(value)
+    .mockRejectedValueOnce(Error('sensitive'));
+  expect((await fetch(url + '/home/health', { headers })).status).toBe(200);
+  const path = url + '/home/lights/' + id;
+  expect(await (await fetch(path, { headers })).json()).toEqual(value);
+  const failure = await fetch(path, { headers });
+  expect(failure.status).toBe(503);
+  expect(await failure.json()).toEqual({ error: 'unavailable' });
+  for (const item of [client, 'sensitive', id])
+    expect(logs.join('')).not.toContain(item);
+});
+it('redacts JSON syntax errors', async () => {
+  const res = await fetch(url + '/inference/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{sensitive',
+  });
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({ error: 'invalid_request' });
+});
+function pendingRead() {
+  return new Promise<AbortSignal>((resolve) => {
+    readLight.mockImplementationOnce(
+      (_id, signal) =>
+        new Promise<never>((_resolve, reject) => {
+          signal.addEventListener(
+            'abort',
+            () => reject(new Error('cancelled')),
+            { once: true },
+          );
+          resolve(signal);
+        }),
+    );
+  });
+}
+it('cancels an in-flight provider request when the client leaves', async () => {
+  const started = pendingRead();
+  const controller = new AbortController();
+  const pending = fetch(url + '/home/lights/' + id, {
+    headers,
+    signal: controller.signal,
+  });
+  const signal = await started;
+  controller.abort();
+  await expect(pending).rejects.toThrow();
+  await vi.waitFor(() => expect(signal.aborted).toBe(true));
+});
+it('aborts pending Home Assistant work during graceful shutdown', async () => {
+  const server = await startApi(true);
+  const started = pendingRead();
+  const pending = fetch((await server.getUrl()) + '/api/home/lights/' + id, {
+    headers,
+  });
+  const signal = await started;
+  await server.close();
+  expect(signal.aborted).toBe(true);
+  expect((await pending).status).toBe(503);
+});

@@ -1,10 +1,14 @@
+import { limits } from '../configuration/limits';
 export const RECOGNIZER = Symbol('RECOGNIZER');
 export const SYNTHESIZER = Symbol('SYNTHESIZER');
 
-export interface SpeechRecognizer {
+interface SpeechDependency {
+  health(): Promise<'ready' | 'busy' | 'unavailable'>;
+}
+export interface SpeechRecognizer extends SpeechDependency {
   transcribe(wav: Buffer, signal: AbortSignal): Promise<string>;
 }
-export interface SpeechSynthesizer {
+export interface SpeechSynthesizer extends SpeechDependency {
   synthesize(text: string, signal: AbortSignal): Promise<Buffer>;
 }
 
@@ -38,8 +42,8 @@ export function speechConfig(env: NodeJS.ProcessEnv) {
       throw new Error('Invalid local speech endpoint: ' + service);
     return { host: name, port: Number(number) };
   }
-  const timeout = env.SPEECH_TIMEOUT_MS ?? '30000';
-  if (!/^[1-9]\d*$/.test(timeout) || Number(timeout) > 120000)
+  const timeout = env[limits.speech.key] ?? String(limits.speech.fallback);
+  if (!/^[1-9]\d*$/.test(timeout) || Number(timeout) > limits.speech.max)
     throw new Error('Invalid SPEECH_TIMEOUT_MS');
   return {
     whisper: endpoint('whisper', 10300),

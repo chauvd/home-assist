@@ -10,6 +10,7 @@ export class WhisperRecognizer
   extends WyomingClient
   implements SpeechRecognizer
 {
+  protected readonly capability = 'asr';
   async transcribe(wav: Buffer, signal: AbortSignal) {
     const pcm = readWave(wav);
     const frames = [encode('transcribe'), encode('audio-start', inputFormat)];
@@ -41,6 +42,7 @@ export class PiperSynthesizer
   extends WyomingClient
   implements SpeechSynthesizer
 {
+  protected readonly capability = 'tts';
   async synthesize(text: string, signal: AbortSignal) {
     if (typeof text !== 'string' || !text.trim())
       throw new SpeechError('invalid_text');
