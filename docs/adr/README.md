@@ -12,6 +12,7 @@ These records capture established repository decisions. Acceptance describes the
 - [ADR-0004 — Validate changes locally and in CI](0004-change-validation.md)
 - [ADR-0005 — Reach local Ollama through a private relay](0005-ollama-relay.md)
 - [ADR-0006 — Run Ollama on the private GPU network by default](0006-docker-ollama.md)
+- [ADR-0007 — Isolate local Wyoming speech services](0007-local-speech.md)
 
 ## Template
 

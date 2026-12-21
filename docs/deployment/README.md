@@ -69,6 +69,28 @@ Import reads `OLLAMA_MODELS` or `~/.ollama/models`. Use `-Source` for another mo
 
 List shows installed models. Verify checks GPU visibility and API model readiness. Send a [chat request](../development/README.md#local-chat) before using Status to see loaded models and GPU use. Stop unused inference workloads to free VRAM.
 
+### Speech services
+
+Speech is opt-in. The initial setup downloads the pinned CPU images and the configured speech models. Review [model and resource settings](../infrastructure/README.md#wyoming-speech) first. From the repository root on Windows, run:
+
+```powershell
+./scripts/setup-speech.ps1
+docker compose --profile speech up -d --build --wait api web
+node --env-file-if-exists=.env scripts/test-speech.mjs
+```
+
+Add `COMPOSE_PROFILES=speech` to the ignored root `.env` to include the services in ordinary Compose and platform commands. If you already use profiles, append `speech` to the comma-separated list. Recreate the API once with the command above for an existing Phase 4 installation.
+
+The [setup script](../../scripts/setup-speech.ps1) temporarily isolates the two engines from the API while allowing model downloads. It stops them before restarting them with the normal offline configuration. For a shell without PowerShell, run the equivalent commands below. Stop the setup services even if a download fails. Retry setup before enabling offline startup.
+
+```sh
+docker compose -f compose.yaml -f deployment/local/compose.speech-setup.yaml --profile speech up -d --no-deps --wait --wait-timeout 300 whisper piper
+docker compose -f compose.yaml -f deployment/local/compose.speech-setup.yaml --profile speech stop whisper piper
+docker compose --profile speech up -d --no-deps --wait --wait-timeout 180 whisper piper
+```
+
+Repeat setup after changing models. Inspect health with `docker compose --profile speech ps`. To disable speech, stop both services with `docker compose --profile speech stop whisper piper` before removing the profile from your environment. Volumes survive shutdown. The setup does not modify Home Assistant.
+
 ### Network limitations
 
 The development server listens on host loopback only. Docker Desktop runs Linux containers inside a VM. Reaching a device by IP does not establish multicast or mDNS discovery. Check IPv6 routing, multicast and firewall rules separately before testing Matter or local device discovery. Do not expose the development server to the LAN to work around discovery failures.

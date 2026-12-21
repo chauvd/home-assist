@@ -55,6 +55,21 @@ Use the configured web port if it differs. After a model change run `docker comp
 - With `stream: true`, read newline-delimited JSON. Each `delta` has a `text` field. Require a final `done` event for success. A terminal `error` event or a truncated stream indicates failure. Abort the client request to cancel generation.
 - Before streaming starts, errors use HTTP 400 for invalid input, 429 for concurrency limits, 502 for malformed model replies, 503 for unavailable inference and 504 for timeouts. Treat all generated text as untrusted.
 
+## Local speech
+
+Follow [speech setup](../deployment/README.md#speech-services) before the opt-in live test. Run `node --env-file-if-exists=.env scripts/test-speech.mjs` against the web proxy. It checks an English fixture, validates synthesized WAV bytes and rejects malformed or oversized inputs. The sample in `scripts/fixtures/synthetic-en.wav` is synthetic Piper speech saying “The sky is blue and the grass is green.” No microphone, speaker or household recording is required.
+
+Both operations are stateless POST requests under `http://127.0.0.1:4200/api/speech` with the default web port. Disconnect to cancel. Keep these endpoints on loopback.
+
+| Route         | Request                                                                             | Response                                                                       |
+| ------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `/transcribe` | Binary `audio/wav`, up to 30 seconds of mono 16 kHz signed 16-bit little-endian PCM | JSON with a `text` field                                                       |
+| `/synthesize` | `application/json` with only a nonblank `text` string up to 500 UTF-16 code units   | `audio/wav` containing up to 60 seconds of mono 16-bit PCM at the voice's rate |
+
+Use a standard 44-byte RIFF/WAVE header with one PCM format chunk and one data chunk. Decode compressed media, downmix to mono and resample before upload. Browser WebM/Opus, WAV metadata chunks and stereo are unsupported. A synthesized result may need resampling or trimming before transcription.
+
+Invalid input returns 400, oversized input or output 413, empty transcription 422, a busy engine 429, malformed provider output 502, unavailable services 503 and timeout 504. Treat transcripts as untrusted input. The speech endpoints do not invoke the conversational agent or control any devices.
+
 ## Validation
 
 **API E2E warning.** The [generated teardown](../../apps/assistant-api-e2e/src/support/global-teardown.ts) kills the process on the configured port even if another application owns it. Avoid the API E2E project's `test` and `e2e` targets and unrestricted workspace test runs until teardown tracks process ownership.

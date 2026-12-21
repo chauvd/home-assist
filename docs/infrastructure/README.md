@@ -18,13 +18,13 @@ The intended local infrastructure consists of:
 | Assistant API  |         3000 | Docker or local development process         |
 | Assistant Web  |         4200 | Vite development server (preview uses 4300) |
 | Ollama         |        11434 | GPU container                               |
-| Whisper        |        10300 | Docker                                      |
-| Piper          |        10200 | Docker                                      |
+| Whisper        |        10300 | Internal Docker speech profile              |
+| Piper          |        10200 | Internal Docker speech profile              |
 | openWakeWord   |        10400 | Docker, optional                            |
 | PostgreSQL     |         5432 | Docker, internal                            |
 | MQTT           |         1883 | Docker, optional                            |
 
-The default project includes the assistant applications and a private Ollama GPU service. [Home Assistant](../deployment/README.md#home-assistant-container) can run separately or on an external VM. The remaining services are planned.
+The default project includes the assistant applications and a private Ollama GPU service. The optional speech profile adds Whisper and Piper. [Home Assistant](../deployment/README.md#home-assistant-container) can run separately or on an external VM. The remaining services are planned.
 
 ## Home Assistant access
 
@@ -72,6 +72,21 @@ The [Docker service](../adr/0006-docker-ollama.md) uses a named model volume, di
 Choose a completion-capable model that fits available GPU memory with room for context. Measure first-token latency and timeout rates with synthetic prompts before increasing concurrency. Evaluate schema adherence and tool selection per model. Neither advertised capability enables tools. The current interface is text only.
 
 See the [local chat workflow](../development/README.md#local-chat). Keep these development endpoints on loopback. They perform no device actions and retain no conversation history in the application.
+
+## Wyoming speech
+
+[Faster Whisper](https://github.com/OHF-Voice/wyoming-faster-whisper) and [Piper](https://github.com/OHF-Voice/wyoming-piper) communicate with the API over [Wyoming](https://github.com/OHF-Voice/wyoming). Only the API and speech engines join the internal speech network. The runtime uses cached models only. Do not publish these unauthenticated TCP services. See [ADR-0007](../adr/0007-local-speech.md) and [provisioning instructions](../deployment/README.md#speech-services).
+
+| Setting             | Default            | Purpose                                                                                     |
+| ------------------- | ------------------ | ------------------------------------------------------------------------------------------- |
+| `WHISPER_MODEL`     | `tiny-int8`        | Small multilingual CPU model in the `whisper-models` volume                                 |
+| `WHISPER_LANGUAGE`  | `en`               | Recognition language, fixed per deployment. Use a language supported by the selected model. |
+| `PIPER_VOICE`       | `en_US-lessac-low` | US English, 16 kHz. Voice files persist in `piper-voices`.                                  |
+| `SPEECH_TIMEOUT_MS` | 30000              | Per-operation TCP deadline including connection, from 1 to 120000 ms                        |
+
+Compose connects to `whisper:10300` and `piper:10200`. Host processes default to loopback on those ports and require separate local engines. Use the Docker API for the isolated deployment. The API accepts one active request per engine per process. A disconnect closes the corresponding TCP socket. The engines use built-in image health checks. The [synthetic test](../development/README.md#local-speech) checks actual processing separately.
+
+Each service is capped at two CPUs. Allow up to 2 GiB for Whisper and 1 GiB for Piper with these defaults. Larger models may require higher limits or longer deadlines. No GPU is allocated to speech. The API buffers bounded audio in memory. Docker log collection is disabled for the engines to avoid recording text. Keep credentials, audio and transcripts out of model volumes.
 
 ## Container configuration examples
 

@@ -105,16 +105,16 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                                            |
-| -------------------------- | ------------------------------------------------ |
-| Current phase              | Phase 5 — Local Speech Processing Infrastructure |
-| Current milestone          | M2 — Local AI and speech infrastructure          |
-| Overall status             | In Progress                                      |
-| Development environment    | Windows / Docker Desktop                         |
-| Production target          | Linux home lab                                   |
-| Initial device integration | Leviton                                          |
-| Initial satellite          | Windows workstation / browser                    |
-| Last reviewed              | 2026-12-21                                       |
+| Attribute                  | Value                              |
+| -------------------------- | ---------------------------------- |
+| Current phase              | Phase 6 — Assistant API Foundation |
+| Current milestone          | M3 — Secure conversational agent   |
+| Overall status             | In Progress                        |
+| Development environment    | Windows / Docker Desktop           |
+| Production target          | Linux home lab                     |
+| Initial device integration | Leviton                            |
+| Initial satellite          | Windows workstation / browser      |
+| Last reviewed              | 2026-12-21                         |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
@@ -124,7 +124,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 | --------- | ----------------------------------- | --------------- | ----------- |
 | M0        | Stable development foundation       | 0–1             | Complete    |
 | M1        | Operational home automation         | 2–3             | Complete    |
-| M2        | Local AI and speech infrastructure  | 4–5             | In Progress |
+| M2        | Local AI and speech infrastructure  | 4–5             | Complete    |
 | M3        | Secure conversational agent         | 6–7             | Not Started |
 | M4        | Voice-controlled lighting MVP       | 8–9             | Not Started |
 | M5        | Multimodal and hands-free assistant | 10–11           | Not Started |
@@ -141,7 +141,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 |     2 | Home Assistant deployment                          | Complete    |
 |     3 | Leviton device integration                         | Complete    |
 |     4 | Ollama and local AI integration                    | Complete    |
-|     5 | Local speech processing infrastructure             | Not Started |
+|     5 | Local speech processing infrastructure             | Complete    |
 |     6 | Assistant API foundation                           | Not Started |
 |     7 | Agent orchestration and secure device tools        | Not Started |
 |     8 | Assistant Web and browser satellite                | Not Started |
@@ -501,7 +501,7 @@ The platform can perform local language model inference through a replaceable pr
 
 ## Phase 5 — Local Speech Processing Infrastructure
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M2
 
@@ -515,34 +515,40 @@ Establish local speech recognition and speech synthesis services.
 
 #### Speech-to-Text
 
-- [ ] Deploy a Wyoming-compatible Faster Whisper service.
-- [ ] Configure speech recognition models.
-- [ ] Configure supported languages.
-- [ ] Establish persistent model storage.
-- [ ] Define speech-to-text provider contracts.
-- [ ] Implement a Wyoming speech recognition adapter.
-- [ ] Validate supported audio formats.
-- [ ] Establish audio conversion requirements.
-- [ ] Verify transcription using prerecorded audio fixtures.
+- [x] Deploy a Wyoming-compatible Faster Whisper service.
+- [x] Configure speech recognition models.
+- [x] Configure supported languages.
+- [x] Establish persistent model storage.
+- [x] Define speech-to-text provider contracts.
+- [x] Implement a Wyoming speech recognition adapter.
+- [x] Validate supported audio formats.
+- [x] Establish audio conversion requirements.
+- [x] Verify transcription using prerecorded audio fixtures.
 
 #### Text-to-Speech
 
-- [ ] Deploy a Wyoming-compatible Piper service.
-- [ ] Configure an initial voice.
-- [ ] Establish persistent voice model storage.
-- [ ] Define text-to-speech provider contracts.
-- [ ] Implement a Wyoming speech synthesis adapter.
-- [ ] Verify generated audio output.
-- [ ] Document supported audio formats.
+- [x] Deploy a Wyoming-compatible Piper service.
+- [x] Configure an initial voice.
+- [x] Establish persistent voice model storage.
+- [x] Define text-to-speech provider contracts.
+- [x] Implement a Wyoming speech synthesis adapter.
+- [x] Verify generated audio output.
+- [x] Document supported audio formats.
 
 #### Operational Requirements
 
-- [ ] Configure service health checks.
-- [ ] Establish processing timeouts.
-- [ ] Establish audio payload limits.
-- [ ] Support cancellation where applicable.
-- [ ] Document CPU and memory requirements.
-- [ ] Establish speech service integration tests.
+- [x] Configure service health checks.
+- [x] Establish processing timeouts.
+- [x] Establish audio payload limits.
+- [x] Support cancellation where applicable.
+- [x] Document CPU and memory requirements.
+- [x] Establish speech service integration tests.
+
+### Verification notes
+
+- [ADR-0007](../adr/0007-local-speech.md) records the optional speech profile. [Provisioning](../deployment/README.md#speech-services) and repeated offline startup passed on Windows Docker Desktop. Whisper 3.13.0 and Piper 2.5.7 were healthy with local files only. Docker reported three members on the internal speech network and zero on the download network. After a test, Whisper used 152 MiB and Piper 142 MiB. These observations are not peak requirements.
+- The [speech smoke test](../../scripts/test-speech.mjs) transcribed a prerecorded synthetic English fixture and verified nonempty PCM WAV output. Piper produced 16 kHz audio. Whisper tiny-int8 recognized the key words but substituted “when” for “and” in the original sentence. The test checks keywords. No household recording or physical device was used.
+- Live checks rejected malformed and oversized inputs. Loopback test servers covered cancellation, concurrency, timeouts, invalid protocol frames and service errors. All 57 Vitest tests, nine uncached Nx tasks, three direct API TypeScript checks and the application smoke test passed.
 
 ### Acceptance Criteria
 
