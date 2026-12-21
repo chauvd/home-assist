@@ -6,11 +6,14 @@ import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 export default defineConfig(() => ({
   root: import.meta.dirname,
   cacheDir: '../../node_modules/.vite/apps/assistant-web',
-  server:{
+  server: {
     port: 4200,
     host: 'localhost',
+    proxy: process.env.DEV_API_PROXY
+      ? { '/api': process.env.DEV_API_PROXY }
+      : undefined,
   },
-  preview:{
+  preview: {
     port: 4300,
     host: 'localhost',
   },
@@ -40,6 +43,6 @@ export default defineConfig(() => ({
     coverage: {
       reportsDirectory: '../../coverage/apps/assistant-web',
       provider: 'v8' as const,
-    }
+    },
   },
 }));

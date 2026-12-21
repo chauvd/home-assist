@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      WATCHPACK_POLLING: '1000'
+    volumes:
+      - ./apps/assistant-api/src:/workspace/apps/assistant-api/src:ro
+  web:
+    environment:
+      CHOKIDAR_USEPOLLING: 'true'
+    volumes:
+      - ./apps/assistant-web/src:/workspace/apps/assistant-web/src:ro

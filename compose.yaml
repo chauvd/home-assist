@@ -1,0 +1,60 @@
+name: home-assist
+
+x-development: &development
+  build:
+    context: .
+    dockerfile: deployment/local/Dockerfile
+  init: true
+  networks: [applications]
+
+services:
+  api:
+    <<: *development
+    command: ['pnpm', 'nx', 'serve', 'assistant-api']
+    volumes:
+      - api-cache:/workspace/.nx/cache
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'fetch("http://127.0.0.1:3000/api").then(r => process.exit(r.ok ? 0 : 1))',
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  web:
+    <<: *development
+    networks: [applications, frontend]
+    command:
+      ['pnpm', 'nx', 'dev', 'assistant-web', '--host=0.0.0.0', '--strictPort']
+    environment:
+      DEV_API_PROXY: http://api:3000
+    ports:
+      - '127.0.0.1:${WEB_PORT:-4200}:4200'
+    volumes:
+      - web-cache:/workspace/.nx/cache
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'fetch("http://127.0.0.1:4200/").then(r => process.exit(r.ok ? 0 : 1))',
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+networks:
+  frontend:
+  applications:
+    internal: true
+
+volumes:
+  api-cache:
+  web-cache:
