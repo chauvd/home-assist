@@ -1,0 +1,27 @@
+name: home-assist-automation
+
+services:
+  home-assistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.12.3
+    restart: unless-stopped
+    stop_grace_period: 1m
+    environment:
+      TZ: ${TZ:-America/Toronto}
+    ports:
+      - '127.0.0.1:8123:8123'
+    volumes:
+      - config:/config
+      - ./backups/home-assistant:/config/backups
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8123/', timeout=5).close()"
+      interval: 15s
+      timeout: 10s
+      start_period: 2m
+      retries: 4
+
+volumes:
+  config:
