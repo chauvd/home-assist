@@ -17,3 +17,35 @@ export interface LightState {
   brightness: number | null;
   area: string | null;
 }
+
+export type AgentToolCall =
+  | { tool: 'lights.list' | 'areas.list'; arguments: Record<string, never> }
+  | { tool: 'lights.state' | 'lights.area'; arguments: { entityId: string } };
+export type AgentRequest =
+  | { message: string; mode?: 'home' }
+  | { message: string; mode: 'chat'; sessionId?: string }
+  | { endSession: string }
+  | AgentToolCall;
+export type AgentResponse =
+  | { kind: 'chat'; text: string; sessionId?: string }
+  | { kind: 'session.ended' }
+  | { kind: 'lights.list'; entityIds: string[] }
+  | { kind: 'areas.list'; areas: string[] }
+  | { kind: 'lights.state'; light: LightState }
+  | { kind: 'lights.area'; entityId: string; area: string | null };
+
+export type LightingAction =
+  | {
+      tool: 'lights.on' | 'lights.off' | 'scenes.activate';
+      arguments: { entityId: string };
+    }
+  | {
+      tool: 'lights.brightness';
+      arguments: { entityId: string; brightness: number };
+    };
+export type ActionRequest = LightingAction | { message: string };
+export type ActionResult = {
+  tool: LightingAction['tool'];
+  entityId: string;
+  outcome: 'verified' | 'executed' | 'unknown' | 'not_executed';
+};
