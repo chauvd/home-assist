@@ -2,10 +2,21 @@
 param(
     [Parameter(Mandatory, Position = 0)]
     [ValidateSet('Start', 'Stop', 'Refresh')]
-    [string]$Action
+    [string]$Action,
+    [ValidateSet('Docker', 'External')]
+    [string]$HomeAssistantProvider
 )
 
 $ErrorActionPreference = 'Stop'
+if (!$HomeAssistantProvider) {
+    $HomeAssistantProvider = if (Test-Path -LiteralPath "$PSScriptRoot/external-home-assistant.local") {
+        'External'
+    } else {
+        'Docker'
+    }
+}
+$manageAutomation = $HomeAssistantProvider -eq 'Docker'
+$target = if ($manageAutomation) { 'Home Assistant and development applications' } else { 'Development applications only' }
 $automation = @('-p', 'home-assist-automation', '-f', 'compose.home-assistant.yaml')
 $apps = @('-p', 'home-assist', '-f', 'compose.yaml', '-f', 'compose.override.yaml')
 
@@ -19,17 +30,17 @@ function Invoke-PlatformCompose {
 
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
-    if (!$PSCmdlet.ShouldProcess('Home Assistant and development applications', $Action)) {
+    if (!$PSCmdlet.ShouldProcess($target, $Action)) {
         return
     }
 
-    Invoke-PlatformCompose $automation @('config', '--quiet')
+    if ($manageAutomation) { Invoke-PlatformCompose $automation @('config', '--quiet') }
     Invoke-PlatformCompose $apps @('config', '--quiet')
 
     if ($Action -eq 'Stop') {
         # Compose stop ignores absent and stopped containers, retaining their volumes.
         Invoke-PlatformCompose $apps @('stop')
-        Invoke-PlatformCompose $automation @('stop')
+        if ($manageAutomation) { Invoke-PlatformCompose $automation @('stop') }
         return
     }
 
@@ -37,13 +48,13 @@ try {
     if ($Action -eq 'Refresh') {
         # Prepare both projects before interrupting any running service.
         Invoke-PlatformCompose $apps @('build', '--pull', '--no-cache')
-        Invoke-PlatformCompose $automation @('pull')
+        if ($manageAutomation) { Invoke-PlatformCompose $automation @('pull') }
         $mode = '--force-recreate'
     }
 
     # Compose leaves running containers alone on normal startup and waits for health.
     $up = @('up', '-d', $mode, '--wait', '--wait-timeout', '300')
-    Invoke-PlatformCompose $automation $up
+    if ($manageAutomation) { Invoke-PlatformCompose $automation $up }
     Invoke-PlatformCompose $apps $up
 }
 finally {

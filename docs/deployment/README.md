@@ -2,6 +2,21 @@
 
 ## Whole platform
 
+### Independently managed Home Assistant
+
+For an existing Home Assistant OS VM or another external installation, run the following once per checkout from the repository root. The Git-ignored marker makes all three actions manage only the Docker applications.
+
+```powershell
+New-Item -ItemType File -Path scripts/external-home-assistant.local
+./scripts/platform.ps1 Start -WhatIf
+```
+
+Expect **Development applications only**. The script leaves the VM powered independently and does not configure an API endpoint. Use `-HomeAssistantProvider External` for a single invocation without a marker. The explicit provider takes precedence. New checkouts default to Docker. Avoid starting the legacy container while the VM is active.
+
+The VM stores its own backups. Verify the destination and keep an off-VM copy and emergency kit. The Docker backup mount and the loopback-only `scripts/test-home-assistant.ps1` check apply only to the container.
+
+### Docker default
+
 From the repository root, run one of these PowerShell commands. The [platform script](../../scripts/platform.ps1) manages the two Compose projects independently using their existing names and volumes. It leaves native Ollama and unrelated Docker projects alone.
 
 | Command                          | Effect                                                                                                                                                   |

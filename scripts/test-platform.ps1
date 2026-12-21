@@ -21,24 +21,31 @@ $apps = 'compose -p home-assist -f compose.yaml -f compose.override.yaml'
 $checks = @("$automation config --quiet", "$apps config --quiet")
 $prepare = @("$apps build --pull --no-cache", "$automation pull")
 
-& "$PSScriptRoot/platform.ps1" Start
+& "$PSScriptRoot/platform.ps1" Start -HomeAssistantProvider Docker
 Assert-PlatformCalls ($checks + @(
     "$automation up -d --no-recreate --wait --wait-timeout 300",
     "$apps up -d --no-recreate --wait --wait-timeout 300"
 ))
 
-& "$PSScriptRoot/platform.ps1" Stop
+& "$PSScriptRoot/platform.ps1" Stop -HomeAssistantProvider Docker
 Assert-PlatformCalls ($checks + @("$apps stop", "$automation stop"))
 
-& "$PSScriptRoot/platform.ps1" Refresh
+& "$PSScriptRoot/platform.ps1" Refresh -HomeAssistantProvider Docker
 Assert-PlatformCalls ($checks + $prepare + @(
     "$automation up -d --force-recreate --wait --wait-timeout 300",
     "$apps up -d --force-recreate --wait --wait-timeout 300"
 ))
 
+& "$PSScriptRoot/platform.ps1" Start -HomeAssistantProvider External
+Assert-PlatformCalls @("$apps config --quiet", "$apps up -d --no-recreate --wait --wait-timeout 300")
+& "$PSScriptRoot/platform.ps1" Stop -HomeAssistantProvider External
+Assert-PlatformCalls @("$apps config --quiet", "$apps stop")
+& "$PSScriptRoot/platform.ps1" Refresh -HomeAssistantProvider External
+Assert-PlatformCalls @("$apps config --quiet", "$apps build --pull --no-cache", "$apps up -d --force-recreate --wait --wait-timeout 300")
+
 $failOn = '* pull'
 try {
-    & "$PSScriptRoot/platform.ps1" Refresh
+    & "$PSScriptRoot/platform.ps1" Refresh -HomeAssistantProvider Docker
     throw 'A failed image pull should interrupt refresh.'
 }
 catch {
