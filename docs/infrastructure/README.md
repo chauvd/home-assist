@@ -24,7 +24,18 @@ The intended local infrastructure consists of:
 | PostgreSQL     |         5432 | Docker, internal                            |
 | MQTT           |         1883 | Docker, optional                            |
 
-Only the two assistant applications are included in Compose. The other services are planned integrations. Keep credentials on trusted backend services.
+The default project includes the two assistant applications. [Home Assistant](../deployment/README.md#home-assistant-container) runs in a separate Compose project. Ollama runs on the host. The remaining services are planned.
+
+## Home Assistant access
+
+The local deployment publishes only `127.0.0.1:8123`. Use the following endpoints from this workstation. Container loopback points to the individual container. The assistant applications currently have no route to Home Assistant through Docker service discovery or a configured access token.
+
+- [REST](https://developers.home-assistant.io/docs/api/rest/) uses a bearer token. An anonymous request to `GET /api/` should return 401. Use `GET /api/states/sun.sun` to check one non-device entity with the default Sun integration.
+- [WebSocket](https://developers.home-assistant.io/docs/api/websocket/) uses `ws://127.0.0.1:8123/api/websocket`. Wait for `auth_required`, send an auth message with the token and require `auth_ok`. Send `subscribe_events` for `state_changed` and check for a successful result with the matching ID.
+
+For a one-time test, use a dedicated non-administrator account with access to the Sun entity. In its profile under **Security**, create a long-lived access token. From the repository root run `./scripts/test-home-assistant.ps1` in PowerShell and enter the token at the hidden prompt. Revoke it in the profile immediately afterward, even on failure. Clear the clipboard. Never paste tokens into chat, commands, source files or logs.
+
+The [check](../../scripts/test-home-assistant.ps1) reports subscription acknowledgement and disconnects without waiting for a household event or calling a device service. If the state check fails, verify the Sun integration and account permissions. Keep persistent integration credentials on a trusted backend. A token alone does not enforce device allowlists.
 
 ## Ollama
 
@@ -61,8 +72,6 @@ OLLAMA_BASE_URL=http://host.docker.internal:11434
 OLLAMA_CHAT_MODEL=
 OLLAMA_VISION_MODEL=
 
-HOME_ASSISTANT_URL=http://home-assistant:8123
-HOME_ASSISTANT_TOKEN=
 
 WHISPER_HOST=whisper
 WHISPER_PORT=10300

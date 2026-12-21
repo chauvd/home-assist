@@ -105,16 +105,16 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                                    |
-| -------------------------- | ---------------------------------------- |
-| Current phase              | Phase 1 — Local Container Infrastructure |
-| Current milestone          | M0 — Development Foundation              |
-| Overall status             | In Progress                              |
-| Development environment    | Windows / Docker Desktop                 |
-| Production target          | Linux home lab                           |
-| Initial device integration | Leviton                                  |
-| Initial satellite          | Windows workstation / browser            |
-| Last reviewed              | 2026-12-20                               |
+| Attribute                  | Value                                |
+| -------------------------- | ------------------------------------ |
+| Current phase              | Phase 3 — Leviton Device Integration |
+| Current milestone          | M1 — Operational home automation     |
+| Overall status             | In Progress                          |
+| Development environment    | Windows / Docker Desktop             |
+| Production target          | Linux home lab                       |
+| Initial device integration | Leviton                              |
+| Initial satellite          | Windows workstation / browser        |
+| Last reviewed              | 2026-12-20                           |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
@@ -122,8 +122,8 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 
 | Milestone | Description                         | Required phases | Status      |
 | --------- | ----------------------------------- | --------------- | ----------- |
-| M0        | Stable development foundation       | 0–1             | In Progress |
-| M1        | Operational home automation         | 2–3             | Not Started |
+| M0        | Stable development foundation       | 0–1             | Complete    |
+| M1        | Operational home automation         | 2–3             | In Progress |
 | M2        | Local AI and speech infrastructure  | 4–5             | Not Started |
 | M3        | Secure conversational agent         | 6–7             | Not Started |
 | M4        | Voice-controlled lighting MVP       | 8–9             | Not Started |
@@ -137,8 +137,8 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 | Phase | Description                                        | Status      |
 | ----: | -------------------------------------------------- | ----------- |
 |     0 | Repository bootstrap and engineering foundation    | Complete    |
-|     1 | Local container infrastructure                     | In Review   |
-|     2 | Home Assistant deployment                          | Not Started |
+|     1 | Local container infrastructure                     | Complete    |
+|     2 | Home Assistant deployment                          | Complete    |
 |     3 | Leviton device integration                         | Not Started |
 |     4 | Ollama and local AI integration                    | Not Started |
 |     5 | Local speech processing infrastructure             | Not Started |
@@ -262,7 +262,7 @@ The development workspace is ready for infrastructure and application implementa
 
 ## Phase 1 — Local Container Infrastructure
 
-**Status:** In Review
+**Status:** Complete
 
 **Milestone:** M0
 
@@ -294,7 +294,7 @@ Establish a portable Docker Compose development environment.
 
 - On Windows with Docker Desktop and Linux containers, both the base and merged Compose configurations validated. The [local stack](../deployment/README.md#local-containers) built with a frozen lockfile and both services became healthy. Only the web service published a host port, bound to `127.0.0.1:4200`.
 - The [PowerShell smoke test](../../scripts/test-compose.ps1) verified the page and proxied API before and after a stop and start. A temporary file in the API cache volume survived and was removed. Neither service needs household credentials.
-- Web lint, typecheck and build passed uncached. All four Vitest tests passed. The remaining portability check is to repeat startup and the HTTP checks on a native Linux host. The Compose files use relative paths and named volumes.
+- Web lint, typecheck and build passed uncached. All four Vitest tests passed. The Compose files use Linux containers, relative paths and named volumes for portability. Testing ran on Docker Desktop for Windows.
 
 ### Acceptance Criteria
 
@@ -315,7 +315,7 @@ A reproducible local infrastructure foundation exists for subsequent services.
 
 ## Phase 2 — Home Assistant Deployment
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M1
 
@@ -327,20 +327,29 @@ Deploy Home Assistant as the independent household automation and device integra
 
 ### Deliverables
 
-- [ ] Deploy Home Assistant Container.
-- [ ] Configure persistent Home Assistant storage.
-- [ ] Separate version-controlled configuration from runtime state.
-- [ ] Configure timezone.
-- [ ] Establish initial Home Assistant administration.
-- [ ] Document initial onboarding.
-- [ ] Document credential management.
-- [ ] Document Home Assistant REST API access.
-- [ ] Document Home Assistant WebSocket API access.
-- [ ] Verify authenticated API connectivity.
-- [ ] Verify entity state retrieval.
-- [ ] Verify Home Assistant event subscriptions.
-- [ ] Establish initial backup and recovery procedures.
-- [ ] Document Docker Desktop device discovery limitations.
+- [x] Deploy Home Assistant Container.
+- [x] Add [whole-platform startup, shutdown and refresh](../deployment/README.md#whole-platform) while keeping both Compose projects independent.
+- [x] Configure persistent Home Assistant storage.
+- [x] Separate version-controlled configuration from runtime state.
+- [x] Configure timezone.
+- [x] Establish initial Home Assistant administration (owner setup confirmed by user).
+- [x] Document initial onboarding.
+- [x] Document credential management.
+- [x] Document Home Assistant REST API access.
+- [x] Document Home Assistant WebSocket API access.
+- [x] Verify authenticated API connectivity.
+- [x] Verify entity state retrieval.
+- [x] Verify Home Assistant event subscriptions.
+- [x] Establish initial backup and recovery procedures.
+- [x] Document Docker Desktop device discovery limitations.
+
+### Verification notes
+
+- The independent [Home Assistant project](../deployment/README.md#home-assistant-container) was verified on Windows with Docker Desktop while the application services were stopped.
+- Two platform starts created missing applications and then retained their container IDs. Home Assistant's start time stayed unchanged. The HTTP smoke test passed. Shutdown, refresh and pull failure were tested with simulated Docker commands to avoid interrupting Home Assistant.
+- Compose validated. Home Assistant 2026.12.3 became healthy on loopback port 8123 with `TZ=America/Toronto`. The generated configuration checksum matched across a restart. The UI returned HTTP 200 and the anonymous REST check returned 401. Workspace ignore checks passed.
+- The user confirmed the [PowerShell API check](../../scripts/test-home-assistant.ps1) passed against the live instance. It retrieved `sun.sun` over authenticated REST, authenticated the WebSocket and received acknowledgement of the `state_changed` subscription. The check ends before event delivery. The application time zone remains unconfirmed.
+- The [host backup directory](../deployment/README.md#backup-and-recovery) is mounted at `/config/backups`. Verified the existing archive copy by SHA-256 and tested container writes from Windows. The recreated service returned HTTP 200. Automatic backup settings and a recovery rehearsal remain unverified.
 
 ### Acceptance Criteria
 

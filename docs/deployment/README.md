@@ -1,5 +1,19 @@
 # Deployment
 
+## Whole platform
+
+From the repository root, run one of these PowerShell commands. The [platform script](../../scripts/platform.ps1) manages the two Compose projects independently using their existing names and volumes. It leaves native Ollama and unrelated Docker projects alone.
+
+| Command                          | Effect                                                                                                                                                   |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./scripts/platform.ps1 Start`   | Start Home Assistant, then the API and web app. Create missing containers, resume stopped ones and wait for health without replacing running containers. |
+| `./scripts/platform.ps1 Stop`    | Stop the applications, then Home Assistant. Missing or already stopped containers need no cleanup. Containers and volumes remain in place.               |
+| `./scripts/platform.ps1 Refresh` | Rebuild application images without the layer cache, pull the pinned Home Assistant image and recreate both projects, including stopped services.         |
+
+**Stop and Refresh interrupt household automation.** Use `docker compose stop api web` or `docker compose up -d --build api web` for application-only work. Start preserves existing containers even after configuration changes. Refresh applies those changes and retains named volumes. It needs registry access and does not upgrade version pins.
+
+Use `-WhatIf` to preview the action. Both configurations are checked before changes. A failed build or pull cancels refresh before recreation. A later error stops the script and can leave a partially running platform. Inspect each project with the commands below, correct the cause and retry. Run `./scripts/test-platform.ps1` to check command selection with simulated Docker calls.
+
 ## Local containers
 
 Use Docker Desktop in Linux container mode on Windows or Docker Engine with Compose on Linux. Run from the repository root. The initial build needs registry access. No credentials or local environment file are required. Stop any host web server on port 4200 or set `WEB_PORT` in an ignored `.env` file.
@@ -24,6 +38,34 @@ Use `stop` to pause development. Ordinary `down` removes containers and networks
 ### Network limitations
 
 The development server listens on host loopback only. Docker Desktop runs Linux containers inside a VM. Reaching a device by IP does not establish multicast or mDNS discovery. Check IPv6 routing, multicast and firewall rules separately before testing Matter or local device discovery. Do not expose the development server to the LAN to work around discovery failures.
+
+## Home Assistant Container
+
+Run the [automation project](../../compose.home-assistant.yaml) separately from the development applications. Its project name, network and volume are independent. Keep the default project names and avoid overriding them with `-p` or `COMPOSE_PROJECT_NAME`. The first start needs registry access. No owner credentials are required to start the container.
+
+```powershell
+docker compose -f compose.home-assistant.yaml config --quiet
+docker compose -f compose.home-assistant.yaml up -d --wait --wait-timeout 300
+docker compose -f compose.home-assistant.yaml ps
+```
+
+Open [Home Assistant](http://127.0.0.1:8123/) on this workstation. Anyone who can access the unclaimed instance could register the owner, so complete [onboarding](https://www.home-assistant.io/getting-started/onboarding/) promptly on a trusted host.
+
+1. Create the owner account with a unique password stored in a password manager. Enable multifactor authentication in the profile after signing in.
+2. Confirm the location, units and time zone privately. The container defaults to `America/Toronto`. Set `TZ` before startup to override it. Check the application time zone separately in settings.
+3. Skip optional cloud services and device enrollment. Follow the [API checks](../infrastructure/README.md#home-assistant-access) after onboarding.
+
+Use `docker compose -f compose.home-assistant.yaml stop` for a planned outage and repeat the startup command to resume. Stopping the application stack with plain `docker compose down` leaves this project running. The [Docker Desktop discovery limitations](#network-limitations) apply to this bridge network. The container has no privileged mode, host network or hardware mounts.
+
+### Backup and recovery
+
+The named volume `home-assist-automation_config` holds live configuration, authentication and history under `/config`. Compose mounts the repository's `backups/home-assistant/` directory at `/config/backups` so local backup archives are accessible on the host. Git and Docker build contexts exclude `backups/`. Restrict access to this directory and keep an independent copy outside the checkout.
+
+Before applying this mount to an older installation, copy any existing archives out of the container first. The mount hides files previously stored at that path in the named volume. Apply the change with `docker compose -f compose.home-assistant.yaml up -d --wait --wait-timeout 300 home-assistant`. This briefly interrupts Home Assistant.
+
+1. In **Settings → System → Backups**, enable local storage, save the emergency kit separately and configure [automatic backups](https://www.home-assistant.io/common-tasks/general/backups/). Create a manual backup and confirm a `.tar` file appears in `backups/home-assistant/`. Keep an encrypted copy off the workstation. Treat downloads as sensitive even if the stored backup was encrypted.
+2. For a recovery rehearsal, start the pinned image with an empty volume on an isolated host with no access to household devices. Leave the original volume intact. Choose backup restoration on the welcome screen, upload the backup and supply the key if requested.
+3. Verify sign-in, configuration, timezone and read-only API access. Avoid running two restored automation instances against live devices. Before switching hosts, stop the old instance and retain its volume for rollback.
 
 ## Home Lab Deployment
 
