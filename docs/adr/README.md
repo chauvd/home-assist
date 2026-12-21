@@ -14,8 +14,8 @@ These records capture established repository decisions. Acceptance describes the
 - [ADR-0006 — Run Ollama on the private GPU network by default](0006-docker-ollama.md)
 - [ADR-0007 — Isolate local Wyoming speech services](0007-local-speech.md)
 - [ADR-0008 — Load versioned API settings and reload safe changes explicitly](0008-configuration.md)
-
 - [ADR-0009 — Restrict Home Assistant reads to approved lights on the local API](0009-read-only-home-access.md)
+- [ADR-0010 — Separate chat, approved reads and opt-in lighting writes](0010-agent-lighting-policy.md)
 
 ## Template
 

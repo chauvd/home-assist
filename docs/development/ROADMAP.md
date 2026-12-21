@@ -105,16 +105,16 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                                                 |
-| -------------------------- | ----------------------------------------------------- |
-| Current phase              | Phase 7 — Agent Orchestration and Secure Device Tools |
-| Current milestone          | M3 — Secure conversational agent                      |
-| Overall status             | In Progress                                           |
-| Development environment    | Windows / Docker Desktop                              |
-| Production target          | Linux home lab                                        |
-| Initial device integration | Leviton                                               |
-| Initial satellite          | Windows workstation / browser                         |
-| Last reviewed              | 2026-12-21                                            |
+| Attribute                  | Value                                         |
+| -------------------------- | --------------------------------------------- |
+| Current phase              | Phase 8 — Assistant Web and Browser Satellite |
+| Current milestone          | M4 — Voice-controlled lighting MVP            |
+| Overall status             | In Progress                                   |
+| Development environment    | Windows / Docker Desktop                      |
+| Production target          | Linux home lab                                |
+| Initial device integration | Leviton                                       |
+| Initial satellite          | Windows workstation / browser                 |
+| Last reviewed              | 2026-12-21                                    |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
@@ -125,7 +125,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 | M0        | Stable development foundation       | 0–1             | Complete    |
 | M1        | Operational home automation         | 2–3             | Complete    |
 | M2        | Local AI and speech infrastructure  | 4–5             | Complete    |
-| M3        | Secure conversational agent         | 6–7             | In Progress |
+| M3        | Secure conversational agent         | 6–7             | Complete    |
 | M4        | Voice-controlled lighting MVP       | 8–9             | Not Started |
 | M5        | Multimodal and hands-free assistant | 10–11           | Not Started |
 | M6        | Persistent and resilient assistant  | 12–13           | Not Started |
@@ -143,7 +143,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 |     4 | Ollama and local AI integration                    | Complete    |
 |     5 | Local speech processing infrastructure             | Complete    |
 |     6 | Assistant API foundation                           | Complete    |
-|     7 | Agent orchestration and secure device tools        | Not Started |
+|     7 | Agent orchestration and secure device tools        | Complete    |
 |     8 | Assistant Web and browser satellite                | Not Started |
 |     9 | End-to-end voice interaction                       | Not Started |
 |    10 | Multimodal vision capabilities                     | Not Started |
@@ -637,7 +637,7 @@ On 2026-12-21, workspace lint, typechecking, builds, isolated Vitest and Compose
 
 ## Phase 7 — Agent Orchestration and Secure Device Tools
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M3
 
@@ -651,52 +651,52 @@ Implement a custom conversational agent with controlled access to household auto
 
 #### Agent Foundation
 
-- [ ] Define agent request and response contracts.
-- [ ] Establish conversation session handling.
-- [ ] Establish prompt management conventions.
-- [ ] Establish intent routing.
-- [ ] Support general conversational requests.
-- [ ] Support deterministic Home Assistant command handling.
-- [ ] Establish structured tool invocation.
-- [ ] Implement a tool registry.
-- [ ] Implement tool input validation.
-- [ ] Implement bounded tool execution.
-- [ ] Implement cancellation.
-- [ ] Implement agent execution limits.
+- [x] Define agent request and response contracts.
+- [x] Establish conversation session handling.
+- [x] Establish prompt management conventions.
+- [x] Establish intent routing.
+- [x] Support general conversational requests.
+- [x] Support deterministic Home Assistant command handling.
+- [x] Establish structured tool invocation.
+- [x] Implement a tool registry.
+- [x] Implement tool input validation.
+- [x] Implement bounded tool execution.
+- [x] Implement cancellation.
+- [x] Implement agent execution limits.
 
 #### Authorization
 
-- [ ] Define device authorization policies.
-- [ ] Establish explicit entity allowlists.
-- [ ] Establish device classification requirements.
-- [ ] Implement deny-by-default handling.
-- [ ] Establish service and entity operation restrictions.
-- [ ] Implement policy evaluation before execution.
-- [ ] Establish confirmation requirements for future sensitive actions.
-- [ ] Establish audit event contracts.
-- [ ] Test prompt injection and authorization bypass scenarios.
+- [x] Define device authorization policies.
+- [x] Establish explicit entity allowlists.
+- [x] Establish device classification requirements.
+- [x] Implement deny-by-default handling.
+- [x] Establish service and entity operation restrictions.
+- [x] Implement policy evaluation before execution.
+- [x] Establish confirmation requirements for future sensitive actions.
+- [x] Establish audit event contracts.
+- [x] Test prompt injection and authorization bypass scenarios.
 
 #### Initial Tools
 
-- [ ] List approved entities.
-- [ ] Retrieve approved entity state.
-- [ ] Retrieve Home Assistant areas.
-- [ ] Turn approved lighting entities on.
-- [ ] Turn approved lighting entities off.
-- [ ] Adjust approved lighting brightness.
-- [ ] Activate approved lighting scenes.
-- [ ] Verify resulting device state where practical.
+- [x] List approved entities.
+- [x] Retrieve approved entity state.
+- [x] Retrieve Home Assistant areas.
+- [x] Turn approved lighting entities on.
+- [x] Turn approved lighting entities off.
+- [x] Adjust approved lighting brightness.
+- [x] Activate approved lighting scenes.
+- [x] Verify resulting device state where practical.
 
 #### Agent Reliability
 
-- [ ] Handle invalid tool arguments.
-- [ ] Handle unknown entities.
-- [ ] Handle ambiguous device references.
-- [ ] Handle unavailable devices.
-- [ ] Handle denied operations.
-- [ ] Handle unavailable AI providers.
-- [ ] Prevent uncontrolled agent loops.
-- [ ] Distinguish requested, executed, and verified actions.
+- [x] Handle invalid tool arguments.
+- [x] Handle unknown entities.
+- [x] Handle ambiguous device references.
+- [x] Handle unavailable devices.
+- [x] Handle denied operations.
+- [x] Handle unavailable AI providers.
+- [x] Prevent uncontrolled agent loops.
+- [x] Distinguish requested, executed, and verified actions.
 
 ### Acceptance Criteria
 
@@ -713,6 +713,16 @@ Implement a custom conversational agent with controlled access to household auto
 ### Completion Gate
 
 A secure text-based conversational agent can interact with approved lighting entities.
+
+### Verification and deployment follow-up
+
+Phase 7 and milestone M3 closed on 2026-12-21. The final checks repeated all 149 tests, 11 uncached Nx tasks, three API TypeScript checks, the compiled agent simulation, OpenAPI schema validation and discovery through the Docker web proxy. Phase 8 is next.
+
+On 2026-12-21, the [single-turn agent](api.md#read-only-agent) passed 25 focused tests as part of 118 Vitest tests, 11 uncached Nx tasks and three direct API TypeScript checks. The compiled API passed a synthetic REST and WebSocket check for listing, area resolution, denied mutations, rejected IDs and unavailable inference. The OpenAPI document validated with 12 paths. No physical devices were used.
+
+On 2026-12-21, the expanded agent passed 149 Vitest tests, 11 uncached Nx tasks and three direct API TypeScript checks. Tests covered bounded sessions, role separation, prompt injection, credential isolation, area filtering, invalid actions, scene membership, verification and uncertain delivery. A compiled API check against a synthetic Home Assistant server confirmed area listing, rejection of the reader key for writes and a single verified light command. The 13-path OpenAPI document passed schema validation. The rebuilt Docker API served the updated reference through port 4200 and denied an unauthenticated action with 401.
+
+[ADR-0010](../adr/0010-agent-lighting-policy.md) defines the approved opt-in writer and confirmation policy. The [writer runbook](api.md#optional-lighting-writer) documents configuration and outcomes. Writer access remains disabled on the development deployment. Review the local policy before enabling a household target. Live HAOS and hardware operations were not tested.
 
 ---
 

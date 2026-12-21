@@ -4,6 +4,8 @@
 
 Accepted for local development on 2026-12-21. The local integration passed simulated checks. Validation against the target HAOS instance remains a deployment step.
 
+[ADR-0010](0010-agent-lighting-policy.md) adds a separately authorized writer. These reader permissions are unchanged.
+
 ## Context
 
 The HAOS VM operates independently. Its access token can carry considerably more authority than a client needs. The Compose API has no LAN route. Phase 6 requires authenticated reads while device commands belong to Phase 7.

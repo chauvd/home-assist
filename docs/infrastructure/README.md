@@ -30,6 +30,8 @@ The default project includes the assistant applications and a private Ollama GPU
 
 ## Home Assistant access
 
+The [optional lighting writer](../development/api.md#optional-lighting-writer) requires a host-run API with a separate key and startup allowlists. The Docker deployment has no writer credentials. Keep the reader and configuration operator keys separate.
+
 For an independently managed HAOS VM use the [host API runbook](../development/api.md). The host API requires an explicit lighting allowlist, a backend token file and a separate reader key file. The Compose API remains isolated. The direct checks below apply to the separate Docker Home Assistant deployment.
 
 The local deployment publishes only `127.0.0.1:8123`. Use the following endpoints from this workstation. Container loopback points to the individual container. The assistant applications currently have no route to Home Assistant through Docker service discovery or a configured access token.

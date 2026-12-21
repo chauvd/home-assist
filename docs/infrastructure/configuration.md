@@ -13,7 +13,7 @@
 | Speech service deployment     | Whisper model and language, Piper voice                                             | Provision missing assets explicitly and recreate affected services.                                                   |
 | Home Assistant                | Devices, areas, states, automations                                                 | Manage through Home Assistant. Keep assistant permissions under separate backend control.                             |
 
-Keep personal preferences separate from operator settings. A future settings screen should receive only purpose-specific, authorized fields through the API.
+The [lighting writer](../development/api.md#optional-lighting-writer) key and allowlists are startup-only backend settings. Keep personal preferences separate from operator settings. A future settings screen should receive only purpose-specific, authorized fields through the API.
 
 ## Initialize once
 

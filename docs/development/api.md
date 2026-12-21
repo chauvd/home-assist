@@ -25,6 +25,66 @@ Failures use JSON such as `{"error":"forbidden"}`. Invalid IDs return 400, disab
 
 Import types from `@home-assist/contracts`. The [chat endpoint](README.md#local-chat) streams newline-delimited `ChatEvent` records. A stream ends with `done` or `error`. A disconnect before either terminal event leaves an incomplete result. Discard incomplete output and explicitly start a fresh request if needed. No automatic replay or device actions are supported.
 
+## Read-only agent
+
+`POST /api/agent` accepts one JSON turn. All modes require the existing local reader bearer key and the host configuration below. The default Docker deployment has no reader credential and returns 401. For standalone model chat without home configuration use [local chat](README.md#local-chat).
+
+| Request body                                                         | Result                                  |
+| -------------------------------------------------------------------- | --------------------------------------- |
+| `{"message":"list lights"}`                                          | Sorted approved entity IDs              |
+| `{"message":"list areas"}` or `{"tool":"areas.list","arguments":{}}` | Distinct area names for approved lights |
+| `{"message":"What is the state of light.example?"}`                  | Normalized light state and area         |
+| `{"message":"Where is light.example?"}`                              | Assigned area or null                   |
+| `{"tool":"lights.list","arguments":{}}`                              | The same approved list                  |
+| `{"tool":"lights.state","arguments":{"entityId":"light.example"}}`   | The same state as the text request      |
+| `{"tool":"lights.area","arguments":{"entityId":"light.example"}}`    | The same area as the text request       |
+| `{"mode":"chat","message":"Explain daylight saving time."}`          | Model text with no access to tools      |
+
+Import `AgentRequest` and `AgentResponse` from `@home-assist/contracts`. The response `kind` identifies the tool or chat. Treat chat text as untrusted content. It cannot confirm a device action. No tool results are supplied to the model. Area listing uses the Home Assistant [entity registry batch lookup](https://github.com/home-assistant/core/blob/dev/homeassistant/components/config/entity_registry.py) and skips missing entries and unassigned rooms.
+
+The default `home` mode recognizes a limited set of exact phrases. Use a full light ID. Ambiguous requests, unsupported operations and unapproved entities are denied with 403. Invalid argument shapes return 400. There is no fallback to inference. A turn invokes at most one registered read with no retries. State and area calls share the Home Assistant deadline and concurrency policy. Chat uses the configured model deadline and limits output to 16,384 UTF-16 code units. Closing the connection cancels pending work.
+
+The API emits an `agent.request` event for authenticated turns with a request ID, registered operation or `unrecognized`, and outcome. It excludes prompts, arguments, device IDs, area names and responses. A completed read can report an unavailable device.
+
+### Optional conversation sessions
+
+Chat is stateless by default. To start a session send `{"mode":"chat","message":"Hello","sessionId":"new"}`. Supply the returned `sessionId` with each subsequent chat message. Send `{"endSession":"<session-id>"}` alone to discard it. Keep the ID private. The current local deployment has one reader identity and no per-person isolation.
+
+Sessions retain at most four complete user and assistant exchanges and 24,576 UTF-16 code units in memory. They expire after ten idle minutes or API shutdown. A failed turn adds no history. Up to 32 sessions can exist, with one pending turn per session. Busy sessions and capacity limits return 429. Expired or missing IDs return 404.
+
+Keep the system instruction in `agent/sessions.ts`. Only the server supplies roles and prior messages. Clients cannot set prompts, submit role arrays or attach a session to a tool.
+
+## Optional lighting writer
+
+**This endpoint can operate physical devices.** Verify read access first using the instructions below. Keep these settings unset to disable commands. The existing reader key cannot authorize writes.
+
+1. Confirm every target is an individual light. Check linked automations and scene membership in Home Assistant. Keep groups, appliances and sensitive loads off the lists.
+2. Generate a distinct 32-byte random writer key in a private directory outside the checkout. Use the reader key generation procedure below with a different file path and `ASSISTANT_WRITER_KEY_FILE`. Supply its absolute path to the host API. Restrict file access to trusted local operators.
+3. Set `HOME_ASSISTANT_WRITABLE_LIGHTS` to a comma-separated subset of `HOME_ASSISTANT_APPROVED_LIGHTS`. Optionally set `HOME_ASSISTANT_LIGHTING_SCENES` to individual approved scene IDs. Omit the variable for no scenes. Restart the host API. The Home Assistant account must have permission to perform the selected actions.
+4. Use the writer key as a bearer credential only on `POST /api/agent/actions`. Keep it out of browser storage and model context. Revoke access by unsetting all three writer settings and restarting the API.
+
+Each JSON request contains either one exact message or one structured call. Use lowercase commands. The following examples use synthetic targets.
+
+| Message                               | Equivalent structured request                                                            |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `turn on light.example`               | `{"tool":"lights.on","arguments":{"entityId":"light.example"}}`                          |
+| `turn off light.example`              | `{"tool":"lights.off","arguments":{"entityId":"light.example"}}`                         |
+| `set light.example brightness to 128` | `{"tool":"lights.brightness","arguments":{"entityId":"light.example","brightness":128}}` |
+| `activate scene.example`              | `{"tool":"scenes.activate","arguments":{"entityId":"scene.example"}}`                    |
+
+Brightness accepts integers from 1 through 255. Use the off command for zero. Scenes must expose one to sixteen members in `attributes.entity_id`. Every member must be an approved writable light. Preflight rejects unavailable lights and groups exposing membership. Only one action runs at a time. The deadline is ten seconds.
+
+Inspect `ActionResult.outcome` even for HTTP 200. The audit event `agent.action` includes the request ID, registered operation and outcome.
+
+| Outcome        | Meaning                                                                                                                                                                 |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not_executed` | The service call was never dispatched. Check availability before making a fresh request.                                                                                |
+| `unknown`      | Delivery or acceptance is uncertain. Check Home Assistant before acting again.                                                                                          |
+| `executed`     | Home Assistant returned a successful service response. Readback did not verify the requested result.                                                                    |
+| `verified`     | Home Assistant reported matching light state and brightness where applicable, or a newer scene activation timestamp. Scene member states are not verified individually. |
+
+Never automatically retry commands. Cancellation after dispatch cannot undo an action. See [ADR-0010](../adr/0010-agent-lighting-policy.md) for the policy and confirmation boundaries.
+
 ## Optional HAOS verification on Windows
 
 Use a trusted workstation. The Docker API cannot reach the HAOS VM. Run the host API directly and leave Docker networking unchanged. No credential is required to run the offline tests.
@@ -51,4 +111,4 @@ node scripts/test-assistant-home.mjs light.example
 
 The script sends the client key only to the local API, checks the returned state shape and reports whether an area resolved. It does not print the light state or room name. Verify that the area assignment matches your expectations in Home Assistant. If a registry fails, check account permissions and the installed version before changing access. No Home Assistant service call or hardware change is made.
 
-The reader uses `Authorization: Bearer <client-key>`. Keep this key separate from the operator key and the Home Assistant token. All four environment settings are startup-only. Omit them together to disable access. The allowlist accepts up to 128 unique comma-separated lighting IDs. To revoke access replace the client key and restart the host API. See [ADR-0009](../adr/0009-read-only-home-access.md).
+The reader uses `Authorization: Bearer <client-key>`. Keep this key separate from the writer key, operator key and Home Assistant token. All four reader settings are startup-only. Remove both reader and writer settings to disable home access. Each allowlist accepts up to 128 unique comma-separated IDs. To revoke reader access replace the client key and restart the host API. See [ADR-0009](../adr/0009-read-only-home-access.md).
