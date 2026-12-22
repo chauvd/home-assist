@@ -22,7 +22,7 @@ Reusing the reader key would silently expand existing privileges. Passing model-
 
 ## Consequences
 
-Clients send an explicit writer request and inspect the outcome. The writer handles a single action at a time with a ten-second deadline. One readback checks the requested state or a newer scene activation timestamp. Delayed device updates can leave a successful request unverified. Scene activation evidence does not establish the state of every member.
+Clients send an explicit writer request and inspect the outcome. The writer handles a single action at a time with a ten-second deadline. After one light command, read state immediately and poll within a bounded verification window to accommodate delayed device updates. Only an acknowledged command and matching state within the configured brightness tolerance qualify as verified. A lost acknowledgement remains uncertain even with matching state. Scene activation uses one timestamp check. Scene activation evidence does not establish the state of every member.
 
 ## Security and Operational Considerations
 

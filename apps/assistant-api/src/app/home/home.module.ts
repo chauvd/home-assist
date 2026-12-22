@@ -1,4 +1,6 @@
 import { ApiOperation } from '../openapi/operations';
+import { ConfigurationModule } from '../configuration/configuration.module';
+import { Settings } from '../configuration/settings';
 import {
   BadRequestException,
   Controller,
@@ -142,19 +144,21 @@ class HomeController {
 }
 
 @Module({
-  exports: [HomeService, ClientGuard],
+  imports: [ConfigurationModule],
+  exports: [HomeService, ClientGuard, ActionService, HOME_CONFIG],
   controllers: [HomeController, ActionController],
   providers: [
     WriterGuard,
     ActionService,
     {
       provide: WRITER,
-      inject: [HOME_CONFIG],
-      useFactory: (config: HomeConfig | null) =>
+      inject: [HOME_CONFIG, Settings],
+      useFactory: (config: HomeConfig | null, settings: Settings) =>
         config?.writer
           ? new HomeLighting(
               { origin: config.origin, token: config.token },
               { lights: config.writer.lights, scenes: config.writer.scenes },
+              () => settings.lighting,
             )
           : null,
     },

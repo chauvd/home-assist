@@ -59,6 +59,7 @@ export class ActionService {
   ): Promise<ActionResult> {
     let operation: LightingAction['tool'] | 'unrecognized' = 'unrecognized';
     let outcome: ActionResult['outcome'] | 'rejected' = 'rejected';
+    let observed: ActionResult['observed'];
     try {
       const action = parseAction(input);
       operation = action.tool;
@@ -76,9 +77,9 @@ export class ActionService {
       ]);
       this.busy = true;
       try {
-        outcome = signal.aborted
-          ? 'not_executed'
-          : await this.writer.execute(action, signal);
+        if (signal.aborted) outcome = 'not_executed';
+        else
+          ({ outcome, observed } = await this.writer.execute(action, signal));
       } catch (error) {
         if (error instanceof DeniedTarget) throw new ForbiddenException();
         outcome = 'unknown';
@@ -89,6 +90,7 @@ export class ActionService {
         tool: action.tool,
         entityId: action.arguments.entityId,
         outcome,
+        ...(observed ? { observed } : {}),
       };
     } finally {
       console.info(

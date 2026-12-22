@@ -50,7 +50,12 @@ beforeAll(async () => {
   if (!address || typeof address === 'string') throw Error();
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(Settings)
-    .useValue(new Settings({}))
+    .useValue(
+      new Settings({
+        LIGHT_VERIFY_TIMEOUT_MS: '500',
+        LIGHT_VERIFY_INTERVAL_MS: '100',
+      }),
+    )
     .overrideProvider(HOME_CONFIG)
     .useValue({
       origin: 'http://127.0.0.1:' + address.port,
@@ -235,10 +240,49 @@ it('separates preflight failure, uncertain delivery and unverified execution wit
     outcome: 'not_executed',
   });
   expect(bodies).toEqual([]);
-  replies = [lamp('off')];
-  expect(await (await send(on)).json()).toMatchObject({ outcome: 'unknown' });
+  replies = [lamp('off'), undefined, lamp('on')];
+  expect(await (await send(on)).json()).toMatchObject({
+    outcome: 'unknown',
+    observed: { state: 'on' },
+  });
   expect(bodies).toHaveLength(1);
-  replies = [lamp('off'), [], lamp('off')];
-  expect(await (await send(on)).json()).toMatchObject({ outcome: 'executed' });
+  replies = [lamp('off'), [], ...Array(6).fill(lamp('off'))];
+  expect(await (await send(on)).json()).toMatchObject({
+    outcome: 'executed',
+    observed: { state: 'off' },
+  });
   expect(bodies).toHaveLength(2);
+});
+
+it('waits through transient and stale readings without repeating the command', async () => {
+  replies = [
+    lamp('off'),
+    [],
+    lamp('unavailable'),
+    lamp('on', 106),
+    lamp('on', 111),
+  ];
+  expect(
+    await (await send({ message: 'set light.lamp brightness to 109' })).json(),
+  ).toMatchObject({
+    outcome: 'verified',
+    observed: { state: 'on', brightness: 111 },
+  });
+  expect(requests).toHaveLength(5);
+  expect(bodies).toHaveLength(1);
+});
+it('retains the last valid brightness when subsequent reads fail', async () => {
+  replies = [
+    lamp('off'),
+    [],
+    lamp('on', 85),
+    ...Array(6).fill(lamp('unavailable')),
+  ];
+  expect(
+    await (await send({ message: 'set light.lamp brightness to 109' })).json(),
+  ).toMatchObject({
+    outcome: 'executed',
+    observed: { state: 'on', brightness: 85 },
+  });
+  expect(bodies).toHaveLength(1);
 });

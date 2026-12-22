@@ -28,10 +28,15 @@ Initialization creates the ignored `config/local` directory with a copy of the [
 
 Associate the [editor schema](../../config/assistant.schema.json) through editor settings. Use `pnpm settings schema` to print the schema after changing the shared limits. The UTF-8 file must be at most 64 KiB and declare `schemaVersion` 1. Only the following optional integer fields are accepted.
 
-| Field                 | Default |    Range | Environment override |
-| --------------------- | ------: | -------: | -------------------- |
-| `inference.timeoutMs` |  180000 | 1–300000 | `OLLAMA_TIMEOUT_MS`  |
-| `speech.timeoutMs`    |   30000 | 1–120000 | `SPEECH_TIMEOUT_MS`  |
+| Field                            | Default |    Range | Environment override         |
+| -------------------------------- | ------: | -------: | ---------------------------- |
+| `inference.timeoutMs`            |  180000 | 1–300000 | `OLLAMA_TIMEOUT_MS`          |
+| `speech.timeoutMs`               |   30000 | 1–120000 | `SPEECH_TIMEOUT_MS`          |
+| `lighting.verificationTimeoutMs` |    5000 | 100–8000 | `LIGHT_VERIFY_TIMEOUT_MS`    |
+| `lighting.pollIntervalMs`        |     250 | 100–2000 | `LIGHT_VERIFY_INTERVAL_MS`   |
+| `lighting.brightnessTolerance`   |       2 |      0–5 | `LIGHT_BRIGHTNESS_TOLERANCE` |
+
+The polling interval cannot exceed the verification timeout. Tolerance uses Home Assistant brightness units (0–255). Set it to zero for an exact match. Reloads apply to the next command. For the separate satellite host, set `ASSISTANT_CONFIG_FILE=config/local/assistant.json` or the overrides in `private/satellite.env`. Restart that host after changing environment settings.
 
 Explicit environment overrides win over file fields, then defaults apply. All file fields must validate even when masked. Remove an override and replace the process to give the file control. Offline validation uses the CLI process environment. Use the live plan to see the API's actual overrides.
 
@@ -68,7 +73,7 @@ docker compose exec -T api pnpm settings reload <revision> <digest>
 docker compose exec -T api pnpm settings status
 ```
 
-Plan lists changed sections and masked fields under `environmentOverrides`. Each section has one reloadable field. The API rereads its fixed file and rejects a stale revision, changed digest, unknown setting or invalid value as a whole. A no-op keeps the revision. Existing operations retain their deadline and concurrency slot. New operations use the new snapshot.
+Plan lists changed sections and masked fields under `environmentOverrides`. Lighting changes are listed by field. The API rereads its fixed file and rejects a stale revision, changed digest, unknown setting or invalid value as a whole. A no-op keeps the revision. Existing operations retain their deadline and concurrency slot. New operations use the new snapshot.
 
 If reload fails, the prior snapshot stays active. Restore a valid file before restarting because missing or invalid configured files block startup. To roll back a successful change, restore the previous file and repeat plan and reload.
 

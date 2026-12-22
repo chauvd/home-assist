@@ -30,6 +30,30 @@
           "default": 30000
         }
       }
+    },
+    "lighting": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "verificationTimeoutMs": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 8000,
+          "default": 5000
+        },
+        "pollIntervalMs": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 2000,
+          "default": 250
+        },
+        "brightnessTolerance": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "default": 2
+        }
+      }
     }
   }
 }

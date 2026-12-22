@@ -4,10 +4,25 @@ import { resolve, isAbsolute } from 'node:path';
 import { ollamaConfig } from '../inference/ollama.config';
 import { speechConfig } from '../speech/speech';
 
-import { limits } from './limits';
+import { limits, lightingLimits, type LightingVerification } from './limits';
 const sections = ['inference', 'speech'] as const;
 type Section = (typeof sections)[number];
 type Timeouts = Readonly<Record<Section, number>>;
+const fields = Object.keys(lightingLimits) as (keyof LightingVerification)[];
+type Candidate = { timeouts: Timeouts; lighting: LightingVerification };
+function checked(field: keyof LightingVerification, value: unknown) {
+  const { min, max } = lightingLimits[field];
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < min ||
+    value > max
+  )
+    throw new SettingsError(
+      'lighting.' + field + ' must be an integer from ' + min + ' to ' + max,
+    );
+  return value;
+}
 
 export class SettingsError extends Error {}
 
@@ -39,7 +54,9 @@ function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function parseSettings(raw: string): Partial<Timeouts> {
+export function parseSettings(
+  raw: string,
+): Partial<Timeouts> & { lighting?: Partial<LightingVerification> } {
   let doc: unknown;
   try {
     doc = JSON.parse(raw);
@@ -48,7 +65,11 @@ export function parseSettings(raw: string): Partial<Timeouts> {
   }
   if (!object(doc) || doc.schemaVersion !== 1)
     throw new SettingsError('Expected schemaVersion 1');
-  if (Object.keys(doc).some((k) => !['schemaVersion', ...sections].includes(k)))
+  if (
+    Object.keys(doc).some(
+      (k) => !['schemaVersion', 'lighting', ...sections].includes(k),
+    )
+  )
     throw new SettingsError('Unknown or restart-only setting');
   const result: Partial<Record<Section, number>> = {};
   for (const section of sections) {
@@ -70,7 +91,16 @@ export function parseSettings(raw: string): Partial<Timeouts> {
       );
     result[section] = value;
   }
-  return result;
+  if (doc.lighting === undefined) return result;
+  const lighting = doc.lighting;
+  if (
+    !object(lighting) ||
+    Object.keys(lighting).some((k) => !Object.keys(lightingLimits).includes(k))
+  )
+    throw new SettingsError('Invalid lighting fields');
+  for (const field of fields)
+    if (lighting[field] !== undefined) checked(field, lighting[field]);
+  return { ...result, lighting };
 }
 
 export class Settings {
@@ -81,7 +111,9 @@ export class Settings {
   readonly speech: ReturnType<typeof speechConfig>;
   private readonly base: Timeouts;
   private readonly overrides: readonly Section[];
-  private active: Timeouts;
+  private active: Candidate;
+  private readonly lightingBase: LightingVerification;
+  private readonly lightingOverrides: readonly (keyof LightingVerification)[];
   private revision: string = randomUUID();
   private outcome = 'startup';
   constructor(env: NodeJS.ProcessEnv) {
@@ -104,29 +136,66 @@ export class Settings {
       speech: this.speech.timeoutMs,
     };
     this.overrides = sections.filter((k) => env[limits[k].key] !== undefined);
+    this.lightingOverrides = fields.filter(
+      (field) => env[lightingLimits[field].key] !== undefined,
+    );
+    const value = (field: keyof LightingVerification) => {
+      const limit = lightingLimits[field];
+      const input = env[limit.key];
+      if (input === undefined) return limit.fallback;
+      return checked(field, /^(0|[1-9]\d*)$/.test(input) ? Number(input) : NaN);
+    };
+    this.lightingBase = {
+      verificationTimeoutMs: value('verificationTimeoutMs'),
+      pollIntervalMs: value('pollIntervalMs'),
+      brightnessTolerance: value('brightnessTolerance'),
+    };
     this.active = this.candidate().values;
   }
   get timeouts() {
-    return this.active;
+    return this.active.timeouts;
+  }
+  get lighting() {
+    return this.active.lighting;
   }
   private candidate() {
     const raw = this.file ? readLocal(this.file, 65536) : '';
-    const file = this.file ? parseSettings(raw) : {};
+    const { lighting: light, ...file } = this.file ? parseSettings(raw) : {};
     const values = { ...this.base, ...file };
     const masked = this.overrides.filter((k) => file[k] !== undefined);
     for (const k of masked) values[k] = this.base[k];
+    const lighting = { ...this.lightingBase, ...light };
+    const lightMasked = this.lightingOverrides.filter(
+      (k) => light?.[k] !== undefined,
+    );
+    for (const key of lightMasked) lighting[key] = this.lightingBase[key];
+    if (lighting.pollIntervalMs > lighting.verificationTimeoutMs)
+      throw new SettingsError(
+        'Lighting poll interval exceeds verification timeout',
+      );
     return {
-      values: Object.freeze(values),
-      masked,
+      values: {
+        timeouts: Object.freeze(values),
+        lighting: Object.freeze(lighting),
+      },
+      masked: [...masked, ...lightMasked.map((k) => 'lighting.' + k)],
       digest: createHash('sha256').update(raw).digest('hex'),
     };
+  }
+  private changes(next: Candidate) {
+    return [
+      ...sections.filter((k) => next.timeouts[k] !== this.active.timeouts[k]),
+      ...fields
+        .filter((k) => next.lighting[k] !== this.active.lighting[k])
+        .map((k) => 'lighting.' + k),
+    ];
   }
   status() {
     return { revision: this.revision, outcome: this.outcome };
   }
   plan() {
     const { values, masked, digest } = this.candidate();
-    const changed = sections.filter((k) => values[k] !== this.active[k]);
+    const changed = this.changes(values);
     return {
       revision: this.revision,
       digest,
@@ -140,7 +209,7 @@ export class Settings {
       const next = this.candidate();
       if (revision !== this.revision || digest !== next.digest)
         throw new SettingsError('Stale plan. Plan again.');
-      const changed = sections.filter((k) => next.values[k] !== this.active[k]);
+      const changed = this.changes(next.values);
       if (changed.length) {
         this.active = next.values;
         this.revision = randomUUID();

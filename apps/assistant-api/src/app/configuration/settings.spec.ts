@@ -125,7 +125,7 @@ it('keeps the example and editor constraints aligned with runtime defaults', () 
   const defaults = new Settings({}).timeouts;
   expect(
     parseSettings(readFileSync(join(root, 'assistant.example.json'), 'utf8')),
-  ).toEqual(defaults);
+  ).toEqual({ ...defaults, lighting: new Settings({}).lighting });
   const schema = JSON.parse(
     readFileSync(join(root, 'assistant.schema.json'), 'utf8'),
   );
@@ -150,8 +150,50 @@ it.each([
   '{"schemaVersion":1,"speech":{"timeoutMs":0}}',
   '{"schemaVersion":1,"speech":{"timeoutMs":1.2}}',
   '{"schemaVersion":1,"speech":{"extra":true}}',
+  '{"schemaVersion":1,"lighting":{"pollIntervalMs":0}}',
+  '{"schemaVersion":1,"lighting":{"brightnessTolerance":6}}',
+  '{"schemaVersion":1,"lighting":{"verificationTimeoutMs":9000}}',
+  '{"schemaVersion":1,"lighting":{"grant":true}}',
 ])('rejects invalid input %s', (raw) => {
   expect(() => parseSettings(raw)).toThrow();
+});
+it('reloads verification settings atomically and pins explicit overrides', () => {
+  write(100);
+  const settings = new Settings({
+    ASSISTANT_CONFIG_FILE: file,
+    LIGHT_BRIGHTNESS_TOLERANCE: '0',
+  });
+  const original = settings.lighting;
+  writeFileSync(
+    file,
+    JSON.stringify({
+      schemaVersion: 1,
+      lighting: {
+        verificationTimeoutMs: 1000,
+        pollIntervalMs: 150,
+        brightnessTolerance: 3,
+      },
+    }),
+  );
+  const plan = settings.plan();
+  expect(plan.environmentOverrides).toContain('lighting.brightnessTolerance');
+  expect(plan.changed).toContain('lighting.pollIntervalMs');
+  settings.reload(plan.revision, plan.digest);
+  expect(settings.lighting).toEqual({
+    verificationTimeoutMs: 1000,
+    pollIntervalMs: 150,
+    brightnessTolerance: 0,
+  });
+  expect(original.pollIntervalMs).toBe(250);
+  writeFileSync(
+    file,
+    JSON.stringify({
+      schemaVersion: 1,
+      lighting: { verificationTimeoutMs: 100, pollIntervalMs: 200 },
+    }),
+  );
+  expect(() => settings.plan()).toThrow();
+  expect(settings.lighting.pollIntervalMs).toBe(150);
 });
 it('rejects missing or oversized files and invalid startup settings', () => {
   expect(load).toThrow();

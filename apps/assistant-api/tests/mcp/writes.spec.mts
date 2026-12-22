@@ -43,8 +43,10 @@ it.each([
             { name: 'switch_on', arguments: action.arguments },
             { signal },
           );
-          if (reply.isError) return 'unknown';
-          return (await readState()) === 'on' ? 'verified' : 'executed';
+          if (reply.isError) return { outcome: 'unknown' };
+          return {
+            outcome: (await readState()) === 'on' ? 'verified' : 'executed',
+          };
         },
       },
     );

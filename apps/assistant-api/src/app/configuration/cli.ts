@@ -2,7 +2,7 @@ import { initialize } from './initialize';
 import { resolve } from 'node:path';
 import { managementPort, operatorKey } from './management';
 import { Settings, SettingsError } from './settings';
-import { limits } from './limits';
+import { limits, lightingLimits } from './limits';
 
 async function main() {
   const [action, arg, digest, ...rest] = process.argv.slice(2);
@@ -38,6 +38,21 @@ async function main() {
             schemaVersion: { const: 1 },
             inference: section(limits.inference),
             speech: section(limits.speech),
+            lighting: {
+              type: 'object',
+              additionalProperties: false,
+              properties: Object.fromEntries(
+                Object.entries(lightingLimits).map(([field, limit]) => [
+                  field,
+                  {
+                    type: 'integer',
+                    minimum: limit.min,
+                    maximum: limit.max,
+                    default: limit.fallback,
+                  },
+                ]),
+              ),
+            },
           },
         },
         null,

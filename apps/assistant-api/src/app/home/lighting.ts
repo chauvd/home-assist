@@ -1,6 +1,18 @@
-import type { LightingAction, ActionResult } from '@home-assist/contracts';
+import type {
+  LightingAction,
+  ActionResult,
+  LightObservation,
+} from '@home-assist/contracts';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { LightingVerification } from '../configuration/limits';
 import { HomeRest } from './rest';
-import { DeniedTarget, invalid, record, type LightingWriter } from './home';
+import {
+  DeniedTarget,
+  invalid,
+  record,
+  type LightingWriter,
+  type WriteResult,
+} from './home';
 import type { HomeConfig } from './home.config';
 type Policy = Pick<NonNullable<HomeConfig['writer']>, 'lights' | 'scenes'>;
 export function approved(policy: Policy, action: LightingAction) {
@@ -27,16 +39,78 @@ export class HomeLighting extends HomeRest implements LightingWriter {
   constructor(
     connection: Pick<HomeConfig, 'origin' | 'token'>,
     private readonly policy: Policy,
+    private readonly verification: () => LightingVerification,
   ) {
     super(connection);
   }
-  private async inspectLight(id: string, signal: AbortSignal) {
+  private async inspectLight(
+    id: string,
+    signal: AbortSignal,
+  ): Promise<LightObservation> {
     const row = await this.get('states/' + id, signal);
     if (row.entity_id !== id || !record(row.attributes)) return invalid();
     // Reject groups. Their membership could bypass per-light approval.
     if ('entity_id' in row.attributes) throw new DeniedTarget();
     if (row.state !== 'on' && row.state !== 'off') return invalid();
-    return { state: row.state, brightness: row.attributes.brightness };
+    const brightness = row.attributes.brightness;
+    if (row.state === 'off' || brightness == null) return { state: row.state };
+    if (
+      typeof brightness !== 'number' ||
+      !Number.isInteger(brightness) ||
+      brightness < 0 ||
+      brightness > 255
+    )
+      return invalid();
+    return { state: row.state, brightness };
+  }
+  private async verifyLight(
+    action: Exclude<LightingAction, { tool: 'scenes.activate' }>,
+    parent: AbortSignal,
+    settings: LightingVerification,
+    outcome: 'executed' | 'unknown',
+  ): Promise<WriteResult> {
+    const { verificationTimeoutMs, pollIntervalMs, brightnessTolerance } =
+      settings;
+    const signal = AbortSignal.any([
+      parent,
+      AbortSignal.timeout(verificationTimeoutMs),
+    ]);
+    let observed: LightObservation | undefined;
+    // Only GETs are allowed after dispatch. A matching observation cannot
+    // establish delivery when the original service response was lost.
+    while (!signal.aborted) {
+      try {
+        const current = await this.inspectLight(
+          action.arguments.entityId,
+          signal,
+        );
+        if (signal.aborted) break;
+        observed = current;
+        const matches =
+          action.tool === 'lights.brightness'
+            ? current.state === 'on' &&
+              current.brightness !== undefined &&
+              current.brightness > 0 &&
+              Math.abs(current.brightness - action.arguments.brightness) <=
+                brightnessTolerance
+            : current.state === (action.tool === 'lights.on' ? 'on' : 'off');
+        if (matches)
+          return {
+            outcome: outcome === 'executed' ? 'verified' : 'unknown',
+            observed,
+          };
+      } catch (error) {
+        if (error instanceof DeniedTarget || signal.aborted) break;
+        // Keep the last valid observation across transient read failures.
+      }
+      try {
+        await delay(pollIntervalMs, undefined, { signal });
+      } catch (error) {
+        if (!signal.aborted) throw error;
+        break;
+      }
+    }
+    return { outcome, ...(observed ? { observed } : {}) };
   }
   private async inspectScene(id: string, signal: AbortSignal) {
     const row = await this.get('states/' + id, signal);
@@ -64,8 +138,9 @@ export class HomeLighting extends HomeRest implements LightingWriter {
   async execute(
     action: LightingAction,
     signal: AbortSignal,
-  ): Promise<ActionResult['outcome']> {
+  ): Promise<WriteResult> {
     if (!approved(this.policy, action)) throw new DeniedTarget();
+    const settings = this.verification();
     const id = action.arguments.entityId;
     let phase: ActionResult['outcome'] = 'not_executed';
     try {
@@ -89,10 +164,14 @@ export class HomeLighting extends HomeRest implements LightingWriter {
       };
       // Once dispatched, loss of the response cannot establish non-execution.
       phase = 'unknown';
-      const result = await this.request(path, signal, body);
-      if (!Array.isArray(result)) return phase;
-      phase = 'executed';
+      try {
+        const result = await this.request(path, signal, body);
+        if (Array.isArray(result)) phase = 'executed';
+      } catch {
+        // Delivery is uncertain. Never repeat the POST.
+      }
       if (action.tool === 'scenes.activate') {
+        if (phase !== 'executed') return { outcome: phase };
         const row = await this.get('states/' + id, signal);
         if (
           row.entity_id === id &&
@@ -101,22 +180,14 @@ export class HomeLighting extends HomeRest implements LightingWriter {
           (previous === 'unknown' ||
             Date.parse(row.state) > Date.parse(previous ?? ''))
         )
-          return 'verified';
-        return phase;
+          return { outcome: 'verified' };
+        return { outcome: phase };
       }
-      const after = await this.inspectLight(id, signal);
-      if (action.tool === 'lights.brightness')
-        return after.state === 'on' &&
-          after.brightness === action.arguments.brightness
-          ? 'verified'
-          : phase;
-      return after.state === (action.tool === 'lights.on' ? 'on' : 'off')
-        ? 'verified'
-        : phase;
+      return await this.verifyLight(action, signal, settings, phase);
     } catch (error) {
       if (error instanceof DeniedTarget && phase === 'not_executed')
         throw error;
-      return phase;
+      return { outcome: phase };
     }
   }
 }

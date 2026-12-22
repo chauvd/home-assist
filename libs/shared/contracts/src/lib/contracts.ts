@@ -13,6 +13,29 @@ export interface DependencyHealth {
 export interface ApiError {
   error: string;
 }
+
+export type SatelliteTurn = { sessionId: string } & (
+  { message: string } | { reset: true }
+);
+export interface LightSummary {
+  name: string;
+  state: 'on' | 'off';
+  percent?: number;
+}
+export interface SatelliteReply {
+  lights?: LightSummary[];
+  kind:
+    | 'chat'
+    | 'lights.list'
+    | 'lights.state'
+    | 'clarify'
+    | 'action'
+    | 'reset'
+    | 'unavailable';
+  text: string;
+  outcome?: ActionResult['outcome'];
+  observed?: LightObservation;
+}
 export type ChatEvent =
   | { type: 'delta'; text: string }
   | { type: 'done' }
@@ -50,8 +73,10 @@ export type LightingAction =
       arguments: { entityId: string; brightness: number };
     };
 export type ActionRequest = LightingAction | { message: string };
+export type LightObservation = { state: 'on' | 'off'; brightness?: number };
 export type ActionResult = {
   tool: LightingAction['tool'];
   entityId: string;
   outcome: 'verified' | 'executed' | 'unknown' | 'not_executed';
+  observed?: LightObservation;
 };

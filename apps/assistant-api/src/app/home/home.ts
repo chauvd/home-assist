@@ -3,11 +3,9 @@ import type {
   LightingAction,
   ActionResult,
 } from '@home-assist/contracts';
+export type WriteResult = Pick<ActionResult, 'outcome' | 'observed'>;
 export interface LightingWriter {
-  execute(
-    action: LightingAction,
-    signal: AbortSignal,
-  ): Promise<ActionResult['outcome']>;
+  execute(action: LightingAction, signal: AbortSignal): Promise<WriteResult>;
 }
 export const WRITER = Symbol('WRITER');
 export class DeniedTarget extends Error {}

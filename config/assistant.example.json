@@ -1,5 +1,10 @@
 {
   "schemaVersion": 1,
   "inference": { "timeoutMs": 180000 },
-  "speech": { "timeoutMs": 30000 }
+  "speech": { "timeoutMs": 30000 },
+  "lighting": {
+    "verificationTimeoutMs": 5000,
+    "pollIntervalMs": 250,
+    "brightnessTolerance": 2
+  }
 }
