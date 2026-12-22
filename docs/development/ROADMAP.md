@@ -152,6 +152,7 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 |     8 | Optional Assistant Web                                  | Complete    |
 |   8.1 | Client authentication and automated provisioning        | Complete    |
 |   8.2 | Local Home Assistant MCP integration and tool discovery | Complete    |
+|   8.3 | Interactive satellite chat and shared agent commands    | Complete    |
 |     9 | Headless satellite and push-to-talk voice interaction   | Not Started |
 |    10 | Wake word and hands-free operation                      | Not Started |
 |    11 | Dedicated device deployment and audio quality           | Not Started |
@@ -166,9 +167,9 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 |    19 | UniFi integration                                       | Deferred    |
 |    20 | Advanced household intelligence                         | Deferred    |
 
-### Planning decisions (2026-12-21)
+### Planning decisions (2026-12-22)
 
-Phases 8, 8.1 and 8.2 are complete. The isolated agent read passed against local Home Assistant. Phase 9 adds voice input. Dedicated satellites move from deferred work into Phases 9–12. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
+Phases 8 through 8.3 are complete. The isolated agent read passed against local Home Assistant. Phase 8.3 establishes the shared agent path with an interactive terminal client. Phase 9 adds speech input and output to that path. Dedicated satellites move from deferred work into Phases 9–12. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
 
 - [Assistant and Home Assistant responsibilities](../adr/0011-assistant-independence.md)
 - [Headless satellite and optional clients](../adr/0012-headless-satellite.md)
@@ -176,6 +177,7 @@ Phases 8, 8.1 and 8.2 are complete. The isolated agent read passed against local
 - [Model development lifecycle](../adr/0014-model-lifecycle.md)
 - [Client identity and provisioning](../adr/0015-client-provisioning.md)
 - [Isolated local MCP verification](../adr/0016-local-home-assistant-mcp.md)
+- [Shared satellite turns and grants](../adr/0018-satellite-turns.md)
 
 Independent tasks may be implemented in parallel when dependencies are satisfied and doing so does not compromise security or architectural consistency.
 
@@ -938,13 +940,75 @@ Pass deterministic tests and record an explicitly authorized read-only check thr
 
 ---
 
+## Phase 8.3 — Interactive satellite chat and shared agent commands
+
+**Status:** Complete
+
+**Milestone:** M4
+
+**Dependencies:** Phases 6, 7, 8.1 and 8.2
+
+### Objective
+
+Run a terminal conversation on the workstation with the browser closed. A typed turn and a future voice transcript use the same authenticated Assistant API contract. The backend owns routing, context, authorization, execution, verification and audit. Keep microphone capture and speech playback in Phase 9.
+
+### Decisions and prerequisites
+
+Reuse the [workstation identity](../adr/0015-client-provisioning.md), [lighting policy](../adr/0010-agent-lighting-policy.md) and [verified MCP read](mcp.md#12-run-a-single-authorized-live-read). The Phase 8.2 grant expired. The operator initially approved persistent read access for one dimmer and later authorized power and brightness for that same light. Expanding exposure, changing Compose isolation and physical write tests require separate approval. Start with a host-run API on the [trusted home LAN](../adr/0017-trusted-home-network.md). The operator subsequently approved opt-in light reads for paired local browsers under [ADR-0018](../adr/0018-satellite-turns.md).
+
+### Deliverables
+
+- [x] Add an interactive terminal client with a documented launch command, cancellation, clear failures and session reset. Reuse the provisioned satellite credential and keep Home Assistant credentials on the backend.
+- [x] Define a shared text turn and result contract for terminal and voice clients. Support general chat through Ollama and deterministic household requests without an LLM. Update OpenAPI and the developer runbook.
+- [x] Register the reviewed MCP reader in the host API behind explicit configuration. Replace the temporary verifier with revocable per-satellite read and write grants, disabled by default. Recheck identity, grant and exact target on every turn.
+- [x] Let “List lights” return only approved lights with friendly names. Resolve names from Home Assistant for allowlisted IDs and distinguish configured inventory from live state. Keep the single-light MCP exposure restriction until a broader contract is reviewed.
+- [x] Resolve names, aliases and follow-ups such as “Is it on?” within a bounded, client-specific session. Ask for clarification on ambiguous or stale references. Clear references on reset, expiry or revocation. Validate any model-proposed tool and arguments before execution.
+- [x] Map state questions to filtered MCP reads. Route separately authorized power and brightness commands through the Phase 7 REST writer and independent state verification. Preserve confirmation policy and never replay uncertain actions. Keep MCP writes disabled.
+- [x] Test chat-only clients, revoked grants, ambiguous and denied targets, cross-session isolation, malformed tool results, provider outages and cancellation. Verify zero unauthorized device calls and sanitized audit outcomes.
+
+### Validation on 2026-12-22
+
+The [terminal demo](satellite.md#terminal-demo) passed using the built host API and the provisioned workstation credential. Launch with `pnpm satellite:host` and `pnpm satellite:chat` in separate terminals. The list returned one approved friendly name. Follow-up and alias queries returned a filtered MCP state matching REST. After reset, an ambiguous reference prompted clarification. The demo API stopped after verification. The initial demo used only the read grant. No physical writes were issued.
+
+All 220 Vitest tests, three API compiler checks, script lint and 11 uncached Nx tasks passed. Simulated tests covered verified power, uncertain brightness without replay, revoked grants during lookup, session isolation, expiry, cancellation, browser denial and continued chat during a home outage. The local Ollama listener was unavailable. General chat was verified with a simulated provider. Configure a reachable local model before the Phase 9 live conversational test.
+
+### Browser follow-up on 2026-12-22
+
+- [x] Route paired browser inventory and state questions through the read-only host satellite service. Preserve Docker chat streaming and reject browser writes by default.
+
+Refreshed API and web containers. A live headless Edge session paired on the satellite page, listed the approved light, checked state, cleared the conversation, confirmed clarification and signed out. The browser made zero inference requests during this sequence. All 223 Vitest tests, three compiler checks, script lint and 11 uncached Nx tasks passed. Browser reads require a running host API and [explicit host opt-in](satellite.md#paired-browser-satellite).
+
+### Authorized lighting controls on 2026-12-22
+
+- [x] Enable [power and brightness](satellite.md#power-and-brightness) for the one approved dimmer through the terminal and paired browser satellites. Require separate grants and the shared Phase 7 REST policy. Keep MCP read-only.
+
+The host was restarted with the approved configuration. The workstation reported read and write scopes. A live Edge session verified pairing, listing, state lookup, reset and sign-out. No physical commands were sent. All 229 tests, three API compiler checks, script lint and 11 uncached Nx tasks passed. Simulated commands covered verified results, denied targets, stale pairing and uncertain execution without retry. Live physical verification remains separately opt-in.
+
+On 2026-12-22, browser and terminal commands gained configurable state polling after a single REST write. Simulated delayed updates, brightness tolerance, transient reads, lost acknowledgements and last observed state reporting passed. All 236 Vitest tests, three API compiler checks, script lint and 11 uncached Nx tasks passed. No physical command was issued.
+
+On 2026-12-22, lists and brightness questions gained friendly names, verified power state and optional rounded brightness. All 236 Vitest tests, three API compiler checks, script lint and 11 uncached Nx tasks passed. A temporary paired browser verified a live list and follow-up percentage query for the approved dimmer, context reset and logout without inference or device writes.
+
+The light list now returns named readings for a scrollable browser view and one terminal line per light. All 237 tests, three API compiler checks, script lint and 11 uncached Nx tasks passed. A paired browser verified the single live reading and searched 60 simulated dimmers. The list scrolled without horizontal overflow at 375 and 1280 pixels. The one-light MCP grant remains unchanged.
+
+Phase 9 reuses [the turn contract](api.md#satellite-turns) under [ADR-0018](../adr/0018-satellite-turns.md). Keep the one-light restriction, separate writer authorization and existing Compose isolation.
+
+### Acceptance Criteria
+
+With simulated devices, demonstrate “List lights”, “Is the desk light on?”, “Turn it on” and “Dim it to 50 percent” in one session. Only a writer may change state. With read-only access, a write is denied before execution. A failed state lookup reports unknown and general chat remains available during Home Assistant outages.
+
+### Completion Gate
+
+Record deterministic results and a repeatable terminal demo including the launch command and a separately authorized read of an approved light compared with Home Assistant. Demonstrate verified and uncertain writes in simulation. Document grant provisioning, revocation, rollback and the shared turn interface Phase 9 will use.
+
+---
+
 ## Phase 9 — Headless satellite and push-to-talk voice interaction
 
 **Status:** Not Started
 
 **Milestone:** M4
 
-**Dependencies:** Phases 5, 6, 7, 8.1 and 8.2
+**Dependencies:** Phases 5, 6, 7, 8.1, 8.2 and 8.3
 
 ### Objective
 
@@ -956,10 +1020,10 @@ Run the planned assistant-satellite on Windows with the browser closed. Keep gen
 - [ ] Verify Piper through the API and resolve the synthesis failure observed during Phase 8.
 - [ ] Evaluate native Assist intents and reuse of existing Wyoming services against ADR-0011. Document any network or authorization changes for approval before enabling them.
 - [ ] Select system audio devices, expose push-to-talk and mute, and indicate listening, processing, speaking and failures without a display.
-- [ ] Authenticate the local satellite to the API with revocable, scoped access. Reject unauthenticated requests and keep Home Assistant credentials server-side.
+- [ ] Reuse the Phase 8.3 satellite identity and grants. Verify speech permissions independently of household read and write permissions.
 - [ ] Validate format, duration and size of utterances. Bound buffers, transfer and playback. Cancel across capture, inference and playback and release devices on failure or exit.
-- [ ] Transcribe with local Whisper. Route general questions to Ollama and approved commands through Phase 7 authorization, verification and audit. Speak accurate results through Piper.
-- [ ] Route spoken light-state requests through the Phase 8.2 agent path. Require a separate explicit satellite write grant for deterministic commands. Keep all Home Assistant and MCP credentials off the satellite.
+- [ ] Transcribe with local Whisper, submit the transcript through the Phase 8.3 turn interface and speak the result with Piper. Keep tool selection and execution in the shared backend.
+- [ ] Verify equivalent typed and spoken requests use the same target resolution, MCP reads, REST commands, authorization, verification and audit. Voice recognition alone grants no permissions.
 - [ ] Exercise synthetic audio, denied actions, disconnection, unavailable providers and cancellation with simulated devices. Measure activation-to-response latency by stage.
 - [ ] Record separately authorized microphone, speaker and Leviton checks with the permitted entity and operation.
 

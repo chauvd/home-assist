@@ -93,7 +93,7 @@ Follow the successful trace in order.
 
 The normalized response includes `null` for brightness and area because the fixture reports neither. The two negative commands intentionally exit with code 1. In `deny`, the client rejects an unapproved light before connecting. In `unauthorized`, the server rejects an incorrect bearer token before accepting an MCP method.
 
-The [API reader](../../apps/assistant-api/src/app/mcp/http.mts) accepts a fixed loopback or trusted home LAN HTTP endpoint, a server-side bearer credential and a reviewed mapping. It opens a fresh connection for each read, rejects redirects, bounds response data to 256 KiB across the exchange and applies a five-second deadline. The caller can cancel. Failed reads return no invented state. The simulator and the isolated live verifier provide separate mappings. The deployed API has no MCP registration or environment switch.
+The [API reader](../../apps/assistant-api/src/app/mcp/http.ts) accepts a fixed loopback or trusted home LAN HTTP endpoint, a server-side bearer credential and a reviewed mapping. It opens a fresh connection for each read, rejects redirects, bounds response data to 256 KiB across the exchange and applies a five-second deadline. The caller can cancel. Failed reads return no invented state. The simulator and the isolated live verifier provide separate mappings. The [host satellite](satellite.md) uses the reviewed Core mapping when ASSISTANT_SATELLITE_MCP is enabled. Compose remains isolated.
 
 ## 8. Follow a request through the real agent
 
@@ -111,7 +111,7 @@ There are two different credentials in this test. The simulated caller presents 
 pnpm exec vitest run apps/assistant-api/tests/mcp
 ```
 
-The HTTP suite also runs a simulated satellite with the workstation credential verifier and an isolated [verification guard](../../apps/assistant-api/src/app/mcp/verification.guard.ts). Chat permission alone cannot read a light. The operator can grant one state request for a specific light within 60 seconds. Consumption happens before discovery, so an outage cannot leave a reusable permission. Registry changes, revocation and expiration invalidate access. The guard rejects area, inventory and chat operations. The deployed registry and shared API remain unchanged.
+The HTTP suite also runs a simulated satellite with the workstation credential verifier and an isolated [verification guard](../../apps/assistant-api/src/app/mcp/verification.guard.ts). Chat permission alone cannot read a light. The operator can grant one state request for a specific light within 60 seconds. Consumption happens before discovery, so an outage cannot leave a reusable permission. Registry changes, revocation and expiration invalidate access. The guard rejects area, inventory and chat operations. The one-use verification guard is separate from the persistent workstation grants in Phase 8.3.
 
 When the temporary server stops, a state request returns HTTP 503 and the state is unknown. A deadline returns 504. Keep the previous reading out of the answer. Check the endpoint, credential validity and exposed tools before a fresh read. Each request opens a new connection and repeats discovery. Local chat continues independently.
 

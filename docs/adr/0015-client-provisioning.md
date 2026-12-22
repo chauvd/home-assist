@@ -10,6 +10,8 @@ A workstation satellite needs a credential before the voice pipeline can use pro
 
 ## Decision
 
+[ADR-0018](0018-satellite-turns.md) extends this policy for a separately provisioned host workstation with opt-in household scopes and independent paired browser permissions for light reads, power and brightness. The original Compose defaults remain in effect.
+
 Provision a single workstation identity first. Run a network-isolated, non-root Compose job before API startup. Generate a 256-bit random bearer key and store it in a private Docker volume. Mount only the versioned hash registry into the API, read-only. Read the current grant on each authenticated request. Limit grants to identity, diagnostics, chat and speech. Keep household authorization under [ADR-0010](0010-agent-lighting-policy.md).
 
 Use explicit operator commands for revocation and rotation. Preserve revocation across normal startup. Rotation issues a new key and explicitly restores access. Never automatically repair inconsistent files. Deliver workstation keys through an explicit Windows setup step with user-only file permissions. A trusted local operator generates a 128-bit browser ticket valid for five minutes. Store only its digest as a single-use file. Limit in-memory browser sessions to 32, expiring after eight hours or API restart. Require same-origin loopback requests and limit browser sessions to chat and diagnostics. Do not put satellite credentials in a browser.

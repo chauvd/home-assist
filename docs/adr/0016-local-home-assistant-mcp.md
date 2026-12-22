@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted for the isolated [Phase 8.2](../development/ROADMAP.md#phase-82--local-home-assistant-mcp-integration-and-tool-discovery) verification on 2026-12-22. Permanent deployment requires separate approval.
+Accepted for the isolated [Phase 8.2](../development/ROADMAP.md#phase-82--local-home-assistant-mcp-integration-and-tool-discovery) verification on 2026-12-22. [ADR-0018](0018-satellite-turns.md) records subsequent approval for host workstation grants in Phase 8.3.
 
 ## Context
 

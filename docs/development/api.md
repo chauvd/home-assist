@@ -32,6 +32,29 @@ Failures use JSON such as `{"error":"forbidden"}`. Invalid IDs return 400, disab
 
 Import types from `@home-assist/contracts`. The [chat endpoint](README.md#local-chat) streams newline-delimited `ChatEvent` records. A stream ends with `done` or `error`. A disconnect before either terminal event leaves an incomplete result. Discard incomplete output and explicitly start a fresh request if needed. No automatic replay or device actions are supported.
 
+## Browser light controls
+
+With [paired browser access](satellite.md#paired-browser-satellite), `POST /api/browser/lights` uses the satellite turn format and HttpOnly cookie. The host checks loopback origin and validates pairing through `GET /api/browser/session` before and after lookup. Invalid sessions return 401. Disabled access, foreign origins, bearer authentication and unauthorized commands return 403.
+
+[Browser writes](satellite.md#power-and-brightness) require an independent host opt-in and a single writable light. The route supports power and brightness only. An `action` response includes an `outcome` with the same semantics as terminal turns. Only `verified` indicates an acknowledged command and matching reported state. General conversation continues through the streaming endpoint.
+
+## Satellite turns
+
+`POST /api/satellite/turns` accepts a workstation bearer token with the identity scope. Browser cookies, reader keys and writer keys cannot authenticate this route. See [host provisioning](satellite.md). The shared contracts are `SatelliteTurn` and `SatelliteReply`.
+
+```json
+{
+  "sessionId": "df0b95dc-1234-4f08-bc12-e6cbf82ee6b8",
+  "message": "List lights"
+}
+```
+
+Use a new UUIDv4 per conversation. Supply exactly one of `message` (1–4096 characters) or `reset: true`. Responses contain `kind` and `text`. Kinds are `chat`, `lights.list`, `lights.state`, `clarify`, `action`, `unavailable` and `reset`. Only `action` carries an `outcome`. Only `verified` indicates an acknowledged command and matching reported state. A successful HTTP response with `unavailable` indicates unknown state. Never automatically replay an action after a disconnect.
+
+A `lights.list` reply includes a `lights` array sorted by friendly name. Each row has `name`, `state` (on or off) and optional integer `percent` (0 to 100) for an on light. The `text` fallback uses one line per light. Queries such as `How bright is it?` return `lights.state`. Both include a rounded percentage when on and reported.
+
+Chat requires `chat`. Listing or reading requires `home.read`. Power and brightness also require `home.write` and Phase 7 writer authorization. Sessions are isolated by identity, registry revision and UUID. The host allows 32 active conversations with a ten-minute idle timeout and one pending turn each. Invalid bodies return 400, invalid credentials 401, missing grants 403 and concurrent turns 429. Reset clears the current chat history and light reference.
+
 ## Read-only agent
 
 `POST /api/agent` accepts one JSON turn. All modes require the existing local reader bearer key and the host configuration below. The default Docker deployment has no reader credential and returns 401. For standalone model chat without home configuration use [local chat](README.md#local-chat).
@@ -89,6 +112,8 @@ Inspect `ActionResult.outcome` even for HTTP 200. The audit event `agent.action`
 | `unknown`      | Delivery or acceptance is uncertain. Check Home Assistant before acting again.                                                                                          |
 | `executed`     | Home Assistant returned a successful service response. Readback did not verify the requested result.                                                                    |
 | `verified`     | Home Assistant reported matching light state and brightness where applicable, or a newer scene activation timestamp. Scene member states are not verified individually. |
+
+Light actions and satellite replies can include `observed` with the last valid post-command `state` (on or off) and optional integer `brightness` (0–255). A matching reading alone cannot resolve uncertain delivery or prove a physical transition.
 
 Never automatically retry commands. Cancellation after dispatch cannot undo an action. See [ADR-0010](../adr/0010-agent-lighting-policy.md) for the policy and confirmation boundaries.
 
