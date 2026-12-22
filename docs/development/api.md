@@ -96,12 +96,12 @@ Never automatically retry commands. Cancellation after dispatch cannot undo an a
 
 Use a trusted workstation. The Docker API cannot reach the HAOS VM. Run the host API directly and leave Docker networking unchanged. No credential is required to run the offline tests.
 
-1. Configure a trusted HTTPS origin for the VM, or use an existing secure tunnel terminating on loopback. The API accepts HTTP only for loopback. Do not disable certificate validation.
+1. Set the VM origin directly on the trusted home LAN. [ADR-0017](../adr/0017-trusted-home-network.md) allows HTTP to loopback, private IPv4 or a single-label `.local` name resolving to private IPv4. HTTP exposes tokens and data to interception. REST and WebSocket also support a trusted HTTPS origin. Keep certificate validation enabled.
 2. Create a dedicated non-admin Home Assistant account with the required read access. Store its long-lived token as a single UTF-8 line in a private file outside the checkout. Restrict the directory to the API operator. Keep the token out of shell commands, chat, browser storage and Git.
 3. Confirm the entity controls lighting. Set the four variables in a PowerShell session, replacing the synthetic origin, paths and ID below. The client key is generated once. The command refuses to overwrite an existing file.
 
 ```powershell
-$env:HOME_ASSISTANT_URL = 'https://home.example.invalid:8123'
+$env:HOME_ASSISTANT_URL = 'http://homeassistant.local'
 $env:HOME_ASSISTANT_TOKEN_FILE = Join-Path $HOME 'private/ha.token'
 $env:ASSISTANT_CLIENT_KEY_FILE = Join-Path $HOME 'private/reader.key'
 $env:HOME_ASSISTANT_APPROVED_LIGHTS = 'light.example'

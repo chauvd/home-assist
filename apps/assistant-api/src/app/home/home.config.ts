@@ -1,4 +1,5 @@
 import { isAbsolute } from 'node:path';
+import { homeOrigin } from './origin';
 import { readLocal, SettingsError } from '../configuration/settings';
 import { operatorKey } from '../configuration/management';
 
@@ -45,23 +46,12 @@ export function homeConfig(env: NodeJS.ProcessEnv) {
     );
   if (env.API_BIND_HOST !== undefined && env.API_BIND_HOST !== '127.0.0.1')
     throw new SettingsError('Home access requires loopback binding');
-  let origin: URL;
+  let origin: string;
   try {
-    origin = new URL(url);
+    origin = homeOrigin(url);
   } catch {
     throw new SettingsError('Invalid HOME_ASSISTANT_URL');
   }
-  if (
-    ![origin.origin, origin.origin + '/'].includes(url) ||
-    !(
-      origin.protocol === 'https:' ||
-      (origin.protocol === 'http:' &&
-        ['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname))
-    )
-  )
-    throw new SettingsError(
-      'Use an HTTPS origin or loopback HTTP for Home Assistant',
-    );
   const approved = lights.split(',').map((value) => value.trim());
   if (
     approved.length > 128 ||
@@ -104,7 +94,7 @@ export function homeConfig(env: NodeJS.ProcessEnv) {
       );
   }
   return {
-    origin: origin.origin,
+    origin,
     token,
     client,
     approved: new Set(approved),

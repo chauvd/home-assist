@@ -37,6 +37,9 @@ it('requires complete private configuration, distinct keys and a local client li
     );
     expect(homeConfig(env)?.approved.has(entity)).toBe(true);
     expect(homeConfig(env)?.writer).toBeUndefined();
+    expect(
+      homeConfig({ ...env, HOME_ASSISTANT_URL: 'http://ha.local/' })?.origin,
+    ).toBe('http://ha.local');
     const key = join(dir, 'writer');
     writeFileSync(key, randomBytes(32).toString('hex'));
     const writes = {
@@ -70,12 +73,14 @@ it('requires complete private configuration, distinct keys and a local client li
 });
 
 function mockSocket(replies: unknown[]) {
+  const opened = vi.fn();
   const sent: unknown[] = [];
   const close = vi.fn();
   class Socket {
     close = close;
     onmessage?: (event: { data: string }) => void;
-    constructor() {
+    constructor(url: string) {
+      opened(url);
       this.receive({ type: 'auth_required' });
     }
     receive(data: unknown) {
@@ -87,7 +92,7 @@ function mockSocket(replies: unknown[]) {
     }
   }
   vi.stubGlobal('WebSocket', Socket);
-  return { sent, close };
+  return { sent, close, opened };
 }
 const auth = { type: 'auth_ok' };
 const result = (id: number, value: unknown) => ({
@@ -205,9 +210,11 @@ it.each([[{ type: 'auth_invalid' }], [auth, { id: 2, type: 'pong' }]])(
   },
 );
 it('closes an interrupted registry request', async () => {
-  const { close } = mockSocket([]);
+  const { close, opened } = mockSocket([]);
   const abort = new AbortController();
-  const task = registry(origin, token, abort.signal);
+  const task = registry('http://10.0.0.4', token, abort.signal);
+  await Promise.resolve();
+  expect(opened).toHaveBeenCalledWith('ws://10.0.0.4/api/websocket');
   abort.abort();
   await expect(task).rejects.toThrow();
   expect(close).toHaveBeenCalledOnce();

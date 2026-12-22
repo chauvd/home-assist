@@ -1,4 +1,5 @@
 import { record, invalid } from './home';
+import { connectionOrigin } from './origin';
 import type { HomeConfig } from './home.config';
 
 export class HomeRest {
@@ -7,7 +8,8 @@ export class HomeRest {
   ) {}
   protected async request(path: string, signal: AbortSignal, body?: object) {
     const { origin, token } = this.connection;
-    const response = await fetch(origin + '/api/' + path, {
+    const destination = await connectionOrigin(origin, signal);
+    const response = await fetch(destination + '/api/' + path, {
       redirect: 'error',
       signal,
       method: body ? 'POST' : 'GET',

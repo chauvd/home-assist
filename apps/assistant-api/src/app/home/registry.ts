@@ -1,4 +1,5 @@
 import { invalid, record } from './home';
+import { connectionOrigin } from './origin';
 
 function label(value: unknown) {
   if (value === null) return null;
@@ -27,16 +28,17 @@ export function registry(
   signal: AbortSignal,
   entity?: string,
 ): Promise<string | null>;
-export function registry(
+export async function registry(
   origin: string,
   token: string,
   signal: AbortSignal,
   entity?: string | readonly string[],
 ): Promise<string | string[] | null> {
+  const destination = await connectionOrigin(origin, signal);
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(
-      origin.replace(/^http/, 'ws') + '/api/websocket',
+      destination.replace(/^http/, 'ws') + '/api/websocket',
     );
     let phase:
       'connect' | 'authentication' | 'ping' | 'entity' | 'device' | 'area' =

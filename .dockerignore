@@ -24,6 +24,8 @@ config/local
 **/*.p12
 **/*.pfx
 **/secrets
+**/private
+**/*.token
 **/secrets.yaml
 **/.storage
 **/.cloud

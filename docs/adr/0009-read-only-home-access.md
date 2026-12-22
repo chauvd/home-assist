@@ -12,7 +12,7 @@ The HAOS VM operates independently. Its access token can carry considerably more
 
 ## Decision
 
-Keep the integration disabled unless the host API has an origin, two separate credential files and an explicit list of approved lighting entities. Require loopback binding. Use HTTPS for the VM or a locally secured tunnel with a loopback origin. Preserve Compose network isolation.
+Keep the integration disabled unless the host API has an origin, two separate credential files and an explicit list of approved lighting entities. Require loopback binding. [ADR-0017](0017-trusted-home-network.md) supersedes the original HTTPS or tunnel requirement for the trusted home LAN. Preserve Compose network isolation.
 
 Use a single local reader identity authenticated by a random bearer key. Check the light classification and exact ID on the backend. Keep the Home Assistant token private to the provider and separate from configuration management. Enable only connectivity checks and individual state reads.
 
