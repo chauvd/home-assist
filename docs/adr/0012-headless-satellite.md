@@ -18,8 +18,10 @@ A browser-only client depends on page lifecycle and media permissions. Bundling 
 
 ## Consequences
 
-Prototype native audio before choosing a runtime. Test Windows first, then a dedicated device. UI availability never gates voice operation.
+On 2026-12-22 the operator chose a browser-first Phase 9. Use the paired React client for push-to-talk on the workstation. Keep capture and playback in the client and authorization in the backend. The browser is required for this initial voice experience. Defer headless runtime, native audio adapters and packaging to Phase 11. Raspberry Pi is a candidate and may need a custom implementation. Keep the terminal and service contracts independent of the browser.
 
 ## Security and Operational Considerations
+
+For the browser prototype, capture one utterance with MediaRecorder and convert to mono 16 kHz PCM WAV in memory. Send it to the same-origin Compose speech API. After explicit activation, detect a pause locally and automatically submit the transcript through the same routing as typed input. Cancelled and timed-out recordings are discarded. Voice-enabled sessions default to spoken replies with a browser-local opt-out. Send replies shorter than 250 characters directly to Piper and summarize longer replies using local text-only inference. Summary text goes only to synthesis and cannot select tools or replace the chat response. Keep Wyoming internal.
 
 Authenticate each satellite and scope its access independently of voice recognition. Require protected transport before remote use. Browser chat and diagnostics receive no household credentials.

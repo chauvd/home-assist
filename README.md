@@ -169,7 +169,7 @@ A satellite is a client device that provides one or more physical interaction ca
 - Wake word detection.
 - Touch or keyboard input.
 
-The planned [headless satellite](docs/adr/0012-headless-satellite.md) will use the workstation microphone and speakers. Hands-free activation will be opt-in. [Audio retention](docs/adr/0013-audio-privacy.md) and [model training](docs/adr/0014-model-lifecycle.md) require separate approval.
+Voice development starts in the paired browser. The [headless satellite](docs/adr/0012-headless-satellite.md) remains a later hardware decision. Hands-free activation will be opt-in. [Audio retention](docs/adr/0013-audio-privacy.md) and [model training](docs/adr/0014-model-lifecycle.md) require separate approval.
 
 Future satellites may include tablets, dedicated touchscreen devices, Raspberry Pi-based devices, embedded hardware, or native desktop applications.
 

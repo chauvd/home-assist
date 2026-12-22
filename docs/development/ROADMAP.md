@@ -106,16 +106,16 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                                                           |
-| -------------------------- | --------------------------------------------------------------- |
-| Current phase              | Phase 9 — Headless satellite and push-to-talk voice interaction |
-| Current milestone          | M4 — Voice-controlled lighting MVP                              |
-| Overall status             | In Progress                                                     |
-| Development environment    | Windows / Docker Desktop                                        |
-| Production target          | Linux home lab                                                  |
-| Initial device integration | Leviton                                                         |
-| Initial satellite          | Windows workstation / headless voice client                     |
-| Last reviewed              | 2026-12-22                                                      |
+| Attribute                  | Value                                         |
+| -------------------------- | --------------------------------------------- |
+| Current phase              | Phase 10 — Wake word and hands-free operation |
+| Current milestone          | M5 - Hands-free dedicated speaker             |
+| Overall status             | Not Started                                   |
+| Development environment    | Windows / Docker Desktop                      |
+| Production target          | Linux home lab                                |
+| Initial device integration | Leviton                                       |
+| Initial satellite          | Paired workstation browser                    |
+| Last reviewed              | 2026-12-22                                    |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
@@ -127,7 +127,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 | M1        | Operational home automation            | 2–3             | Complete    |
 | M2        | Local AI and speech infrastructure     | 4–5             | Complete    |
 | M3        | Secure conversational agent            | 6–7             | Complete    |
-| M4        | Voice-controlled lighting MVP          | 8–9             | In Progress |
+| M4        | Voice-controlled lighting MVP          | 8–9             | Complete    |
 | M5        | Hands-free dedicated speaker           | 10–11           | Not Started |
 | M6        | Room-aware satellites and memory       | 12–13           | Not Started |
 | M7        | Private datasets and model development | 14–15           | Not Started |
@@ -153,7 +153,7 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 |   8.1 | Client authentication and automated provisioning        | Complete    |
 |   8.2 | Local Home Assistant MCP integration and tool discovery | Complete    |
 |   8.3 | Interactive satellite chat and shared agent commands    | Complete    |
-|     9 | Headless satellite and push-to-talk voice interaction   | Not Started |
+|     9 | Browser push-to-talk voice interaction                  | Complete    |
 |    10 | Wake word and hands-free operation                      | Not Started |
 |    11 | Dedicated device deployment and audio quality           | Not Started |
 |    12 | Multiple satellites and room awareness                  | Not Started |
@@ -169,7 +169,7 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 
 ### Planning decisions (2026-12-22)
 
-Phases 8 through 8.3 are complete. The isolated agent read passed against local Home Assistant. Phase 8.3 establishes the shared agent path with an interactive terminal client. Phase 9 adds speech input and output to that path. Dedicated satellites move from deferred work into Phases 9–12. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
+Phases 8 through 9 are complete. The isolated agent read passed against local Home Assistant. Phase 8.3 establishes the shared agent path with an interactive terminal client. Phase 9 added browser speech to that path. Phase 10 is next and remains opt-in. Dedicated satellites move from deferred work into Phases 9–12. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
 
 - [Assistant and Home Assistant responsibilities](../adr/0011-assistant-independence.md)
 - [Headless satellite and optional clients](../adr/0012-headless-satellite.md)
@@ -1002,9 +1002,9 @@ Record deterministic results and a repeatable terminal demo including the launch
 
 ---
 
-## Phase 9 — Headless satellite and push-to-talk voice interaction
+## Phase 9 — Browser push-to-talk voice interaction
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M4
 
@@ -1012,24 +1012,83 @@ Record deterministic results and a repeatable terminal demo including the launch
 
 ### Objective
 
-Run the planned assistant-satellite on Windows with the browser closed. Keep general conversation independent of Home Assistant.
+Start with the paired browser on the workstation. Keep general conversation independent of Home Assistant. The operator deferred headless packaging and runtime selection to Phase 11. Raspberry Pi is a candidate and may require a custom client.
 
 ### Deliverables
 
-- [ ] Compare a TypeScript host with native audio adapters using a capture and playback prototype. Record the runtime, packaging and transport decision before implementation.
-- [ ] Verify Piper through the API and resolve the synthesis failure observed during Phase 8.
-- [ ] Evaluate native Assist intents and reuse of existing Wyoming services against ADR-0011. Document any network or authorization changes for approval before enabling them.
-- [ ] Select system audio devices, expose push-to-talk and mute, and indicate listening, processing, speaking and failures without a display.
-- [ ] Reuse the Phase 8.3 satellite identity and grants. Verify speech permissions independently of household read and write permissions.
-- [ ] Validate format, duration and size of utterances. Bound buffers, transfer and playback. Cancel across capture, inference and playback and release devices on failure or exit.
-- [ ] Transcribe with local Whisper, submit the transcript through the Phase 8.3 turn interface and speak the result with Piper. Keep tool selection and execution in the shared backend.
-- [ ] Verify equivalent typed and spoken requests use the same target resolution, MCP reads, REST commands, authorization, verification and audit. Voice recognition alone grants no permissions.
-- [ ] Exercise synthetic audio, denied actions, disconnection, unavailable providers and cancellation with simulated devices. Measure activation-to-response latency by stage.
-- [ ] Record separately authorized microphone, speaker and Leviton checks with the permitted entity and operation.
+- [x] Prototype browser capture and playback with the existing React client. Document the local transport, permissions and privacy boundaries.
+- [x] Verify Piper through the API and resolve the synthesis failure observed during Phase 8.
+- [x] Evaluate native Assist intents and reuse of existing Wyoming services against ADR-0011. Document any network or authorization changes for approval before enabling them.
+- [x] Select system audio devices, expose push-to-talk and mute, and show listening, processing, speaking and failure states in the browser.
+- [x] Reuse Phase 8.3 browser pairing and existing household grants. Verify speech permissions independently of household read and write permissions.
+- [x] Validate format, duration and size of utterances. Bound buffers, transfer and playback. Cancel across capture, inference and playback and release devices on failure or exit.
+- [x] Transcribe with local Whisper, submit the transcript through the existing Phase 8.3 browser routing and speak the result with Piper. Keep tool selection and execution in the shared backend.
+- [x] Share deterministic phrase aliases, parameter normalization and ambiguity handling across terminal, browser and voice. Validate and reload custom templates without changing grants.
+- [x] Verify equivalent typed and spoken requests use the same target resolution, MCP reads, REST commands, authorization, verification and audit. Voice recognition alone grants no permissions.
+- [x] Exercise synthetic audio, denied actions, disconnection, unavailable providers and cancellation with simulated devices. Measure activation-to-response latency by stage.
+- [x] Record separately authorized microphone, speaker and Leviton checks with the permitted entity and operation.
+
+### Speech baseline on 2026-12-22
+
+Piper synthesized audio even when diagnostics reported it unavailable. The 95,168-byte voice catalog exceeded the 16 KiB event metadata limit. Discovery now allows 128 KiB for info events only. After rebuilding the API, [the speech check](../../scripts/test-speech.mjs) verified both readiness flags, transcription, synthesis and input limits. One run measured 527 ms for transcription and 4,326 ms and 2,802 ms for the two synthesis requests, excluding playback. All 241 Vitest tests, three API compiler checks, script lint and 11 uncached Nx tasks passed.
+
+The Compose API transcribed the synthetic fixture and returned 16 kHz mono PCM for short and multi-sentence replies. The host API on port 3100 reported both services unavailable. Docker keeps Wyoming internal under [ADR-0007](../adr/0007-local-speech.md). The existing loopback Compose proxy on port 4200 can handle authenticated speech using the Compose workstation key. The host workstation key remains separate for Phase 8.3 turns. No network or credential changes were made.
+
+HTTP tests confirmed that household grants alone cannot transcribe or synthesize, that each speech scope works independently and that submitting a transcript with speech and chat permissions cannot read or write lights. Headless runtime selection remains deferred to Phase 11. No microphone, speaker or physical lighting checks were performed.
+
+### Browser prototype on 2026-12-22
+
+The operator approved [per-session speech access](../adr/0015-client-provisioning.md) and automatic submission after a natural pause. [Browser setup](README.md#browser-satellite) covers capture, cancellation, permissions and spoken replies. A temporary paired Edge browser submitted one synthetic utterance automatically through local Whisper, received a simulated chat reply and played Piper audio into a silent output. Cancellation, microphone release, denial and sign-out passed. No physical devices were operated. Tests covered a simulated lighting transcript routed once and a late transcript discarded after cancellation. All 243 Vitest tests, three API compiler checks, script lint and 11 uncached Nx tasks passed. Hardware, offline operation and full voice acceptance remain open.
+
+Browser voice now detects approximately one second of silence after sustained input. One activation captures one utterance. The 30-second safety limit discards unfinished audio. Local inference summarizes replies of 250 characters or more for playback only. The browser remembers the spoken reply setting. “List all lights” now routes to the same deterministic inventory as “List lights”. All 246 Vitest tests, three API compiler checks, script lint and 11 uncached Nx tasks passed. An Edge test with synthetic microphone input verified pause-triggered Whisper transcription, one simulated chat turn and automatic silent Piper playback. A separate paired Edge check verified one live inventory read with spoken replies off and zero model calls for that read. With playback enabled, local Ollama summarized a synthetic long answer and Piper synthesized the short result. No physical command was sent.
+
+### Shared lighting phrases on 2026-12-22
+
+[Command aliases](../infrastructure/configuration.md#command-aliases) extend the shared grammar for six lighting intents. The host independently checks original requests and rejects stale catalog revisions. Tests covered written and spoken percentages, ambiguous matches, denied writes, invalid templates, atomic reload and browser routing. All 270 Vitest tests, three API compiler checks, script lint, example validation and 11 uncached Nx tasks passed. A paired Edge session verified the catalog and three live inventory variations with zero model calls and no physical writes. Local model classification for unfamiliar phrasing remains a future enhancement subject to separate policy review.
+
+### Short command recognition on 2026-12-22
+
+The operator reported four distinct mishearings of `List lights`. A voice-only correction maps those exact variants to the read-only inventory request and displays the original transcript. Typed input and unrelated phrases retain their normal routing. In an Edge check using synthetic capture and mocked endpoints, all four transcripts produced one inventory read each, with no inference calls or writes. All 279 Vitest tests, 11 uncached Nx tasks, three API compiler checks and script lint passed.
+
+The [speech evaluation](README.md#local-speech) now includes optional short phrases, sound-alike controls and silence variations. On nine identical synthetic inventory clips, tiny-int8 matched seven with median transcription latency of 426 ms. Unprompted small.en matched six at 2,277 ms. The larger model misheard all three variants of the shortest request. One Tiny hint changed `List flights` to `List lights` and was rejected. The prompted small.en API run matched 12 of 15 phrases but missed all three short requests. The workstation was restored to cached-only tiny-int8 without a prompt. Compose validation and the standard speech check passed after restoration. Recognition of the operator's own speech remains unverified.
+
+The browser now plays a 110 ms cue on the selected speaker after microphone access succeeds. A muted Edge test with simulated input confirmed that recording begins after the cue ends. Tests covered denial, late permission and cancellation during the cue. All 282 Vitest tests and the web lint, typecheck and build tasks passed. Physical speaker volume remains untested.
+
+### Configured language on 2026-12-22
+
+Whisper requests and model instructions now use WHISPER_LANGUAGE. The API rejects conflicting transcript language tags and incompatible writing systems before forwarding transcripts, model text or playback input. Languages sharing a script can still be confused. Seven exact voice-only inventory corrections cover observed variants.
+
+All 295 Vitest tests passed. Eleven uncached Nx tasks, three API compiler checks, script lint and the standard Compose speech check passed. Web lint, typecheck and build passed again after the last correction. With English configured, live Japanese playback input returned 422 and an incompatible model reply returned 502. In a muted Edge rerun, three synthetic ?Show all lights? samples produced three verified list commands against a simulated endpoint. Real microphone accuracy remains unverified.
+
+### GPU speech validation on 2026-12-22
+
+The operator approved NVIDIA acceleration for both Wyoming engines under [ADR-0007](../adr/0007-local-speech.md). Both GPU images built and ran healthy on the RTX 5080 Laptop with cached tiny-int8 and lessac-low. Compose validation, platform command checks with and without the marker, synthetic speech tests and runtime CUDA library checks passed. A CPU sample took 471 ms for transcription and 2,823 and 3,103 ms for synthesis. Three warm GPU runs had medians of 274, 88 and 147 ms respectively. First GPU transcription and synthesis took 13.3 and 15.4 seconds. These are synthetic workstation measurements. Concurrent inference under memory pressure and physical microphone quality remain unverified.
+
+### English GPU model comparison on 2026-12-22
+
+The workstation now selects medium.en in the ignored .env. The portable default remains tiny-int8. Two Piper renditions of each of six phrases with three silence patterns produced 36 identical inputs per model. Before alias correction, Tiny matched 22/36 and Medium matched 32/36 ignoring case and punctuation. Median warm API transcription rose from 210 to 266 ms. Medium matched 6/6 each for "List lights" and "Show all lights" versus 1/6 each for Tiny. Medium missed one "List all lights" and three "List flights" samples. Neither model transcribed the flights control as a lighting command. Synthetic checks do not establish real microphone accuracy. No transcripts were submitted to tools.
+
+The operator subsequently confirmed that browser microphone recognition worked very well with medium.en on the GPU. This was a qualitative check. Speaker playback and physical device operations require separate confirmation.
+
+### Acceptance results on 2026-12-22
+
+The operator confirmed microphone recognition, audible replies and manual wall control with the custom assistant offline. The operator separately approved a read, a single 50% command and restoration to off for the one scoped Leviton entry dimmer. Home Assistant exposed no earlier brightness while off. The operator accepted that the next power-on might recall 50%. The temporary paired browser used synthetic input and silent output, then signed out. No further hardware approval is implied.
+
+| Browser scenario                    | Capture to upload | Transcript ready | Agent result | Playback started |
+| ----------------------------------- | ----------------: | ---------------: | -----------: | ---------------: |
+| Spoken inventory and state via MCP  |            2.49 s |           2.96 s |       3.04 s |           3.78 s |
+| Spoken power and level request      |            4.19 s |           4.84 s |       5.22 s |           6.05 s |
+| General question with local summary |            2.89 s |           3.39 s |      29.34 s |          30.21 s |
+
+Times are cumulative from activation and include the natural pause. Both lighting turns blocked inference. The inventory reported off, matching Home Assistant. The single brightness command returned verified and a separate Home Assistant read confirmed on at 128/255. After checking for intervening changes, the browser restored off and an independent read confirmed off. Simulated tests rejected unapproved and ambiguous targets with zero writes. Equivalent requests produced matching scoped arguments and audit outcomes.
+
+For the general question the test blocked external browser traffic and household endpoints. The API, Ollama and Wyoming networks were internal. Local Whisper, chat, summary and Piper completed without a household tool. Isolation was applied at the application boundary. The workstation stayed connected and HAOS stayed running. Edge confirmed capture tracks ended before playback and cancellation closed the audio context. Audio buffers are transient and test clips were removed.
+
+[ADR-0011](../adr/0011-assistant-independence.md) records the native Assist comparison and Wyoming reuse decision. All 301 Vitest tests, 11 uncached Nx tasks, three API compiler checks and script lint passed. Real browser checks used Edge. The first spoken inventory attempt yielded "List of Lights" and was blocked by the test guard. This exact voice-only inventory correction is now covered.
 
 ### MVP Acceptance Scenario
 
-With the browser closed, press the workstation push-to-talk key and ask “Is the kitchen light on?” Use the name of the approved test light. Confirm the custom agent reads its state through local MCP and speaks the same state shown in Home Assistant.
+In the paired browser, activate push-to-talk and ask “Is the kitchen light on?” Use the name of the approved test light. Confirm the custom agent reads its state through local MCP and speaks the same state shown in Home Assistant.
 
 With separate write authorization, say “Turn on the kitchen lights and dim them to fifty percent.” Use only the approved test light. Confirm the spoken result against Home Assistant state. Repeat with a denied target in simulation and verify zero writes.
 
@@ -1037,7 +1096,7 @@ With Home Assistant unavailable, ask “Why is the sky blue?” and verify a loc
 
 ### Acceptance Criteria
 
-With the browser closed and internet disconnected, the workstation speaks a general answer even when Home Assistant is offline. Approved lighting works without an LLM. Denied, failed and unverified actions produce accurate feedback. No raw audio remains after a turn. Manual Home Assistant controls remain usable during assistant outages.
+With internet disconnected, the paired browser speaks a general answer even when Home Assistant is offline. Approved lighting works without an LLM. Denied, failed and unverified actions produce accurate feedback. No raw audio remains after a turn. Manual Home Assistant controls remain usable during assistant outages.
 
 ### Completion Gate
 
@@ -1070,7 +1129,7 @@ Default startup leaves hands-free capture off. When enabled, only activated utte
 
 ### Completion Gate
 
-Demonstrate wake, request, response, timeout and mute without a browser. Publish measured detection results and limitations.
+Demonstrate wake, request, response, timeout and mute in an active local client. Document background tab restrictions and defer unattended operation to Phase 11. Publish measured detection results and limitations.
 
 ---
 
@@ -1085,6 +1144,8 @@ Demonstrate wake, request, response, timeout and mute without a browser. Publish
 ### Objective
 
 Run the satellite on a dedicated device while keeping inference on the local server.
+
+Compare a TypeScript host with native capture and playback adapters on candidate hardware, including Raspberry Pi. Prototype a custom client if needed. Record runtime, packaging and transport decisions before deployment.
 
 ### Deliverables
 
