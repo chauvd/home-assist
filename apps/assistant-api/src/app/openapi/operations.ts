@@ -76,8 +76,28 @@ export const operations = {
     description:
       'Validates the same-origin browser cookie without returning credentials.',
     browser: true,
-    output: status('paired'),
+    output: json(
+      object({ status: choice('paired'), speech: { type: 'boolean' } }),
+    ),
     errors: [401, 403],
+  },
+  browserPhrases: {
+    tag: 'Satellite',
+    summary: 'Get configured lighting phrases',
+    description:
+      'Paired local browser with lighting access. Only custom templates and the active revision are returned.',
+    browser: true,
+    output: json(
+      object({
+        phrases: {
+          type: 'array',
+          maxItems: 96,
+          items: object({ id: string, template: string }),
+        },
+        revision: string,
+      }),
+    ),
+    errors: [401, 403, 503],
   },
   browserLights: {
     tag: 'Satellite',
@@ -157,7 +177,13 @@ export const operations = {
     description:
       'Exchange a single-use code within five minutes from the same loopback origin. Sets an HttpOnly session cookie for eight hours.',
     input: json(
-      object({ code: { type: 'string', pattern: '^[a-f0-9]{32}$' } }),
+      object(
+        {
+          code: { type: 'string', pattern: '^[a-f0-9]{32}$' },
+          speech: { type: 'boolean', default: false },
+        },
+        ['code'],
+      ),
     ),
     output: status('paired'),
     errors: [401, 403],
@@ -377,7 +403,7 @@ export const operations = {
     tag: 'Speech',
     summary: 'Transcribe a recording',
     description:
-      'Send raw WAV bytes with a canonical 44-byte header, mono 16 kHz signed 16-bit little-endian PCM, up to 30 seconds (' +
+      'Browser sessions must opt in to speech at pairing. Send raw WAV bytes with a canonical 44-byte header, mono 16 kHz signed 16-bit little-endian PCM, up to 30 seconds (' +
       maxWaveBytes +
       ' bytes).',
     input: wave,
@@ -388,7 +414,7 @@ export const operations = {
     tag: 'Speech',
     summary: 'Synthesize speech',
     description:
-      'Send nonblank text to receive a mono 16-bit PCM WAV at the configured voice rate.',
+      'Browser sessions must opt in to speech at pairing. Send nonblank text to receive a mono 16-bit PCM WAV at the configured voice rate.',
     input: json(
       object({
         text: { ...string, minLength: 1, maxLength: 500, pattern: '\\S' },
@@ -396,7 +422,7 @@ export const operations = {
       { text: 'Hello' },
     ),
     output: wave,
-    errors: providerErrors,
+    errors: [...providerErrors, 422],
   },
   homeHealth: {
     tag: 'Home',
@@ -448,6 +474,7 @@ export type OperationId = keyof typeof operations;
 // Every operation must explicitly select a client scope or its own access policy.
 export const clientScopes: Record<OperationId, Scope | null> = {
   browserSession: null,
+  browserPhrases: null,
   browserLights: null,
   satelliteTurn: 'identity',
   pairBrowser: null,
@@ -476,7 +503,7 @@ const failures: Record<number, string> = {
   403: 'Entity or operation not approved',
   404: 'Session not found or expired',
   413: 'Payload too large',
-  422: 'No speech detected',
+  422: 'No speech detected or configured language mismatch',
   429: 'Provider busy',
   500: 'Internal error',
   502: 'Invalid provider response',
@@ -495,7 +522,8 @@ export const components = {
       type: 'apiKey',
       in: 'cookie',
       name: 'assistant_session',
-      description: 'Paired loopback browser session for chat and diagnostics.',
+      description:
+        'Paired loopback browser session. Speech requires opt-in at pairing.',
     },
     satellite: {
       type: 'http',
@@ -548,7 +576,10 @@ export function operation(id: OperationId) {
       ? {
           security: [
             { satellite: [] },
-            ...(scope === 'chat' || scope === 'diagnostics'
+            ...(scope === 'chat' ||
+            scope === 'diagnostics' ||
+            scope === 'speech.recognition' ||
+            scope === 'speech.synthesis'
               ? [{ browser: [] }]
               : []),
           ],

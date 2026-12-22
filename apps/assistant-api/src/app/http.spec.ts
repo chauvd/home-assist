@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { BrowserSessions } from './clients/browser';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { AppModule } from './app.module';
 import { configureHttp } from './http';
@@ -23,6 +23,10 @@ import { HOME, type HomeProvider } from './home/home';
 import { LANGUAGE_MODEL } from './inference/language-model';
 import { RECOGNIZER, SYNTHESIZER } from './speech/speech';
 
+import { writeWave } from './speech/wave';
+const sample = writeWave(Buffer.alloc(3200), 16000);
+const transcribe = vi.fn(async () => 'Turn on the desk light');
+const synthesize = vi.fn(async () => sample);
 const id = 'light.test';
 const client = randomBytes(32).toString('hex');
 const headers = { authorization: 'Bearer ' + client };
@@ -104,15 +108,81 @@ async function startApi(enabled: boolean) {
       health: async () => ({ status: 'disabled', readiness: 'disabled' }),
     })
     .overrideProvider(RECOGNIZER)
-    .useValue({ health: async () => 'unavailable' })
+    .useValue({ transcribe, health: async () => 'unavailable' })
     .overrideProvider(SYNTHESIZER)
-    .useValue({ health: async () => 'ready' })
+    .useValue({ synthesize, health: async () => 'ready' })
     .compile();
   const server = module.createNestApplication<NestExpressApplication>();
   configureHttp(server);
   await server.listen(0, '127.0.0.1');
   return server;
 }
+it('checks each speech permission independently of household grants', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'speech-scopes-'));
+  try {
+    vi.stubEnv('ASSISTANT_CLIENT_REGISTRY', dir);
+    provision(dir, dir, 'ensure');
+    const key = readFileSync(join(dir, keyName), 'utf8');
+    const file = join(dir, registryName);
+    const record = JSON.parse(readFileSync(file, 'utf8'));
+    function grant(...scopes: string[]) {
+      writeFileSync(
+        file,
+        JSON.stringify({ ...record, scopes: ['identity', ...scopes] }),
+      );
+    }
+    async function post(path: string, body: string | Buffer) {
+      const response = await fetch(url + path, {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer ' + key,
+          'Content-Type':
+            typeof body === 'string' ? 'application/json' : 'audio/wav',
+        },
+        body: typeof body === 'string' ? body : new Uint8Array(body),
+      });
+      return response;
+    }
+    const recognize = () => post('/speech/transcribe', sample);
+    const speak = () =>
+      post('/speech/synthesize', JSON.stringify({ text: 'Test reply' }));
+    transcribe.mockClear();
+    synthesize.mockClear();
+    grant('home.read', 'home.write');
+    expect((await recognize()).status).toBe(403);
+    expect((await speak()).status).toBe(403);
+    expect(transcribe).not.toHaveBeenCalled();
+    expect(synthesize).not.toHaveBeenCalled();
+    grant('speech.recognition');
+    expect((await speak()).status).toBe(403);
+    const result = await recognize();
+    expect(result.status).toBe(200);
+    const transcript = await result.json();
+    expect(transcript.text).toBe('Turn on the desk light');
+    grant('speech.recognition', 'speech.synthesis', 'chat');
+    for (const message of ['List lights', transcript.text]) {
+      expect(
+        (
+          await post(
+            '/satellite/turns',
+            JSON.stringify({ sessionId: randomUUID(), message }),
+          )
+        ).status,
+      ).toBe(403);
+    }
+    grant('speech.synthesis');
+    expect((await recognize()).status).toBe(403);
+    const reply = await speak();
+    expect(reply.status).toBe(200);
+    expect(reply.headers.get('cache-control')).toBe('no-store');
+    expect(Buffer.from(await reply.arrayBuffer())).toEqual(sample);
+    expect(transcribe).toHaveBeenCalledTimes(1);
+    expect(synthesize).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.stubEnv('ASSISTANT_CLIENT_REGISTRY', undefined);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 it('isolates satellite identity, scope changes and revocation from household authentication', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'satellite-http-'));
   const endpoint = url + '/clients/me';
@@ -265,6 +335,56 @@ it('pairs once, restricts browser sessions to the local origin and revokes on lo
         })
       ).status,
     ).toBe(400);
+    writeFileSync(ticket, '');
+    utimesSync(ticket, issued, issued);
+    const voicePair = await fetch(url + '/browser/pair', {
+      method: 'POST',
+      headers: browser,
+      body: JSON.stringify({ code, speech: true }),
+    });
+    expect(voicePair.status).toBe(200);
+    const voiceHeaders = {
+      ...browser,
+      cookie: voicePair.headers.get('set-cookie')?.split(';')[0] ?? '',
+    };
+    expect(
+      await (
+        await fetch(url + '/browser/session', { headers: voiceHeaders })
+      ).json(),
+    ).toMatchObject({ speech: true });
+    const speak = (headers: Record<string, string>) =>
+      fetch(url + '/speech/synthesize', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ text: 'Test' }),
+      });
+    expect((await speak(h)).status).toBe(403);
+    expect(
+      (await speak({ ...voiceHeaders, 'sec-fetch-site': 'cross-site' })).status,
+    ).toBe(403);
+    expect((await speak(voiceHeaders)).status).toBe(200);
+    expect(
+      (
+        await fetch(url + '/speech/transcribe', {
+          method: 'POST',
+          headers: { ...voiceHeaders, 'Content-Type': 'audio/wav' },
+          body: new Uint8Array(sample),
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await fetch(url + '/satellite/turns', {
+          method: 'POST',
+          headers: voiceHeaders,
+        })
+      ).status,
+    ).toBe(403);
+    await fetch(url + '/browser/logout', {
+      method: 'POST',
+      headers: voiceHeaders,
+    });
+    expect((await speak(voiceHeaders)).status).toBe(401);
     const expiry = vi.spyOn(Date, 'now');
     try {
       expiry.mockReturnValue(Date.now() + 8 * 3600 * 1000 + 1000);

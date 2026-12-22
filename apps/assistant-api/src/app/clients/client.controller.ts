@@ -46,6 +46,11 @@ export class ClientIdentityGuard implements CanActivate {
     if (req.headers.authorization === undefined && this.sessions.valid(req)) {
       requireLocalBrowser(req);
       if (scope === 'diagnostics' || scope === 'chat') return true;
+      if (
+        (scope === 'speech.recognition' || scope === 'speech.synthesis') &&
+        this.sessions.speech(req)
+      )
+        return true;
       throw new ForbiddenException();
     }
     const key = /^Bearer (sat_[a-f0-9]{64})$/.exec(

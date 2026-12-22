@@ -28,6 +28,7 @@ const allowed = new Set([
   'invalid_text',
   'cancelled',
   'no_speech',
+  'language_mismatch',
 ]);
 
 @Catch()

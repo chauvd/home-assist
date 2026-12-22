@@ -1,3 +1,4 @@
+import { outputLanguage } from '../configuration/language';
 import { limits } from '../configuration/limits';
 export const RECOGNIZER = Symbol('RECOGNIZER');
 export const SYNTHESIZER = Symbol('SYNTHESIZER');
@@ -23,7 +24,8 @@ export class SpeechError extends Error {
       | 'cancelled'
       | 'unavailable'
       | 'invalid_response'
-      | 'no_speech',
+      | 'no_speech'
+      | 'language_mismatch',
   ) {
     super(code);
   }
@@ -46,6 +48,7 @@ export function speechConfig(env: NodeJS.ProcessEnv) {
   if (!/^[1-9]\d*$/.test(timeout) || Number(timeout) > limits.speech.max)
     throw new Error('Invalid SPEECH_TIMEOUT_MS');
   return {
+    language: outputLanguage(env.WHISPER_LANGUAGE),
     whisper: endpoint('whisper', 10300),
     piper: endpoint('piper', 10200),
     timeoutMs: Number(timeout),

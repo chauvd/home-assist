@@ -53,12 +53,15 @@ import { SpeechModule } from './speech/speech.module';
       provide: LANGUAGE_MODEL,
       inject: [Settings],
       useFactory: (settings: Settings) =>
-        new OllamaProvider({
-          ...settings.inference,
-          get timeoutMs() {
-            return settings.timeouts.inference;
+        new OllamaProvider(
+          {
+            ...settings.inference,
+            get timeoutMs() {
+              return settings.timeouts.inference;
+            },
           },
-        }),
+          settings.speech.language,
+        ),
     },
   ],
 })

@@ -1,3 +1,4 @@
+import { outputLanguage } from '../configuration/language';
 import { createConnection } from 'node:net';
 import { SpeechError } from './speech';
 
@@ -52,6 +53,7 @@ function length(value: unknown, limit: number) {
 // Wyoming headers are newline-delimited. JSON extensions and PCM are byte-counted.
 export async function* decode(
   source: AsyncIterable<Buffer>,
+  probe = false,
 ): AsyncGenerator<WyomingEvent> {
   let pending = Buffer.alloc(0);
   let remaining = 8 * 1024 * 1024;
@@ -73,7 +75,9 @@ export async function* decode(
       )
         throw new SpeechError('invalid_response');
       const start = end + 1;
-      const body = start + length(header.data_length, 16384);
+      // Piper includes the complete voice catalog in its describe response.
+      const metadataLimit = probe && type === 'info' ? 128 * 1024 : 16 * 1024;
+      const body = start + length(header.data_length, metadataLimit);
       const next = body + length(header.payload_length, 256 * 1024);
       if (pending.length < next) break;
       if (++frames > 4096) throw new SpeechError('invalid_response');
@@ -97,6 +101,7 @@ export abstract class WyomingClient {
   constructor(
     private readonly endpoint: { host: string; port: number },
     private readonly timeoutMs: number | (() => number),
+    protected readonly language = outputLanguage(),
   ) {}
   onModuleDestroy() {
     this.shutdown.abort();
@@ -139,7 +144,7 @@ export abstract class WyomingClient {
     else this.active = true;
     try {
       socket.write(request);
-      for await (const event of decode(socket)) {
+      for await (const event of decode(socket, probe)) {
         if (event.type === 'error') throw new SpeechError('unavailable');
         const result = receive(event);
         if (result !== undefined) return result;

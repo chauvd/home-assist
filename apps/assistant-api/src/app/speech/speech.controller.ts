@@ -29,6 +29,7 @@ const status = {
   invalid_response: 502,
   cancelled: 503,
   no_speech: 422,
+  language_mismatch: 422,
 };
 
 @Controller('speech')

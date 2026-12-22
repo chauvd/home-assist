@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { createServer, type Socket } from 'node:net';
 import { once } from 'node:events';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -31,6 +32,9 @@ describe('WAV validation', () => {
     expect(() => readWave(bytes)).toThrow();
   });
   it.each([
+    { WHISPER_LANGUAGE: 'auto' },
+    { WHISPER_LANGUAGE: 'und' },
+    { WHISPER_LANGUAGE: 'en;ja' },
     { PIPER_PORT: '0' },
     { WHISPER_PORT: '65536' },
     { SPEECH_TIMEOUT_MS: '-1' },
@@ -114,13 +118,36 @@ describe('Wyoming providers over loopback', () => {
       'unavailable',
     );
   });
+  it('allows a large Piper voice catalog only during discovery', async () => {
+    const catalog = encode('info', {
+      tts: [{ voices: [{ description: 'v'.repeat(95168) }] }],
+    });
+    const endpoint = await service((client) =>
+      client.once('data', () => client.end(catalog)),
+    );
+    expect(await new PiperSynthesizer(endpoint, 2000).health()).toBe('ready');
+    await expect(decode(Readable.from([catalog])).next()).rejects.toMatchObject(
+      { code: 'invalid_response' },
+    );
+  });
+  it.each([
+    ['info', 128 * 1024],
+    ['audio-chunk', 16 * 1024],
+  ] as const)('bounds %s metadata during discovery', async (type, size) => {
+    const frame = encode(type, { description: 'v'.repeat(size) });
+    await expect(
+      decode(Readable.from([frame]), true).next(),
+    ).rejects.toMatchObject({ code: 'invalid_response' });
+  });
   it('sends ordered PCM frames and accepts a transcript', async () => {
     const events: string[] = [];
+    let language: unknown;
     const received: Buffer[] = [];
     const endpoint = await service((socket) => {
       async function reply() {
         for await (const event of decode(socket)) {
           events.push(event.type);
+          if (event.type === 'transcribe') language = event.data.language;
           if (event.type === 'audio-chunk') received.push(event.payload);
           if (event.type === 'audio-stop') {
             socket.end(encode('transcript', { text: 'synthetic' }));
@@ -133,6 +160,7 @@ describe('Wyoming providers over loopback', () => {
     expect(
       await new WhisperRecognizer(endpoint, 2000).transcribe(wav, signal),
     ).toBe('synthetic');
+    expect(language).toBe('en');
     expect(events).toEqual([
       'transcribe',
       'audio-start',
@@ -141,6 +169,36 @@ describe('Wyoming providers over loopback', () => {
       'audio-stop',
     ]);
     expect(Buffer.concat(received)).toEqual(pcm);
+  });
+  it.each([
+    { language: 'ja', text: 'List lights' },
+    { text: '\u7167\u660e\u3092\u8868\u793a' },
+    { language: 'en', text: 'Show \u30e9\u30a4\u30c8' },
+  ])('rejects wrong-language speech %#', async (data) => {
+    const endpoint = await service((socket) =>
+      socket.once('data', () => socket.end(encode('transcript', data))),
+    );
+    await expect(
+      new WhisperRecognizer(endpoint, 2000).transcribe(wav, signal),
+    ).rejects.toMatchObject({ code: 'language_mismatch' });
+  });
+  it('supports Japanese when configured and refuses Japanese playback for English', async () => {
+    const text = '\u65e5\u672c\u8a9e';
+    const endpoint = await service((socket) =>
+      socket.once('data', () =>
+        socket.end(encode('transcript', { text, language: 'ja-JP' })),
+      ),
+    );
+    const { language } = speechConfig({ WHISPER_LANGUAGE: 'ja' });
+    expect(
+      await new WhisperRecognizer(endpoint, 2000, language).transcribe(
+        wav,
+        signal,
+      ),
+    ).toBe(text);
+    await expect(
+      new PiperSynthesizer(endpoint, 2000).synthesize(text, signal),
+    ).rejects.toMatchObject({ code: 'language_mismatch' });
   });
   it('returns a playable WAV at the voice rate', async () => {
     const format = { ...inputFormat, rate: 22050 };

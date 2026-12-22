@@ -35,6 +35,7 @@ services:
       OLLAMA_TIMEOUT_MS:
       OLLAMA_CONCURRENCY: ${OLLAMA_CONCURRENCY:-1}
       WHISPER_HOST: whisper
+      WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-en}
       PIPER_HOST: piper
       SPEECH_TIMEOUT_MS:
     command: ['pnpm', 'nx', 'serve', 'assistant-api']
@@ -83,6 +84,8 @@ services:
       - ${WHISPER_LANGUAGE:-en}
       - --stt-library
       - faster-whisper
+      - --initial-prompt
+      - '${WHISPER_INITIAL_PROMPT:-}'
       - --local-files-only
     volumes:
       - whisper-models:/data

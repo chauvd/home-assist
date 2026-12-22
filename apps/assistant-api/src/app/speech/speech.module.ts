@@ -16,6 +16,7 @@ import { PiperSynthesizer, WhisperRecognizer } from './wyoming.providers';
         new WhisperRecognizer(
           settings.speech.whisper,
           () => settings.timeouts.speech,
+          settings.speech.language,
         ),
     },
     {
@@ -25,6 +26,7 @@ import { PiperSynthesizer, WhisperRecognizer } from './wyoming.providers';
         new PiperSynthesizer(
           settings.speech.piper,
           () => settings.timeouts.speech,
+          settings.speech.language,
         ),
     },
   ],

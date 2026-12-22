@@ -13,7 +13,10 @@ export class WhisperRecognizer
   protected readonly capability = 'asr';
   async transcribe(wav: Buffer, signal: AbortSignal) {
     const pcm = readWave(wav);
-    const frames = [encode('transcribe'), encode('audio-start', inputFormat)];
+    const frames = [
+      encode('transcribe', { language: this.language.code }),
+      encode('audio-start', inputFormat),
+    ];
     for (let i = 0; i < pcm.length; i += 3200) {
       frames.push(
         encode('audio-chunk', inputFormat, pcm.subarray(i, i + 3200)),
@@ -32,6 +35,14 @@ export class WhisperRecognizer
         )
           throw new SpeechError('invalid_response');
         if (!data.text.trim()) throw new SpeechError('no_speech');
+        if (
+          (data.language != null &&
+            (typeof data.language !== 'string' ||
+              data.language.toLowerCase().split(/[-_]/)[0] !==
+                this.language.code)) ||
+          !this.language.accepts(data.text)
+        )
+          throw new SpeechError('language_mismatch');
         return data.text.trim();
       },
     );
@@ -47,6 +58,8 @@ export class PiperSynthesizer
     if (typeof text !== 'string' || !text.trim())
       throw new SpeechError('invalid_text');
     if (text.length > 500) throw new SpeechError('too_large');
+    if (!this.language.accepts(text))
+      throw new SpeechError('language_mismatch');
     const chunks: Buffer[] = [];
     let rate = 0;
     let bytes = 0;

@@ -58,9 +58,12 @@ function setCookie(
 
 @Injectable()
 export class BrowserSessions {
-  private readonly sessions = new Map<string, number>();
+  private readonly sessions = new Map<
+    string,
+    { expiry: number; speech: boolean }
+  >();
   readonly directory = join(homedir(), '.home-assist', 'pairing');
-  async pair(code: unknown) {
+  async pair(code: unknown, speech = false) {
     if (typeof code !== 'string' || !/^[a-f0-9]{32}$/.test(code))
       throw new UnauthorizedException();
     const path = join(
@@ -77,16 +80,22 @@ export class BrowserSessions {
       throw new UnauthorizedException();
     }
     const token = randomBytes(32).toString('hex');
-    for (const [id, expiry] of this.sessions)
+    for (const [id, { expiry }] of this.sessions)
       if (expiry <= Date.now()) this.sessions.delete(id);
     if (this.sessions.size >= 32)
       this.sessions.delete(this.sessions.keys().next().value ?? '');
-    this.sessions.set(token, Date.now() + lifetime * 1000);
+    this.sessions.set(token, { expiry: Date.now() + lifetime * 1000, speech });
     return token;
   }
   valid(req: IncomingMessage) {
     const token = cookieValue(req);
-    return !!token && (this.sessions.get(token) ?? 0) > Date.now();
+    return !!token && (this.sessions.get(token)?.expiry ?? 0) > Date.now();
+  }
+  speech(req: IncomingMessage) {
+    return (
+      this.valid(req) &&
+      this.sessions.get(cookieValue(req) ?? '')?.speech === true
+    );
   }
   logout(req: IncomingMessage) {
     this.sessions.delete(cookieValue(req) ?? '');
@@ -104,7 +113,7 @@ export class BrowserController {
     requireLocalBrowser(req);
     if (req.headers.authorization || !this.sessions.valid(req))
       throw new UnauthorizedException();
-    return { status: 'paired' };
+    return { status: 'paired', speech: this.sessions.speech(req) };
   }
   @Post('pair')
   @ApiOperation('pairBrowser')
@@ -119,10 +128,14 @@ export class BrowserController {
       !input ||
       typeof input !== 'object' ||
       !('code' in input) ||
-      Object.keys(input).length !== 1
+      Object.keys(input).some((key) => key !== 'code' && key !== 'speech') ||
+      ('speech' in input && typeof input.speech !== 'boolean')
     )
       throw new UnauthorizedException();
-    const token = await this.sessions.pair(input.code);
+    const token = await this.sessions.pair(
+      input.code,
+      'speech' in input && input.speech === true,
+    );
     this.sessions.logout(req);
     setCookie(res, token, lifetime, req);
     return { status: 'paired' };

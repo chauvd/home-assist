@@ -1,3 +1,4 @@
+import { outputLanguage } from '../configuration/language';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ollamaConfig } from './ollama.config';
 import { OllamaProvider } from './ollama.provider';
@@ -20,6 +21,29 @@ function mockFetch() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('local inference', () => {
+  it('blocks incompatible generated script before the first delta', async () => {
+    mockFetch()
+      .mockResolvedValueOnce(Response.json(local))
+      .mockResolvedValueOnce(
+        new Response(chunk('\u65e5\u672c\u8a9e') + '\n' + chunk('', true)),
+      );
+    await expect(
+      new OllamaProvider(config).chat('hello', signal).next(),
+    ).rejects.toMatchObject({ code: 'invalid_response' });
+  });
+  it('selects the configured response language even without history', async () => {
+    const request = mockFetch()
+      .mockResolvedValueOnce(Response.json(local))
+      .mockResolvedValueOnce(
+        new Response(chunk('bonjour') + '\n' + chunk('', true)),
+      );
+    expect(
+      await collect(new OllamaProvider(config, outputLanguage('fr'))),
+    ).toEqual(['bonjour']);
+    expect(
+      JSON.parse(String(request.mock.calls[1][1]?.body)).messages[0].content,
+    ).toContain('French (fr)');
+  });
   it('keeps system instructions, chat history and the current user turn in distinct roles', async () => {
     const request = mockFetch()
       .mockResolvedValueOnce(Response.json(local))
@@ -38,7 +62,12 @@ describe('local inference', () => {
     expect((await stream.next()).done).toBe(true);
     expect(JSON.parse(String(request.mock.calls[1][1]?.body)).messages).toEqual(
       [
-        { role: 'system', content: context.system },
+        {
+          role: 'system',
+          content: expect.stringContaining(
+            'Chat only\nAlways reply in English (en)',
+          ),
+        },
         ...context.history,
         { role: 'user', content: 'next' },
       ],

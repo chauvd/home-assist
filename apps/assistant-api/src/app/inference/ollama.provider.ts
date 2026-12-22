@@ -1,3 +1,4 @@
+import { outputLanguage } from '../configuration/language';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { InferenceHealth } from '@home-assist/contracts';
 import {
@@ -13,7 +14,10 @@ export class OllamaProvider implements LanguageModel {
   private probe?: Promise<InferenceHealth>;
   private warming?: Promise<void>;
   private readonly shutdown = new AbortController();
-  constructor(private readonly config: ReturnType<typeof ollamaConfig>) {}
+  constructor(
+    private readonly config: ReturnType<typeof ollamaConfig>,
+    private readonly language = outputLanguage(),
+  ) {}
   onModuleDestroy() {
     this.shutdown.abort();
   }
@@ -202,12 +206,20 @@ export class OllamaProvider implements LanguageModel {
           stream: true,
           keep_alive: this.config.keepAliveSeconds,
           messages: [
-            ...(context
-              ? [
-                  { role: 'system', content: context.system },
-                  ...context.history,
-                ]
-              : []),
+            {
+              role: 'system',
+              content: [
+                context?.system,
+                'Always reply in ' +
+                  this.language.name +
+                  ' (' +
+                  this.language.code +
+                  '). Keep this language even when the input uses another language.',
+              ]
+                .filter(Boolean)
+                .join('\n'),
+            },
+            ...(context?.history ?? []),
             { role: 'user', content: message },
           ],
           ...(thinking ? { think: false } : {}),
@@ -215,7 +227,11 @@ export class OllamaProvider implements LanguageModel {
         },
         signal,
       );
-      yield* readChat(response, signal);
+      for await (const part of readChat(response, signal)) {
+        if (!this.language.accepts(part))
+          throw new InferenceError('invalid_response');
+        yield part;
+      }
     } catch (error) {
       if (signal.aborted)
         throw new InferenceError(timeout.aborted ? 'timeout' : 'cancelled');
