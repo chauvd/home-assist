@@ -28,7 +28,7 @@ try {
     } else {
         docker @compose exec -T ollama nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
         if ($LASTEXITCODE) { throw 'GPU unavailable.' }
-        docker @compose exec -T api node -e "fetch('http://127.0.0.1:3000/api/inference/health',{signal:AbortSignal.timeout(8000)}).then(r=>r.json()).then(({status})=>{console.log(status);if(status!=='ready')process.exitCode=1})"
+        node --env-file-if-exists=.env scripts/verify-inference.mjs
     }
     if ($LASTEXITCODE) { throw "Ollama $Action failed." }
 } finally {

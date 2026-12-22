@@ -1,3 +1,4 @@
+import { workstationHeaders } from './workstation.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
@@ -8,7 +9,7 @@ const url = 'http://127.0.0.1:' + port + '/api/speech/';
 async function post(path, type, body, status = 200) {
   const response = await fetch(url + path, {
     method: 'POST',
-    headers: { 'Content-Type': type },
+    headers: { ...workstationHeaders(), 'Content-Type': type },
     redirect: 'error',
     signal: AbortSignal.timeout(45000),
     body,

@@ -1,3 +1,9 @@
+import { APP_GUARD } from '@nestjs/core';
+import { BrowserController, BrowserSessions } from './clients/browser';
+import {
+  ClientController,
+  ClientIdentityGuard,
+} from './clients/client.controller';
 import { DiscoveryModule } from '@nestjs/core';
 import { AgentController } from './agent/agent.controller';
 import { AgentService } from './agent/agent.service';
@@ -18,6 +24,8 @@ import { SpeechModule } from './speech/speech.module';
 @Module({
   imports: [DiscoveryModule, ConfigurationModule, SpeechModule, HomeModule],
   controllers: [
+    ClientController,
+    BrowserController,
     AgentController,
     OpenApiController,
     AppController,
@@ -25,6 +33,8 @@ import { SpeechModule } from './speech/speech.module';
     HealthController,
   ],
   providers: [
+    BrowserSessions,
+    { provide: APP_GUARD, useClass: ClientIdentityGuard },
     AgentService,
     AppService,
     {

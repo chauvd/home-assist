@@ -1,3 +1,4 @@
+import type { Scope } from '../clients/registry';
 import { SetMetadata } from '@nestjs/common';
 import { maxWaveBytes } from '../speech/wave';
 
@@ -34,7 +35,6 @@ const wave = { 'audio/wav': { schema: { type: 'string', format: 'binary' } } };
 const homeErrors = [401, 429, 503, 504];
 const providerErrors = [400, 413, 429, 502, 503, 504];
 const speech = choice('ready', 'busy', 'unavailable');
-const inference = choice('ready', 'disabled', 'unavailable');
 const readiness = choice(
   'ready',
   'cold',
@@ -43,6 +43,7 @@ const readiness = choice(
   'unavailable',
   'disabled',
 );
+const inference = choice('ready', 'disabled', 'unavailable');
 const lightSchema = object({
   entityId: string,
   state: choice('on', 'off', 'unknown', 'unavailable'),
@@ -50,6 +51,35 @@ const lightSchema = object({
   area: { ...string, nullable: true },
 });
 export const operations = {
+  pairBrowser: {
+    tag: 'Clients',
+    summary: 'Pair a local browser',
+    description:
+      'Exchange a single-use code within five minutes from the same loopback origin. Sets an HttpOnly session cookie for eight hours.',
+    input: json(
+      object({ code: { type: 'string', pattern: '^[a-f0-9]{32}$' } }),
+    ),
+    output: status('paired'),
+    errors: [401, 403],
+  },
+  logoutBrowser: {
+    tag: 'Clients',
+    summary: 'Sign out of this browser',
+    description:
+      'Same-origin loopback only. Invalidates and clears the session cookie.',
+    output: status('signed_out'),
+    errors: [403],
+  },
+  clientIdentity: {
+    tag: 'Clients',
+    summary: 'Inspect the authenticated satellite identity',
+    description:
+      'Requires the identity scope. Scope names describe the client grant. Household and operator keys are rejected.',
+    output: json(
+      object({ id: string, scopes: { type: 'array', items: string } }),
+    ),
+    errors: [401, 403, 503],
+  },
   action: {
     tag: 'Agent',
     summary: 'Request one approved lighting action',
@@ -311,6 +341,25 @@ export const operations = {
   },
 } satisfies Record<string, Description>;
 export type OperationId = keyof typeof operations;
+// Every operation must explicitly select a client scope or its own access policy.
+export const clientScopes: Record<OperationId, Scope | null> = {
+  pairBrowser: null,
+  logoutBrowser: null,
+  action: null,
+  agent: null,
+  homeHealth: null,
+  light: null,
+  index: null,
+  live: null,
+  openapi: null,
+  docs: null,
+  clientIdentity: 'identity',
+  chat: 'chat',
+  dependencies: 'diagnostics',
+  inferenceHealth: 'diagnostics',
+  transcribe: 'speech.recognition',
+  synthesize: 'speech.synthesis',
+};
 export const operationKey = Symbol('api.operation');
 export const ApiOperation = (id: OperationId) => SetMetadata(operationKey, id);
 
@@ -335,6 +384,17 @@ const headers = {
 };
 export const components = {
   securitySchemes: {
+    browser: {
+      type: 'apiKey',
+      in: 'cookie',
+      name: 'assistant_session',
+      description: 'Paired loopback browser session for chat and diagnostics.',
+    },
+    satellite: {
+      type: 'http',
+      scheme: 'bearer',
+      description: 'Local satellite key only. Keep it outside browser clients.',
+    },
     writer: {
       type: 'http',
       scheme: 'bearer',
@@ -371,11 +431,22 @@ export const components = {
 };
 export function operation(id: OperationId) {
   const spec: Description = operations[id];
+  const scope = clientScopes[id];
   return {
     operationId: id,
     tags: [spec.tag],
     summary: spec.summary,
     description: spec.description,
+    ...(scope
+      ? {
+          security: [
+            { satellite: [] },
+            ...(scope === 'chat' || scope === 'diagnostics'
+              ? [{ browser: [] }]
+              : []),
+          ],
+        }
+      : {}),
     ...(spec.reader ? { security: [{ reader: [] }] } : {}),
     ...(spec.writer ? { security: [{ writer: [] }] } : {}),
     ...(spec.parameters ? { parameters: spec.parameters } : {}),
@@ -385,10 +456,9 @@ export function operation(id: OperationId) {
     responses: {
       200: { description: 'Success', headers, content: spec.output },
       ...Object.fromEntries(
-        [...(spec.errors ?? []), 500].map((code) => [
-          code,
-          { $ref: '#/components/responses/Error' + code },
-        ]),
+        [...(spec.errors ?? []), ...(scope ? [401, 403, 503] : []), 500].map(
+          (code) => [code, { $ref: '#/components/responses/Error' + code }],
+        ),
       ),
     },
   };

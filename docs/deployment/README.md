@@ -31,6 +31,25 @@ From the repository root, run one of these PowerShell commands. The [platform sc
 
 Use `-WhatIf` to preview the action. Both configurations are checked before changes. A failed build or pull cancels refresh before recreation. A later error stops the script and can leave a partially running platform. Inspect each project with the commands below, correct the cause and retry. Run `./scripts/test-platform.ps1` to check command selection with simulated Docker calls.
 
+## Workstation identity
+
+A fresh platform start runs the isolated `provision` job before the API. The job exits after creating or checking the workstation credential. An exited provisioner with status zero is normal. Existing API containers need recreation to pick up the new mount. For an application-only upgrade, run `docker compose up -d --build --wait api web` with the same settings overlay as your current deployment. If you use `config/local`, run `docker compose -f compose.yaml -f compose.override.yaml -f deployment/local/compose.settings.yaml up -d --build --wait api web` instead. This interrupts API requests.
+
+The private `workstation-credentials` volume holds `workstation.key`. Only the provisioner currently receives it. The API sees only `client-registry/workstation.json` through a read-only volume. On Windows, use `./scripts/platform.ps1 Start -ProvisionWorkstation` for a new deployment, or `./scripts/setup-workstation.ps1` after an application-only upgrade or rotation. The opt-in installer restricts the dedicated `%LOCALAPPDATA%\\HomeAssist` directory and key file to the current Windows user. It mounts a temporary staging directory into the provisioner, verifies the key against its active grant and installs the key without printing it. The installer replaces the previous local file. Keep other files out of this directory. A revoked copy on disk cannot authenticate.
+
+For [browser pairing](../development/README.md#browser-satellite), generate a separate one-time code. Browser sessions end on API restart. Satellite rotation and revocation do not terminate independently paired browser sessions. Never print the key or place it in shell arguments, browser storage, logs or version control.
+
+Run these operations individually as a trusted Docker operator. Check current state without printing credentials with `docker compose run --rm --no-deps provision`. This creates an identity if both files are absent.
+
+| Operation                                                     | Command                                                                                |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Revoke access, including across restarts                      | `docker compose run --rm --no-deps provision node scripts/provision-client.mts revoke` |
+| Replace the key and enable access, including after revocation | `docker compose run --rm --no-deps provision node scripts/provision-client.mts rotate` |
+
+- If a key is missing or mismatched and the registry is valid, confirm the identity should be active before rotating. Revoke it instead if access should remain disabled.
+- If the registry is missing or invalid, keep the API offline and restore a trusted registry backup. Reapply revocations and rotate authorized keys before restart. Never delete both volumes as a recovery shortcut.
+- An interrupted job can leave a `.provisioning` lock directory. Verify no provisioner is running and inspect volume integrity before an operator clears that empty lock. Retry the state check before rotating.
+
 ## Local containers
 
 The API health check uses `GET /api/health` and stays independent of inference, speech and HAOS. To test read-only HAOS access use the [host API procedure](../development/api.md). The Compose deployment does not mount Home Assistant credentials or enable LAN access.
@@ -65,7 +84,8 @@ Docker mode requires Compose 2.30 or newer and NVIDIA GPU access from Linux cont
 ```powershell
 docker compose stop ollama
 ./scripts/ollama.ps1 Import
-docker compose up -d --wait ollama api
+docker compose up -d --wait ollama api web
+./scripts/setup-workstation.ps1
 ./scripts/ollama.ps1 List
 ./scripts/ollama.ps1 Verify
 ./scripts/ollama.ps1 Status
@@ -73,7 +93,9 @@ docker compose up -d --wait ollama api
 
 Import reads `OLLAMA_MODELS` or `~/.ollama/models`. Use `-Source` for another models directory. Finish downloads first and allow space for a second copy. The helper copies local blobs, metadata and manifests into `home-assist_ollama-models`. It skips verified matches, rejects conflicting files and leaves previously verified files intact on failure. Resolve conflicts before retrying. To add a model, explicitly obtain it in the native store and repeat the import. The isolated server cannot pull models from the internet.
 
-List shows installed models. Verify checks GPU visibility and API model readiness. Send a [chat request](../development/README.md#local-chat) before using Status to see loaded models and GPU use. Stop unused inference workloads to free VRAM.
+List shows installed models. Verify checks GPU visibility and reports availability and readiness through the authenticated web proxy. Status shows GPU use and remaining residency. On API startup, watch for the structured `inference.warmup` event in API logs. Startup checks retry connection failures for a limited time. A failed warm-up leaves the API live and subsequent chats can load the model. A chat arriving during warm-up waits within its own deadline. Cancelling that chat leaves the shared warm-up running.
+
+The first request after eviction can still be slower. See [Ollama settings](../infrastructure/README.md#ollama) to change the idle window or disable automatic warm-up.
 
 ### Speech services
 

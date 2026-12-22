@@ -31,7 +31,7 @@ export function renderReference(doc: ApiDocument) {
         );
       const row = `<details id="${op.operationId}"><summary><b class="${verb}">${verb.toUpperCase()}</b> <code>${escape(path)}</code> <span>${escape(op.summary)}</span></summary>
  <article><p>${escape(op.description)}</p>
- ${op.security ? '<p><strong>Bearer authentication</strong> · ' + escape(doc.components.securitySchemes['writer' in op.security[0] ? 'writer' : 'reader'].description) + '</p>' : ''}
+ ${op.security ? '<p><strong>Bearer authentication</strong> · ' + escape(doc.components.securitySchemes['satellite' in op.security[0] ? 'satellite' : 'writer' in op.security[0] ? 'writer' : 'reader'].description) + (op.security.length > 1 ? ' A paired browser session is also accepted.' : '') + '</p>' : ''}
  ${op.parameters ? block('Path parameters', op.parameters) : ''}
  ${op.requestBody ? block('Request body', op.requestBody.content) : ''}
  ${block('200 · Response', success)}

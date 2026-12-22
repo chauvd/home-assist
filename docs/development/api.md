@@ -12,12 +12,19 @@ For each new controller route, add a description in [operations.ts](../../apps/a
 
 All routes below are GET requests under `/api`. Responses include a server-generated `X-Request-Id` and disable caching. Request logs contain the ID, duration and completion status. A disconnected client is logged as 499. The API omits raw URLs, credentials, bodies and household values from these logs.
 
-| Path                         | Access | Success                                                                                              |
-| ---------------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
-| `/health`                    | Local  | `{"status":"ok"}` without contacting providers                                                       |
-| `/health/dependencies`       | Local  | `inference`, `recognition` and `synthesis` report ready, disabled, unavailable or busy as applicable |
-| `/home/health`               | Reader | `{"status":"ready"}` after authenticated REST and WebSocket ping                                     |
-| `/home/lights/light.example` | Reader | `entityId`, `state`, `brightness` (0–255 or null) and `area` (name or null)                          |
+| Path                         | Access               | Success                                                                                              |
+| ---------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------- |
+| `/clients/me`                | Satellite            | Returns the workstation ID and granted scopes with a valid identity bearer key                       |
+| `/health`                    | Local                | `{"status":"ok"}` without contacting providers                                                       |
+| `/health/dependencies`       | Satellite or browser | `inference`, `recognition` and `synthesis` report ready, disabled, unavailable or busy as applicable |
+| `/home/health`               | Reader               | `{"status":"ready"}` after authenticated REST and WebSocket ping                                     |
+| `/home/lights/light.example` | Reader               | `entityId`, `state`, `brightness` (0–255 or null) and `area` (name or null)                          |
+
+Dependency health also includes `inferenceReadiness` alongside `inference`. These match [model readiness and availability](README.md#local-chat) respectively. A failed residency probe reports unknown when metadata remains available.
+
+The satellite identity endpoint reads the registry on each request. Compose sets `ASSISTANT_CLIENT_REGISTRY` to the mounted directory. Host APIs without it deny access. Missing, invalid or revoked credentials return 401, a missing identity scope returns 403 and unreadable registry state returns 503. See [provisioning](../deployment/README.md#workstation-identity). The API requires a satellite bearer key with the corresponding scope for identity, chat, diagnostics, speech recognition and synthesis. Both inference health and dependency health use the diagnostics grant. Liveness and documentation remain public on loopback.
+
+A local browser can instead use `POST /api/browser/pair` with a JSON body containing only the one-time `code`. The API consumes the ticket in the API user's private pairing directory and sets a strict HttpOnly session cookie scoped to `/api`. The cookie permits chat and diagnostics only. `POST /api/browser/logout` clears the cookie and revokes the session. Requests must come from a same-origin browser on localhost or 127.0.0.1. Keep other services on that host trusted as cookies are shared across ports. See the [pairing steps](README.md#browser-satellite).
 
 The speech probes request Wyoming service descriptions without transmitting audio. Dependency outages do not change liveness. An approved light can report `unknown` or `unavailable`. A successful read does not establish that a command was executed.
 

@@ -1,3 +1,9 @@
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { provision, keyName, registryName } from './clients/registry';
+import { createHash } from 'node:crypto';
+import { BrowserSessions } from './clients/browser';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { randomBytes } from 'node:crypto';
@@ -98,6 +104,60 @@ async function startApi(enabled: boolean) {
   await server.listen(0, '127.0.0.1');
   return server;
 }
+it('isolates satellite identity, scope changes and revocation from household authentication', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'satellite-http-'));
+  const endpoint = url + '/clients/me';
+  try {
+    vi.stubEnv('ASSISTANT_CLIENT_REGISTRY', dir);
+    provision(dir, dir, 'ensure');
+    const key = readFileSync(join(dir, keyName), 'utf8');
+    const request = (path = endpoint) =>
+      fetch(path, { headers: { authorization: 'Bearer ' + key } });
+    expect((await fetch(endpoint)).status).toBe(401);
+    expect((await fetch(endpoint, { headers })).status).toBe(401);
+    expect((await request(url + '/home/health')).status).toBe(401);
+    expect((await request(url + '/health/dependencies')).status).toBe(200);
+    const me = await request();
+    expect(me.status).toBe(200);
+    expect(await me.json()).toEqual({
+      id: 'workstation',
+      scopes: [
+        'identity',
+        'diagnostics',
+        'chat',
+        'speech.recognition',
+        'speech.synthesis',
+      ],
+    });
+    const file = join(dir, registryName);
+    const record = JSON.parse(readFileSync(file, 'utf8'));
+    writeFileSync(file, JSON.stringify({ ...record, scopes: [] }));
+    expect((await request()).status).toBe(403);
+    expect((await request(url + '/inference/health')).status).toBe(403);
+    for (const route of [
+      '/speech/transcribe',
+      '/speech/synthesize',
+      '/inference/chat',
+    ]) {
+      expect(
+        (
+          await fetch(url + route, {
+            method: 'POST',
+            headers: { authorization: 'Bearer ' + key },
+          })
+        ).status,
+      ).toBe(403);
+    }
+    provision(dir, dir, 'revoke');
+    expect((await request()).status).toBe(401);
+    writeFileSync(file, '{}');
+    expect((await request()).status).toBe(503);
+    expect(logs.some((line) => line.includes(key))).toBe(false);
+  } finally {
+    vi.stubEnv('ASSISTANT_CLIENT_REGISTRY', undefined);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 it('disables home access by default even for a well-formed bearer key', async () => {
   const server = await startApi(false);
   try {
@@ -122,14 +182,116 @@ it('separates liveness from dependency failures and correlates sanitized logs', 
   expect(logs.some((log) => JSON.parse(log).requestId === requestId)).toBe(
     true,
   );
-  const deps = await fetch(url + '/health/dependencies');
-  expect(await deps.json()).toEqual({
-    inference: 'disabled',
-    inferenceReadiness: 'disabled',
-    recognition: 'unavailable',
-    synthesis: 'ready',
-  });
-  expect(health).not.toHaveBeenCalled();
+  expect((await fetch(url + '/health/dependencies')).status).toBe(401);
+});
+it('pairs once, restricts browser sessions to the local origin and revokes on logout', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'pair-'));
+  const sessions = app.get(BrowserSessions);
+  const original = sessions.directory;
+  Object.assign(sessions, { directory });
+  try {
+    const code = randomBytes(16).toString('hex');
+    writeFileSync(
+      join(directory, createHash('sha256').update(code).digest('hex')),
+      '',
+    );
+    const browser = {
+      'sec-fetch-site': 'same-origin',
+      origin: new URL(url).origin,
+      'Content-Type': 'application/json',
+    };
+    const pair = () =>
+      fetch(url + '/browser/pair', {
+        method: 'POST',
+        headers: browser,
+        body: JSON.stringify({ code }),
+      });
+    const ticket = join(
+      directory,
+      createHash('sha256').update(code).digest('hex'),
+    );
+    const clock = vi.spyOn(Date, 'now');
+    try {
+      clock.mockReturnValue(Date.now() + 301000);
+      expect((await pair()).status).toBe(401);
+    } finally {
+      clock.mockRestore();
+    }
+    writeFileSync(ticket, '');
+    const paired = await pair();
+    expect(paired.status).toBe(200);
+    expect((await pair()).status).toBe(401);
+    const value = paired.headers.get('set-cookie') ?? '';
+    expect(value.includes('HttpOnly; SameSite=Strict')).toBe(true);
+    const h = { ...browser, cookie: value.split(';')[0] };
+    const get = () => fetch(url + '/health/dependencies', { headers: h });
+    expect(
+      (
+        await fetch(url + '/health/dependencies', {
+          headers: { ...h, 'sec-fetch-site': 'cross-site' },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await fetch(url + '/speech/transcribe', { method: 'POST', headers: h }))
+        .status,
+    ).toBe(403);
+    expect((await fetch(url + '/clients/me', { headers: h })).status).toBe(403);
+    expect((await fetch(url + '/home/health', { headers: h })).status).toBe(
+      401,
+    );
+    expect(
+      (
+        await fetch(url + '/inference/chat', {
+          method: 'POST',
+          headers: h,
+          body: '{}',
+        })
+      ).status,
+    ).toBe(400);
+    const expiry = vi.spyOn(Date, 'now');
+    try {
+      expiry.mockReturnValue(Date.now() + 8 * 3600 * 1000 + 1000);
+      expect((await get()).status).toBe(401);
+    } finally {
+      expiry.mockRestore();
+    }
+    const deps = await get();
+    expect(
+      (await fetch(url + '/browser/logout', { method: 'POST', headers: h }))
+        .status,
+    ).toBe(200);
+    expect((await get()).status).toBe(401);
+    expect(
+      logs.some((line) => line.includes(code) || line.includes(h.cookie)),
+    ).toBe(false);
+    expect(await deps.json()).toEqual({
+      inference: 'disabled',
+      inferenceReadiness: 'disabled',
+      recognition: 'unavailable',
+      synthesis: 'ready',
+    });
+    expect(health).not.toHaveBeenCalled();
+  } finally {
+    Object.assign(sessions, { directory: original });
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+it('requires a client for chat, model checks and speech', async () => {
+  for (const route of [
+    '/inference/chat',
+    '/inference/health',
+    '/speech/transcribe',
+    '/speech/synthesize',
+  ]) {
+    expect(
+      (
+        await fetch(url + route, {
+          method: route.endsWith('health') ? 'GET' : 'POST',
+        })
+      ).status,
+    ).toBe(401);
+  }
 });
 it('denies missing, invalid and unapproved credentials and rejects mutations', async () => {
   const path = url + '/home/lights/';
