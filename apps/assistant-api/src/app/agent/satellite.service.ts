@@ -1,0 +1,283 @@
+import {
+  ForbiddenException,
+  HttpException,
+  Inject,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import type {
+  ActionResult,
+  SatelliteReply,
+  LightObservation,
+  LightSummary,
+} from '@home-assist/contracts';
+import type { Scope } from '../clients/registry';
+import {
+  SATELLITE_LIGHTS,
+  type SatelliteLights,
+} from '../mcp/satellite-lights';
+import { ActionService } from './action.controller';
+import { AgentService } from './agent.service';
+import {
+  interpret,
+  parseTurn,
+  resolveLight,
+  type Intent,
+} from './satellite-intent';
+
+interface Session {
+  busy: boolean;
+  timer?: NodeJS.Timeout;
+  last?: string;
+  chat?: string;
+}
+type Identity = {
+  id: string;
+  scopes: readonly Scope[];
+  revision: string;
+  stillAuthorized: () => Promise<boolean>;
+};
+const clarify: SatelliteReply = {
+  kind: 'clarify',
+  text: 'Which approved light do you mean? Try “List lights” and use its exact name.',
+};
+
+function describe(reading: LightObservation, level = false) {
+  if (reading.state === 'off') return 'off';
+  if (reading.brightness === undefined)
+    return level ? 'on, but brightness is unavailable' : 'on';
+  return 'on at ' + Math.round((reading.brightness * 100) / 255) + '%';
+}
+function outcome(result: ActionResult, description: string): SatelliteReply {
+  const { observed } = result;
+  const reading =
+    observed && result.outcome !== 'verified'
+      ? ' Home Assistant last reported ' +
+        observed.state +
+        (observed.brightness === undefined
+          ? ''
+          : ' at ' + Math.round((observed.brightness * 100) / 255) + '%') +
+        '.'
+      : '';
+  const messages = {
+    verified: description + ' Verified.',
+    executed: 'Command sent, but the new state could not be verified.',
+    unknown:
+      'The command outcome is unknown. Check the light before trying again.',
+    not_executed: 'The command was not executed.',
+  };
+  return {
+    kind: 'action',
+    outcome: result.outcome,
+    ...(observed ? { observed } : {}),
+    text: messages[result.outcome] + reading,
+  };
+}
+
+@Injectable()
+export class SatelliteService {
+  private readonly sessions = new Map<string, Session>();
+  private readonly shutdown = new AbortController();
+  constructor(
+    @Inject(AgentService) private readonly agent: AgentService,
+    @Inject(ActionService) private readonly actions: ActionService,
+    @Inject(SATELLITE_LIGHTS) private readonly home: SatelliteLights | null,
+  ) {}
+  onModuleDestroy() {
+    this.shutdown.abort();
+    for (const session of this.sessions.values()) clearTimeout(session.timer);
+    this.sessions.clear();
+  }
+  async turn(
+    input: unknown,
+    identity: Identity,
+    client: AbortSignal,
+    requestId: string,
+  ): Promise<SatelliteReply> {
+    const request = parseTurn(input);
+    const key = identity.id + ':' + identity.revision + ':' + request.sessionId;
+    const signal = AbortSignal.any([client, this.shutdown.signal]);
+    if (signal.aborted) throw new ServiceUnavailableException();
+    const session: Session = this.sessions.get(key) ?? { busy: false };
+    if (session.busy || (!this.sessions.has(key) && this.sessions.size >= 32))
+      throw new HttpException('busy', 429);
+    clearTimeout(session.timer);
+    if ('reset' in request) {
+      this.sessions.delete(key);
+      if (session.chat)
+        await this.agent.execute(
+          { endSession: session.chat },
+          signal,
+          requestId,
+        );
+      return { kind: 'reset', text: 'Conversation cleared.' };
+    }
+    session.busy = true;
+    this.sessions.set(key, session);
+    const intent = interpret(request.message);
+    let result = 'failed';
+    try {
+      const reply = await this.respond(
+        intent,
+        request.message,
+        identity,
+        session,
+        signal,
+        requestId,
+      );
+      result = reply.outcome ?? reply.kind;
+      return reply;
+    } catch (error) {
+      session.last = undefined;
+      if (error instanceof ForbiddenException) result = 'denied';
+      if (signal.aborted) result = 'cancelled';
+      throw error;
+    } finally {
+      session.busy = false;
+      if (!session.chat && !session.last) this.sessions.delete(key);
+      else if (this.sessions.has(key))
+        session.timer = setTimeout(
+          () => this.sessions.delete(key),
+          600000,
+        ).unref();
+      console.info(
+        JSON.stringify({
+          event: 'satellite.turn',
+          operation: intent.kind,
+          outcome: result,
+          requestId,
+        }),
+      );
+    }
+  }
+
+  private async respond(
+    intent: Intent,
+    message: string,
+    identity: Identity,
+    session: Session,
+    signal: AbortSignal,
+    requestId: string,
+  ): Promise<SatelliteReply> {
+    const previous = session.last;
+    session.last = undefined;
+    if (intent.kind === 'chat') {
+      if (!identity.scopes.includes('chat')) throw new ForbiddenException();
+      const reply = await this.agent.execute(
+        { mode: 'chat', message, sessionId: session.chat ?? 'new' },
+        signal,
+        requestId,
+      );
+      if (reply.kind !== 'chat') throw new ServiceUnavailableException();
+      session.chat = reply.sessionId;
+      return { kind: 'chat', text: reply.text };
+    }
+    if (intent.kind === 'clarify') return clarify;
+    if (!identity.scopes.includes('home.read') || !this.home)
+      throw new ForbiddenException();
+    const writing = intent.kind === 'power' || intent.kind === 'brightness';
+    if (writing && !identity.scopes.includes('home.write'))
+      throw new ForbiddenException();
+    if ('target' in intent && intent.target === 'it' && !previous)
+      return clarify;
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
+    let light;
+    try {
+      const view = await this.home.lookup(deadline);
+      if (!(await identity.stillAuthorized())) throw new ForbiddenException();
+      deadline.throwIfAborted();
+      if (intent.kind === 'list') {
+        const rows: LightSummary[] = [];
+        for (const item of view.lights) {
+          const reading = await view.state(item.id, deadline);
+          rows.push({
+            name: item.name,
+            state: reading.state,
+            ...(reading.state === 'on' && reading.brightness !== undefined
+              ? { percent: Math.round((reading.brightness * 100) / 255) }
+              : {}),
+          });
+        }
+        rows.sort((a, b) =>
+          a.name.localeCompare(b.name, 'en', {
+            numeric: true,
+            sensitivity: 'base',
+          }),
+        );
+        if (view.lights.length === 1) session.last = view.lights[0].id;
+        return {
+          kind: 'lights.list',
+          lights: rows,
+          text: rows
+            .map(
+              (row) =>
+                row.name +
+                '  |  ' +
+                row.state +
+                (row.percent === undefined ? '' : '  ' + row.percent + '%'),
+            )
+            .join('\n'),
+        };
+      }
+      if (!('target' in intent)) return clarify;
+      light =
+        intent.target === undefined ||
+        (intent.kind === 'level' && /^(?:the )?dimmer$/.test(intent.target))
+          ? view.lights.length === 1
+            ? view.lights[0]
+            : undefined
+          : resolveLight(view.lights, intent.target, previous);
+      if (!light) return clarify;
+      if (intent.kind === 'state' || intent.kind === 'level') {
+        const state = await view.state(light.id, deadline);
+        session.last = light.id;
+        return {
+          kind: 'lights.state',
+          text:
+            light.name +
+            ' is ' +
+            describe(state, intent.kind === 'level') +
+            '.',
+        };
+      }
+    } catch (error) {
+      if (
+        error instanceof ForbiddenException ||
+        signal.aborted ||
+        (error instanceof HttpException && error.getStatus() === 429)
+      )
+        throw error;
+      return {
+        kind: 'unavailable',
+        text: 'Home Assistant is unavailable or the light could not be verified. State unknown. No command sent.',
+      };
+    }
+    const action =
+      intent.kind === 'brightness'
+        ? {
+            tool: 'lights.brightness',
+            arguments: {
+              entityId: light.id,
+              brightness: Math.round((intent.percent * 255) / 100),
+            },
+          }
+        : {
+            tool: intent.on ? 'lights.on' : 'lights.off',
+            arguments: { entityId: light.id },
+          };
+    const executed = await this.actions.execute(action, signal, requestId);
+    const actual = executed.observed?.brightness;
+    const description =
+      intent.kind === 'brightness'
+        ? light.name +
+          ' is set to ' +
+          (actual === undefined
+            ? intent.percent
+            : Math.round((actual * 100) / 255)) +
+          '%.'
+        : light.name + ' is ' + (intent.on ? 'on.' : 'off.');
+
+    if (executed.outcome === 'verified') session.last = light.id;
+    return outcome(executed, description);
+  }
+}

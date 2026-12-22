@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   ForbiddenException,
   HttpCode,
   Injectable,
@@ -19,7 +20,7 @@ import { ApiOperation } from '../openapi/operations';
 
 const lifetime = 8 * 3600;
 const cookie = 'assistant_session';
-function cookieValue(req: IncomingMessage) {
+export function cookieValue(req: IncomingMessage) {
   return req.headers.cookie
     ?.split(';')
     .map((entry) => entry.trim())
@@ -97,6 +98,14 @@ export class BrowserController {
   constructor(
     @Inject(BrowserSessions) private readonly sessions: BrowserSessions,
   ) {}
+  @Get('session')
+  @ApiOperation('browserSession')
+  session(@Req() req: IncomingMessage) {
+    requireLocalBrowser(req);
+    if (req.headers.authorization || !this.sessions.valid(req))
+      throw new UnauthorizedException();
+    return { status: 'paired' };
+  }
   @Post('pair')
   @ApiOperation('pairBrowser')
   @HttpCode(200)

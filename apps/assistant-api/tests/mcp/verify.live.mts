@@ -15,7 +15,7 @@ import { connectionOrigin } from '../../src/app/home/origin';
 import { configureHttp } from '../../src/app/http';
 import { LANGUAGE_MODEL } from '../../src/app/inference/language-model';
 import { haosRead } from '../../src/app/mcp/haos';
-import { createMcpLightReader } from '../../src/app/mcp/http.mts';
+import { createMcpLightReader } from '../../src/app/mcp/http.ts';
 import { VerificationGuard } from '../../src/app/mcp/verification.guard';
 
 class Reference extends HomeRest {

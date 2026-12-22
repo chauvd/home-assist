@@ -19,7 +19,7 @@ export type ReviewedRead = (
 
 const maxBytes = 256 * 1024;
 
-// The main endpoint inherits Home Assistant's read-only settings.
+// Only the main endpoint inherits Home Assistant's read-only settings.
 function endpointFor(config: McpConnection) {
   const url = new URL(config.endpoint);
   if (
@@ -122,6 +122,7 @@ export async function inspectMcpCatalog(
     },
   );
 }
+
 // One connection per read. Discovery and authorization run again on every turn.
 export function createMcpLightReader(
   config: McpConnection,

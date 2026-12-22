@@ -18,7 +18,8 @@ export const scopes = [
   'speech.recognition',
   'speech.synthesis',
 ] as const;
-export type Scope = (typeof scopes)[number];
+const availableScopes = [...scopes, 'home.read', 'home.write'] as const;
+export type Scope = (typeof availableScopes)[number];
 
 function digest(key: string) {
   return createHash('sha256').update(key).digest();
@@ -41,7 +42,7 @@ function parse(raw: string) {
     !('scopes' in record) ||
     !Array.isArray(record.scopes) ||
     !record.scopes.every((s: unknown): s is Scope =>
-      scopes.some((allowed) => allowed === s),
+      availableScopes.some((allowed) => allowed === s),
     )
   )
     throw Error('Invalid client registry');
@@ -81,6 +82,35 @@ function replace(path: string, value: string) {
   renameSync(tmp, path);
 }
 
+// Offline operator command. Never expose grant changes through a conversational tool.
+export function grantHousehold(
+  registry: string,
+  level: 'chat' | 'read' | 'write',
+) {
+  const file = join(registry, registryName);
+  const lock = join(registry, '.provisioning');
+  mkdirSync(lock, { mode: 0o700 });
+  try {
+    const client = parse(readFileSync(file, 'utf8'));
+    if (client.revoked) throw Error('Revoked workstation');
+    const grants: Scope[] = client.scopes.filter(
+      (s) => s !== 'home.read' && s !== 'home.write',
+    );
+    if (level === 'read' || level === 'write') grants.push('home.read');
+    if (level === 'write') grants.push('home.write');
+    replace(
+      file,
+      JSON.stringify({
+        ...client,
+        scopes: grants,
+        revision: randomBytes(16).toString('hex'),
+      }),
+    );
+  } finally {
+    rmdirSync(lock);
+  }
+}
+
 export function provision(
   registry: string,
   credentials: string,
@@ -113,7 +143,11 @@ export function provision(
       id: clientId,
       hash: digest(key).toString('hex'),
       revoked: false,
-      scopes: previous?.scopes ?? scopes,
+      // Rotation cannot restore a revoked household grant.
+      scopes:
+        previous?.scopes.filter(
+          (s) => s !== 'home.read' && s !== 'home.write',
+        ) ?? scopes,
     };
     // Publish the verifier last. Interrupted updates require explicit recovery.
     replace(secret, key);

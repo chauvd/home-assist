@@ -15,7 +15,7 @@ import {
   createMcpLightReader,
   inspectMcpCatalog,
   type ReviewedRead,
-} from '../../src/app/mcp/http.mts';
+} from '../../src/app/mcp/http.ts';
 import { readLight } from './client.mts';
 import { startLampServer } from './http-server.mts';
 

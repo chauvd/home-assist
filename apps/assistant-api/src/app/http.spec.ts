@@ -46,6 +46,9 @@ it('discovers the public HTTP surface without leaking household settings', async
     { writer: [] },
   ]);
   expect(spec.paths['/api/agent'].post.security).toEqual([{ reader: [] }]);
+  expect(spec.paths['/api/satellite/turns'].post.security).toEqual([
+    { satellite: [] },
+  ]);
   expect(light.parameters[0]).toMatchObject({
     name: 'id',
     required: true,
@@ -246,6 +249,10 @@ it('pairs once, restricts browser sessions to the local origin and revokes on lo
         .status,
     ).toBe(403);
     expect((await fetch(url + '/clients/me', { headers: h })).status).toBe(403);
+    expect(
+      (await fetch(url + '/satellite/turns', { method: 'POST', headers: h }))
+        .status,
+    ).toBe(403);
     expect((await fetch(url + '/home/health', { headers: h })).status).toBe(
       401,
     );

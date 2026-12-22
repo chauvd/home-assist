@@ -11,6 +11,7 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import type { IncomingMessage } from 'node:http';
 import { BrowserSessions, requireLocalBrowser } from './browser';
@@ -22,8 +23,10 @@ import {
 } from '../openapi/operations';
 import { authenticate, registryName } from './registry';
 
-type ClientRequest = IncomingMessage & {
+export type ClientRequest = IncomingMessage & {
   clientIdentity?: NonNullable<ReturnType<typeof authenticate>>;
+  registryRevision?: string;
+  stillAuthorized?: () => Promise<boolean>;
 };
 
 @Injectable()
@@ -52,10 +55,23 @@ export class ClientIdentityGuard implements CanActivate {
     if (!directory || !key) throw new UnauthorizedException();
     let identity;
     try {
-      identity = authenticate(
-        await readFile(join(directory, registryName), 'utf8'),
-        key,
-      );
+      const registry = await readFile(join(directory, registryName), 'utf8');
+      identity = authenticate(registry, key);
+      req.registryRevision = createHash('sha256')
+        .update(registry)
+        .digest('hex');
+      if (operation === 'satelliteTurn') {
+        req.stillAuthorized = async () => {
+          try {
+            return (
+              (await readFile(join(directory, registryName), 'utf8')) ===
+              registry
+            );
+          } catch {
+            return false;
+          }
+        };
+      }
     } catch {
       throw new ServiceUnavailableException();
     }

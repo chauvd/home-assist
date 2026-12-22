@@ -3,6 +3,8 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
+    "satellite:chat": "node scripts/satellite-chat.mjs",
+    "satellite:host": "node scripts/satellite-host.mts",
     "mcp:http": "node apps/assistant-api/tests/mcp/http-demo.mts",
     "mcp:demo": "node apps/assistant-api/tests/mcp/demo.mts",
     "settings": "ts-node --transpile-only -P apps/assistant-api/tsconfig.cli.json apps/assistant-api/src/app/configuration/cli.ts",

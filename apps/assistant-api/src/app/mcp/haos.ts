@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { parseDocument } from 'yaml';
 import { record, invalid } from '../home/home';
 import { lightId } from '../home/home.config';
-import type { ReviewedRead } from './http.mts';
+import type { ReviewedRead } from './http';
 
 const name = 'homeassistant__GetLiveContext';
 const text = { type: 'string' };

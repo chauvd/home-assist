@@ -7,6 +7,10 @@ import {
 import { DiscoveryModule } from '@nestjs/core';
 import { AgentController } from './agent/agent.controller';
 import { AgentService } from './agent/agent.service';
+import { SatelliteController } from './agent/satellite.controller';
+import { SatelliteService } from './agent/satellite.service';
+import { HOME_CONFIG } from './home/home.config';
+import { SATELLITE_LIGHTS, satelliteLights } from './mcp/satellite-lights';
 import { OpenApiController } from './openapi/openapi.controller';
 import { HealthController } from './health.controller';
 import { HomeModule } from './home/home.module';
@@ -27,6 +31,7 @@ import { SpeechModule } from './speech/speech.module';
     ClientController,
     BrowserController,
     AgentController,
+    SatelliteController,
     OpenApiController,
     AppController,
     InferenceController,
@@ -36,6 +41,13 @@ import { SpeechModule } from './speech/speech.module';
     BrowserSessions,
     { provide: APP_GUARD, useClass: ClientIdentityGuard },
     AgentService,
+    SatelliteService,
+    {
+      provide: SATELLITE_LIGHTS,
+      inject: [HOME_CONFIG],
+      useFactory: (cfg: Parameters<typeof satelliteLights>[0]) =>
+        satelliteLights(cfg, process.env),
+    },
     AppService,
     {
       provide: LANGUAGE_MODEL,

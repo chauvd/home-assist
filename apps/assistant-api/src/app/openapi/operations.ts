@@ -13,6 +13,7 @@ interface Description {
   errors?: number[];
   reader?: boolean;
   writer?: boolean;
+  browser?: boolean;
   parameters?: object[];
 }
 const string = { type: 'string' };
@@ -44,6 +45,24 @@ const readiness = choice(
   'disabled',
 );
 const inference = choice('ready', 'disabled', 'unavailable');
+const lightList = {
+  type: 'array',
+  items: object(
+    {
+      name: { ...string, minLength: 1, maxLength: 255 },
+      state: choice('on', 'off'),
+      percent: { type: 'integer', minimum: 0, maximum: 100 },
+    },
+    ['name', 'state'],
+  ),
+};
+const observation = object(
+  {
+    state: choice('on', 'off'),
+    brightness: { type: 'integer', minimum: 0, maximum: 255 },
+  },
+  ['state'],
+);
 const lightSchema = object({
   entityId: string,
   state: choice('on', 'off', 'unknown', 'unavailable'),
@@ -51,6 +70,87 @@ const lightSchema = object({
   area: { ...string, nullable: true },
 });
 export const operations = {
+  browserSession: {
+    tag: 'Clients',
+    summary: 'Check a paired local browser session',
+    description:
+      'Validates the same-origin browser cookie without returning credentials.',
+    browser: true,
+    output: status('paired'),
+    errors: [401, 403],
+  },
+  browserLights: {
+    tag: 'Satellite',
+    summary: 'List, inspect or operate the approved light',
+    description:
+      'Paired local browser only. Power and brightness require a separate browser write grant and the host writer allowlist. Verified means Home Assistant reported the requested state.',
+    browser: true,
+    input: json(
+      object({
+        sessionId: { ...string, format: 'uuid' },
+        message: { ...string, minLength: 1, maxLength: 4096 },
+      }),
+    ),
+    output: json(
+      object(
+        {
+          kind: choice(
+            'lights.list',
+            'lights.state',
+            'action',
+            'clarify',
+            'unavailable',
+            'reset',
+          ),
+          text: string,
+          lights: lightList,
+          observed: observation,
+          outcome: choice('verified', 'executed', 'unknown', 'not_executed'),
+        },
+        ['kind', 'text'],
+      ),
+    ),
+    errors: [400, 401, 403, 429, 503, 504],
+  },
+  satelliteTurn: {
+    tag: 'Satellite',
+    summary: 'Submit one typed or transcribed turn',
+    description:
+      'Workstation identity required. Chat and household operations require separate permissions. Use a fresh UUID per conversation. Reset clears chat history and the last light reference.',
+    input: json({
+      oneOf: [
+        object({
+          sessionId: { ...string, format: 'uuid' },
+          message: { ...string, minLength: 1, maxLength: 4096 },
+        }),
+        object({
+          sessionId: { ...string, format: 'uuid' },
+          reset: { type: 'boolean', enum: [true] },
+        }),
+      ],
+    }),
+    output: json(
+      object(
+        {
+          kind: choice(
+            'chat',
+            'lights.list',
+            'lights.state',
+            'clarify',
+            'action',
+            'reset',
+            'unavailable',
+          ),
+          text: string,
+          lights: lightList,
+          observed: observation,
+          outcome: choice('verified', 'executed', 'unknown', 'not_executed'),
+        },
+        ['kind', 'text'],
+      ),
+    ),
+    errors: [400, 404, 429, 502, 504],
+  },
   pairBrowser: {
     tag: 'Clients',
     summary: 'Pair a local browser',
@@ -119,16 +219,20 @@ export const operations = {
       ],
     }),
     output: json(
-      object({
-        tool: choice(
-          'lights.on',
-          'lights.off',
-          'lights.brightness',
-          'scenes.activate',
-        ),
-        entityId: string,
-        outcome: choice('not_executed', 'unknown', 'executed', 'verified'),
-      }),
+      object(
+        {
+          tool: choice(
+            'lights.on',
+            'lights.off',
+            'lights.brightness',
+            'scenes.activate',
+          ),
+          entityId: string,
+          observed: observation,
+          outcome: choice('not_executed', 'unknown', 'executed', 'verified'),
+        },
+        ['tool', 'entityId', 'outcome'],
+      ),
     ),
     errors: [400, 401, 403, 413, 429],
   },
@@ -343,6 +447,9 @@ export const operations = {
 export type OperationId = keyof typeof operations;
 // Every operation must explicitly select a client scope or its own access policy.
 export const clientScopes: Record<OperationId, Scope | null> = {
+  browserSession: null,
+  browserLights: null,
+  satelliteTurn: 'identity',
   pairBrowser: null,
   logoutBrowser: null,
   action: null,
@@ -449,6 +556,7 @@ export function operation(id: OperationId) {
       : {}),
     ...(spec.reader ? { security: [{ reader: [] }] } : {}),
     ...(spec.writer ? { security: [{ writer: [] }] } : {}),
+    ...(spec.browser ? { security: [{ browser: [] }] } : {}),
     ...(spec.parameters ? { parameters: spec.parameters } : {}),
     ...(spec.input
       ? { requestBody: { required: true, content: spec.input } }

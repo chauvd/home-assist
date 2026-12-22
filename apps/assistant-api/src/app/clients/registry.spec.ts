@@ -9,7 +9,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { it, expect, beforeEach, afterEach } from 'vitest';
-import { authenticate, keyName, registryName, provision } from './registry';
+import {
+  authenticate,
+  keyName,
+  registryName,
+  provision,
+  grantHousehold,
+} from './registry';
 
 let root: string, registry: string, credentials: string;
 beforeEach(() => {
@@ -24,6 +30,20 @@ const raw = () => readFileSync(join(registry, registryName), 'utf8');
 const key = () => readFileSync(join(credentials, keyName), 'utf8');
 const run = (action: 'ensure' | 'rotate' | 'revoke' = 'ensure') =>
   provision(registry, credentials, action);
+
+it('persists opt-in grants without restoring them after rotation', () => {
+  run();
+  grantHousehold(registry, 'read');
+  expect(run()).toBe('unchanged');
+  expect(authenticate(raw(), key())?.scopes).toContain('home.read');
+  expect(authenticate(raw(), key())?.scopes).not.toContain('home.write');
+  grantHousehold(registry, 'write');
+  run('revoke');
+  expect(() => grantHousehold(registry, 'read')).toThrow();
+  run('rotate');
+  expect(authenticate(raw(), key())?.scopes).not.toContain('home.read');
+  expect(authenticate(raw(), key())?.scopes).not.toContain('home.write');
+});
 
 it('preserves credentials across startup without storing the bearer key in the registry', () => {
   expect(run()).toBe('created');

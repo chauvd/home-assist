@@ -1,6 +1,6 @@
 import { lstat, readFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
-import { inspectMcpCatalog } from '../apps/assistant-api/src/app/mcp/http.mts';
+import { inspectMcpCatalog } from '../apps/assistant-api/src/app/mcp/http.ts';
 import { homeOrigin } from '../apps/assistant-api/src/app/home/origin.ts';
 
 // Explicit operator command. No automatic env-file loading or endpoint discovery.
