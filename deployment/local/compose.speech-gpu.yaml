@@ -1,0 +1,25 @@
+services:
+  whisper:
+    image: home-assist-whisper:3.13.0-cuda
+    pull_policy: never
+    build:
+      context: ./deployment/local/speech
+      target: whisper
+    gpus: all
+    environment:
+      STT_DEVICE: cuda
+    mem_limit: 4g
+
+  piper:
+    image: home-assist-piper:2.5.7-cuda
+    pull_policy: never
+    build:
+      context: ./deployment/local/speech
+      target: piper
+    gpus: all
+    command:
+      - --voice
+      - ${PIPER_VOICE:-en_US-lessac-low}
+      - --local-files-only
+      - --use-cuda
+    mem_limit: 3g

@@ -119,6 +119,22 @@ docker compose --profile speech up -d --no-deps --wait --wait-timeout 180 whispe
 
 Repeat setup after changing models. Inspect health with `docker compose --profile speech ps`. To disable speech, stop both services with `docker compose --profile speech stop whisper piper` before removing the profile from your environment. Volumes survive shutdown. The setup does not modify Home Assistant.
 
+### NVIDIA speech acceleration
+
+After CPU setup, enable the speech profile in `.env` and verify NVIDIA GPU access in Docker Desktop Linux containers. The optional images require a CUDA 13 capable driver and several GB of downloads. The build uses the pinned Wyoming images and NVIDIA libraries from PyPI. It leaves the voice and recognition model unchanged.
+
+```powershell
+$gpu = @('compose', '-f', 'compose.yaml', '-f', 'deployment/local/compose.speech-gpu.yaml', '--profile', 'speech')
+docker @gpu build whisper piper
+docker @gpu up -d --no-deps --wait whisper piper
+./scripts/test-speech-gpu.ps1
+New-Item -ItemType File -Path scripts/speech-gpu.local
+```
+
+Create the ignored marker once after verification. The platform and speech setup scripts use it for offline startup. Direct Compose commands ignore it, so use the same GPU override when recreating speech containers. Platform Refresh rebuilds images without cache. Speech setup still uses CPU containers on the download network.
+
+The first request can take several seconds after startup. The verification script sends synthetic inputs and checks loaded CUDA libraries in both engines. Run it again for warm timings. If resources are constrained, remove the marker and run `docker compose --profile speech up -d --no-deps --wait whisper piper` to restore CPU speech with existing volumes.
+
 ### Network limitations
 
 The development server listens on host loopback only. Docker Desktop runs Linux containers inside a VM. Reaching a device by IP does not establish multicast or mDNS discovery. Check IPv6 routing, multicast and firewall rules separately before testing Matter or local device discovery. Do not expose the development server to the LAN to work around discovery failures.

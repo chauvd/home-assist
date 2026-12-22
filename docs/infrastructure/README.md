@@ -87,16 +87,21 @@ See the [local chat workflow](../development/README.md#local-chat). Keep these d
 
 [Faster Whisper](https://github.com/OHF-Voice/wyoming-faster-whisper) and [Piper](https://github.com/OHF-Voice/wyoming-piper) communicate with the API over [Wyoming](https://github.com/OHF-Voice/wyoming). Only the API and speech engines join the internal speech network. The runtime uses cached models only. Do not publish these unauthenticated TCP services. See [ADR-0007](../adr/0007-local-speech.md) and [provisioning instructions](../deployment/README.md#speech-services).
 
-| Setting             | Default            | Purpose                                                                                     |
-| ------------------- | ------------------ | ------------------------------------------------------------------------------------------- |
-| `WHISPER_MODEL`     | `tiny-int8`        | Small multilingual CPU model in the `whisper-models` volume                                 |
-| `WHISPER_LANGUAGE`  | `en`               | Recognition language, fixed per deployment. Use a language supported by the selected model. |
-| `PIPER_VOICE`       | `en_US-lessac-low` | US English, 16 kHz. Voice files persist in `piper-voices`.                                  |
-| `SPEECH_TIMEOUT_MS` | 30000              | Per-operation TCP deadline including connection, from 1 to 120000 ms                        |
+| Setting                  | Default            | Purpose                                                                                                                                                                 |
+| ------------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WHISPER_MODEL`          | `tiny-int8`        | Small multilingual model in the `whisper-models` volume                                                                                                                 |
+| `WHISPER_INITIAL_PROMPT` | Empty              | Optional recognition context. Use short, non-sensitive phrases. Avoid write commands. Recreate Whisper after changes and test similar sounding words for unwanted bias. |
+| `WHISPER_LANGUAGE`       | `en`               | Fixed language for Whisper requests, Ollama replies and playback validation. Choose a matching Piper voice.                                                             |
+| `PIPER_VOICE`            | `en_US-lessac-low` | US English, 16 kHz. Voice files persist in `piper-voices`.                                                                                                              |
+| `SPEECH_TIMEOUT_MS`      | 30000              | Per-operation TCP deadline including connection, from 1 to 120000 ms                                                                                                    |
+
+Set `WHISPER_LANGUAGE` to a lowercase language code such as `en` or `fr`. Automatic detection is disabled. Recreate both `api` and `whisper` after changing it. For the optional host API, use the same value in `private/satellite.env` and restart the host. The model and voice must support the language. This setting does not translate the UI, lighting grammar or deterministic tool replies.
 
 Compose connects to `whisper:10300` and `piper:10200`. Host processes default to loopback on those ports and require separate local engines. Use the Docker API for the isolated deployment. The API accepts one active request per engine per process. A disconnect closes the corresponding TCP socket. The engines use built-in image health checks. The [synthetic test](../development/README.md#local-speech) checks actual processing separately.
 
-Each service is capped at two CPUs. Allow up to 2 GiB for Whisper and 1 GiB for Piper with these defaults. Larger models may require higher limits or longer deadlines. No GPU is allocated to speech. The API buffers bounded audio in memory. Docker log collection is disabled for the engines to avoid recording text. Keep credentials, audio and transcripts out of model volumes.
+For English-only GPU recognition, set `WHISPER_MODEL=medium.en` and `WHISPER_LANGUAGE=en` in the ignored root `.env`. Provision that model before offline startup. Select a multilingual model when changing languages.
+
+Each service is capped at two CPUs. Allow up to 2 GiB for Whisper and 1 GiB for Piper with these defaults. Larger models may require higher limits or longer deadlines. The optional [GPU override](../deployment/README.md#nvidia-speech-acceleration) raises host memory limits to 4 GiB and 3 GiB respectively. It shares NVIDIA devices with Ollama without reserving VRAM. The [speech images](../../deployment/local/speech/Dockerfile) use CUDA 12 for CTranslate2 and CUDA 13 for ONNX Runtime GPU. Recheck library compatibility and both upstream version pins when upgrading the base services. The API buffers bounded audio in memory. Docker log collection is disabled for the engines to avoid recording text. Keep credentials, audio and transcripts out of model volumes.
 
 ## Container configuration examples
 

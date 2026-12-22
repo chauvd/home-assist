@@ -21,6 +21,9 @@ $apps = 'compose -p home-assist -f compose.yaml -f compose.override.yaml'
 if (Test-Path -LiteralPath "$PSScriptRoot/../config/local" -PathType Container) {
     $apps += ' -f deployment/local/compose.settings.yaml'
 }
+if (Test-Path -LiteralPath "$PSScriptRoot/speech-gpu.local" -PathType Leaf) {
+    $apps += ' -f deployment/local/compose.speech-gpu.yaml'
+}
 $checks = @("$automation config --quiet", "$apps config --quiet")
 $prepare = @("$apps build --pull --no-cache", "$automation pull")
 

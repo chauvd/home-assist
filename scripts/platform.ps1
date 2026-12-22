@@ -25,6 +25,10 @@ if (Test-Path -LiteralPath "$PSScriptRoot/../config/local" -PathType Container) 
     $apps += @('-f', 'deployment/local/compose.settings.yaml')
 }
 
+if (Test-Path -LiteralPath "$PSScriptRoot/speech-gpu.local" -PathType Leaf) {
+    $apps += @('-f', 'deployment/local/compose.speech-gpu.yaml')
+}
+
 function Invoke-PlatformCompose {
     param([string[]]$Project, [string[]]$Command)
     docker compose @Project @Command

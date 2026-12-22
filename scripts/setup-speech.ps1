@@ -16,7 +16,11 @@ try {
         docker @setup stop whisper piper
         if ($LASTEXITCODE) { throw 'Check the speech setup containers. Shutdown failed.' }
     }
-    docker compose --profile speech up -d --no-deps --wait --wait-timeout 180 whisper piper
+    $offline = @('compose', '-f', 'compose.yaml')
+    if (Test-Path -LiteralPath "$PSScriptRoot/speech-gpu.local" -PathType Leaf) {
+        $offline += @('-f', 'deployment/local/compose.speech-gpu.yaml')
+    }
+    docker @offline --profile speech up -d --no-deps --wait --wait-timeout 180 whisper piper
     if ($LASTEXITCODE) { throw 'Offline speech startup failed. Check the configured models and Docker resources.' }
 }
 finally {
