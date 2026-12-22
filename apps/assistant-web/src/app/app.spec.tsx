@@ -8,7 +8,7 @@ import {
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, it, vi, expect } from 'vitest';
 import App from './app';
-import { streamChat } from './client';
+import { streamChat, lightTurn } from './client';
 
 const status = { inference: 'ready', recognition: 'ready', synthesis: 'busy' };
 const request = vi.fn<typeof fetch>();
@@ -28,6 +28,138 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('browser assistant', () => {
+  it('displays and filters 60 readings locally without sending another turn', async () => {
+    const lights = Array.from({ length: 60 }, (_, i) => ({
+      name: 'Dimmer ' + (i + 1),
+      ...(i % 2 ? { state: 'off' } : { state: 'on', percent: 50 }),
+    }));
+    request.mockImplementation(async (url) =>
+      Response.json(
+        url === '/api/browser/lights'
+          ? { kind: 'lights.list', lights, text: 'fallback' }
+          : status,
+      ),
+    );
+    view('/satellite');
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'List lights' },
+    });
+    fireEvent.click(screen.getByLabelText('Send message'));
+    expect(await screen.findByText('Dimmer 1')).toBeTruthy();
+    expect(screen.queryByText('fallback')).toBeNull();
+    expect(screen.getAllByText('50%')).toHaveLength(30);
+    expect(screen.getByText('Dimmer 60')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Find a light'), {
+      target: { value: 'dimmer 60' },
+    });
+    expect(screen.getByText('Dimmer 60')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Filter by power'), {
+      target: { value: 'on' },
+    });
+    expect(screen.getByText('No matching lights')).toBeTruthy();
+    expect(
+      request.mock.calls.filter(([url]) => url === '/api/browser/lights'),
+    ).toHaveLength(1);
+  });
+
+  it('routes a dimmer command only to the light endpoint and renders the verified result', async () => {
+    request.mockImplementation(async (url) =>
+      url === '/api/browser/lights'
+        ? Response.json({
+            kind: 'action',
+            outcome: 'verified',
+            text: 'Desk is set to 50%. Verified.',
+          })
+        : Response.json(status),
+    );
+    view('/satellite');
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'Dim the desk light to 50%' },
+    });
+    fireEvent.click(screen.getByLabelText('Send message'));
+    expect(
+      await screen.findByText('Desk is set to 50%. Verified.'),
+    ).toBeTruthy();
+    expect(
+      request.mock.calls.filter(([url]) => url === '/api/browser/lights'),
+    ).toHaveLength(1);
+    expect(
+      request.mock.calls.some(([url]) => url === '/api/inference/chat'),
+    ).toBe(false);
+  });
+  it.each(['unknown', 'executed', 'not_executed', undefined])(
+    'does not report success or retry an unverified command (%s)',
+    async (outcome) => {
+      request.mockResolvedValueOnce(
+        Response.json({
+          kind: 'action',
+          outcome,
+          observed: { state: 'on', brightness: 85 },
+          text: 'Success!',
+        }),
+      );
+      const answer = await lightTurn(
+        'Turn it off',
+        crypto.randomUUID(),
+        new AbortController().signal,
+      );
+      expect(answer).not.toContain('Success!');
+      if (outcome === 'executed' || outcome === 'unknown')
+        expect(answer).toContain('last reported on at 33%');
+      expect(request).toHaveBeenCalledTimes(1);
+    },
+  );
+  it('keeps the light reference until New chat and never sends household turns to inference', async () => {
+    const ids: string[] = [];
+    request.mockImplementation(async (url, options) => {
+      if (url !== '/api/browser/lights') return Response.json(status);
+      const { sessionId } = JSON.parse(String(options?.body));
+      ids.push(sessionId);
+      return Response.json({
+        kind: 'lights.list',
+        text: 'Desk is on at 50%.',
+      });
+    });
+    view('/satellite');
+    async function ask(message: string) {
+      fireEvent.change(screen.getByLabelText('Message'), {
+        target: { value: message },
+      });
+      fireEvent.click(screen.getByLabelText('Send message'));
+      await waitFor(() => expect(screen.queryByText('Stop')).toBeNull());
+    }
+    await ask('List lights');
+    expect(await screen.findByText('Desk is on at 50%.')).toBeTruthy();
+    await ask('How bright is it?');
+    await ask('Get dimmer percentage');
+    await ask('What percentage is it set to?');
+    await ask('What is the brightness of the desk light?');
+    await ask('Is it on?');
+    fireEvent.click(screen.getByText('New chat'));
+    await ask('What lights do I have?');
+    expect(ids).toHaveLength(7);
+    expect(ids[0]).toEqual(ids[1]);
+    expect(ids[0]).not.toEqual(ids[6]);
+    expect(
+      request.mock.calls.some(([url]) => url === '/api/inference/chat'),
+    ).toBe(false);
+  });
+  it('reports unavailable light access without asking the language model', async () => {
+    request.mockImplementation(async (url) =>
+      url === '/api/browser/lights'
+        ? new Response(null, { status: 503 })
+        : Response.json(status),
+    );
+    view('/assistant');
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'List lights' },
+    });
+    fireEvent.click(screen.getByLabelText('Send message'));
+    expect(await screen.findByText(/Light status unavailable/)).toBeTruthy();
+    expect(
+      request.mock.calls.some(([url]) => url === '/api/inference/chat'),
+    ).toBe(false);
+  });
   it('loads status, recovers from failure and never sends browser credentials in the request headers', async () => {
     request.mockRejectedValueOnce(Error('private'));
     view();

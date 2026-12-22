@@ -754,3 +754,114 @@ main.pairing {
 .pairing [role='alert'] {
   color: #a32242;
 }
+
+.answer.lightAnswer {
+  width: 100%;
+}
+.lightAnswer > div {
+  flex: 1;
+  min-width: 0;
+}
+.lightList {
+  white-space: normal;
+  background: white;
+  color: #232744;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 0 14px;
+  font-size: 0.925rem;
+  font-variant-numeric: tabular-nums;
+}
+.lightList ul {
+  max-height: clamp(120px, 30dvh, 420px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lightList li,
+.lightSummary,
+.lightTools,
+.lightMatches,
+.lightMeter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lightSummary,
+.lightMatches {
+  justify-content: space-between;
+  color: var(--muted);
+  flex-wrap: wrap;
+  padding: 12px 0;
+}
+.lightSummary strong,
+.lightList li strong {
+  color: #232744;
+  font-weight: 600;
+}
+.lightTools {
+  padding-bottom: 12px;
+  flex-wrap: wrap;
+}
+.lightTools input,
+.lightTools select {
+  background: #f7f7fc;
+  border: 1px solid #d6d9e6;
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+.lightTools input {
+  flex: 1;
+  min-width: 95px;
+  width: 100%;
+}
+.lightList li strong {
+  margin-right: auto;
+}
+.lightList li {
+  padding: 11px 0;
+}
+.lightList li + li,
+.lightTools + ul li:first-child,
+.lightMatches {
+  border-top: 1px solid var(--line);
+}
+.lightMeter {
+  color: var(--violet);
+  font-weight: 600;
+}
+.lightMeter span {
+  background: #eceafa;
+  border-radius: 8px;
+  width: clamp(48px, 10vw, 110px);
+  height: 6px;
+}
+.lightMeter i {
+  display: block;
+  height: 100%;
+  background: #7965e2;
+  border-radius: inherit;
+}
+.lightPower {
+  font-weight: 600;
+  background: #eff0f5;
+  color: #525974;
+  border-radius: 20px;
+  text-align: center;
+  min-width: 48px;
+  padding: 2px 8px;
+}
+.lightPower.on {
+  background: #dbf7ed;
+  color: #086347;
+}
+@media (max-width: 520px) {
+  .lightMeter span {
+    display: none;
+  }
+  .lightList {
+    padding: 0 10px;
+  }
+}

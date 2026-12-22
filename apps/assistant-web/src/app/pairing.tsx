@@ -41,8 +41,8 @@ export function PairBrowser({ onSuccess }: { onSuccess: () => void }) {
         <Brand />
         <h1>Pair this browser</h1>
         <p>
-          For local chat and diagnostics, run this command in the project folder
-          on the Docker host.
+          For local chat, enabled light controls and diagnostics, run this
+          command in the project folder on the Docker host.
         </p>
         <code>docker compose exec api node scripts/pair-browser.mjs</code>
         <label htmlFor="pair-code">One-time code</label>

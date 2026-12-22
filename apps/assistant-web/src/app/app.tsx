@@ -1,3 +1,4 @@
+import { LightList } from './light-list';
 import { useEffect, useRef, useState } from 'react';
 import {
   Link,
@@ -261,16 +262,16 @@ function Thread({
           <div className="empty">
             <Icon name="wave" size={46} />
             <h2>How can I help?</h2>
-            <p>Ask a question or start a conversation.</p>
+            <p>Ask a question or try “List lights”.</p>
           </div>
         )}
         {chat.turns.map((turn, index) => (
-          <article key={index}>
+          <article key={turn.id}>
             <div className="question">{turn.message}</div>
-            <div className="answer">
+            <div className={turn.lights ? 'answer lightAnswer' : 'answer'}>
               <Icon name="wave" />
               <div>
-                {turn.reply}
+                {turn.lights ? <LightList lights={turn.lights} /> : turn.reply}
                 {chat.busy && index === chat.turns.length - 1 && (
                   <span className="thinking">
                     {turn.reply ? ' ▍' : 'Thinking…'}
@@ -295,7 +296,8 @@ function Thread({
       </div>
       <Composer chat={chat} onSend={() => undefined} />
       <small>
-        Each message is answered independently. Chat cannot control devices.
+        Try “List lights” or “How bright is it?”. Changing a light requires
+        write access.
       </small>
     </section>
   );

@@ -6,6 +6,10 @@ import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
 // Preserve the loopback Host header for same-origin browser authentication.
 const proxy = {
+  '^/api/browser/lights$': {
+    target: process.env.DEV_LIGHTS_PROXY ?? 'http://127.0.0.1:3100',
+    changeOrigin: false,
+  },
   '/api': {
     target: process.env.DEV_API_PROXY ?? 'http://127.0.0.1:3000',
     changeOrigin: false,

@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import type { DependencyHealth } from '@home-assist/contracts';
-import { ChatFailure, dependencies, streamChat } from './client';
+import type { DependencyHealth, LightSummary } from '@home-assist/contracts';
+import {
+  ChatFailure,
+  dependencies,
+  streamChat,
+  lightPrompt,
+  lightTurn,
+  lightCommand,
+} from './client';
 
 export function useConnection() {
   const [health, setHealth] = useState<DependencyHealth | null | undefined>();
@@ -40,11 +47,14 @@ export function useConnection() {
 }
 
 interface Turn {
+  id: string;
+  lights?: LightSummary[];
   message: string;
   reply: string;
   notice?: string;
 }
 export function useConversation() {
+  const lightSession = useRef<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -57,26 +67,46 @@ export function useConversation() {
     current.current = control;
     setBusy(true);
     setDraft('');
-    const turn: Turn = { message, reply: '' };
+    const turn: Turn = { id: crypto.randomUUID(), message, reply: '' };
     const earlier = turns.slice(-23);
     setTurns([...earlier, turn]);
     let reply = '';
     try {
+      if (lightPrompt(message)) {
+        lightSession.current ??= crypto.randomUUID();
+        const result = await lightTurn(
+          message,
+          lightSession.current,
+          control.signal,
+        );
+        setTurns([
+          ...earlier,
+          {
+            ...turn,
+            ...(typeof result === 'string' ? { reply: result } : result),
+          },
+        ]);
+        return;
+      }
+      lightSession.current = null;
       await streamChat(
         message,
         AbortSignal.any([control.signal, AbortSignal.timeout(305000)]),
         (text) => {
           reply = text;
-          setTurns([...earlier, { message, reply }]);
+          setTurns([...earlier, { ...turn, reply }]);
         },
       );
     } catch (error) {
+      lightSession.current = null;
       const notice = control.signal.aborted
-        ? 'Response stopped.'
+        ? lightCommand(message)
+          ? 'Stopped waiting. Check the light before trying again.'
+          : 'Response stopped.'
         : error instanceof ChatFailure
           ? error.message
           : 'Connection lost. Check the API and try again.';
-      setTurns([...earlier, { message, reply, notice }]);
+      setTurns([...earlier, { ...turn, reply, notice }]);
     } finally {
       current.current = null;
       setBusy(false);
@@ -91,6 +121,7 @@ export function useConversation() {
     stop: () => current.current?.abort(),
     clear: () => {
       if (!current.current) {
+        lightSession.current = null;
         setTurns([]);
         setDraft('');
       }
