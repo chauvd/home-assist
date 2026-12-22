@@ -1,4 +1,10 @@
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+  utimesSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { provision, keyName, registryName } from './clients/registry';
@@ -218,6 +224,9 @@ it('pairs once, restricts browser sessions to the local origin and revokes on lo
       clock.mockRestore();
     }
     writeFileSync(ticket, '');
+    // Avoid comparing a just-written fractional filesystem timestamp to a rounded clock.
+    const issued = new Date(Date.now() - 1000);
+    utimesSync(ticket, issued, issued);
     const paired = await pair();
     expect(paired.status).toBe(200);
     expect((await pair()).status).toBe(401);
