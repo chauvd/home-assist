@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed on 2026-12-21 for [Phase 8.2](../development/ROADMAP.md#phase-82--local-home-assistant-mcp-integration-and-tool-discovery). The roadmap approves planning. Network access, new privileges and physical tests require separate approval.
+Accepted for the isolated [Phase 8.2](../development/ROADMAP.md#phase-82--local-home-assistant-mcp-integration-and-tool-discovery) verification on 2026-12-22. Permanent deployment requires separate approval.
 
 ## Context
 
@@ -10,9 +10,11 @@ The headless satellite needs to ask the custom agent about local devices. Home A
 
 ## Decision
 
+The operator approved the direct home LAN route in [ADR-0017](0017-trusted-home-network.md) and a temporary single-light verification grant. Permanent satellite privileges and live MCP writes remain outside that approval.
+
 Place the MCP client behind the Assistant API. The satellite sends its request using its own identity. The agent validates the requested operation, checks the caller's grant and target, and invokes a reviewed tool through the provider. Return only normalized state or a clear failure to the satellite.
 
-Start with the [Home Assistant MCP server](https://www.home-assistant.io/integrations/mcp_server/) main endpoint configured for read-only Device control. Verify the installed version and actual response scope. Reject tools that could expose unrelated household data. Discovery alone grants no authority.
+Start with the [Home Assistant MCP server](https://www.home-assistant.io/integrations/mcp_server/) main endpoint configured for read-only Device control. Verify the installed version and actual response scope. Reject tools that could expose unrelated household data. Discovery alone grants no authority. The verified Core 2026.12.3 mapping requires both domain and exact ID filters, one exposed light, one result and an independent REST name and state match. Reject ambiguous responses. See the [live check](../development/mcp.md#12-run-a-single-authorized-live-read).
 
 ## Alternatives Considered
 

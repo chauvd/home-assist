@@ -106,16 +106,16 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                                            |
-| -------------------------- | ------------------------------------------------ |
-| Current phase              | Phase 8.2 — Local Home Assistant MCP integration |
-| Current milestone          | M4 — Voice-controlled lighting MVP               |
-| Overall status             | In Progress                                      |
-| Development environment    | Windows / Docker Desktop                         |
-| Production target          | Linux home lab                                   |
-| Initial device integration | Leviton                                          |
-| Initial satellite          | Windows workstation / headless voice client      |
-| Last reviewed              | 2026-12-21                                       |
+| Attribute                  | Value                                                           |
+| -------------------------- | --------------------------------------------------------------- |
+| Current phase              | Phase 9 — Headless satellite and push-to-talk voice interaction |
+| Current milestone          | M4 — Voice-controlled lighting MVP                              |
+| Overall status             | In Progress                                                     |
+| Development environment    | Windows / Docker Desktop                                        |
+| Production target          | Linux home lab                                                  |
+| Initial device integration | Leviton                                                         |
+| Initial satellite          | Windows workstation / headless voice client                     |
+| Last reviewed              | 2026-12-22                                                      |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
@@ -135,6 +135,8 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 | M9        | Linux home lab readiness               | 17              | Not Started |
 | M10       | Expanded household ecosystem           | 18–20           | Deferred    |
 
+Phase 17.1 is optional and does not gate M9 or subsequent phases.
+
 ## 5. Phase Overview
 
 | Phase | Description                                             | Status      |
@@ -149,7 +151,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 |     7 | Agent orchestration and secure device tools             | Complete    |
 |     8 | Optional Assistant Web                                  | Complete    |
 |   8.1 | Client authentication and automated provisioning        | Complete    |
-|   8.2 | Local Home Assistant MCP integration and tool discovery | Not Started |
+|   8.2 | Local Home Assistant MCP integration and tool discovery | Complete    |
 |     9 | Headless satellite and push-to-talk voice interaction   | Not Started |
 |    10 | Wake word and hands-free operation                      | Not Started |
 |    11 | Dedicated device deployment and audio quality           | Not Started |
@@ -159,20 +161,21 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 |    15 | Model customization, training and evaluation            | Not Started |
 |    16 | Multimodal vision capabilities                          | Not Started |
 |    17 | Production hardening and home lab deployment            | Not Started |
+|  17.1 | Optional encryption for Home Assistant transport        | Deferred    |
 |    18 | Google Nest integration                                 | Deferred    |
 |    19 | UniFi integration                                       | Deferred    |
 |    20 | Advanced household intelligence                         | Deferred    |
 
 ### Planning decisions (2026-12-21)
 
-Phases 8 and 8.1 are complete. Phase 8.2 connects the custom agent to local Home Assistant through MCP before Phase 9 adds voice input. Dedicated satellites move from deferred work into Phases 9–12. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
+Phases 8, 8.1 and 8.2 are complete. The isolated agent read passed against local Home Assistant. Phase 9 adds voice input. Dedicated satellites move from deferred work into Phases 9–12. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
 
 - [Assistant and Home Assistant responsibilities](../adr/0011-assistant-independence.md)
 - [Headless satellite and optional clients](../adr/0012-headless-satellite.md)
 - [Audio privacy and retention](../adr/0013-audio-privacy.md)
 - [Model development lifecycle](../adr/0014-model-lifecycle.md)
 - [Client identity and provisioning](../adr/0015-client-provisioning.md)
-- [Proposed local MCP integration](../adr/0016-local-home-assistant-mcp.md)
+- [Isolated local MCP verification](../adr/0016-local-home-assistant-mcp.md)
 
 Independent tasks may be implemented in parallel when dependencies are satisfied and doing so does not compromise security or architectural consistency.
 
@@ -643,7 +646,7 @@ On 2026-12-21, 91 Vitest tests, 11 uncached Nx tasks, three direct API TypeScrip
 
 Phase 6 closed on 2026-12-21 after repeating the 93 tests, 11 uncached Nx tasks, direct API type checks, compiled loopback integration and web proxy discovery checks. [ADR-0009](../adr/0009-read-only-home-access.md) covers local read access. The Compose API retains its existing network isolation. No device mutation routes are exposed.
 
-**Deployment follow-up.** Live HAOS access remains unverified. Before relying on household state, run the [host API check](api.md) against the independent VM with a trusted HTTPS origin or secure loopback tunnel, separate credentials and an explicitly approved light.
+**Deployment follow-up.** Live HAOS access remains unverified. Before relying on household state, run the [host API check](api.md) against the independent VM with a [trusted home LAN origin](../adr/0017-trusted-home-network.md), separate credentials and an explicitly approved light.
 
 ### Configuration verification
 
@@ -877,7 +880,7 @@ Demonstrate authenticated workstation and browser flows, lifecycle recovery and 
 
 ## Phase 8.2 — Local Home Assistant MCP integration and tool discovery
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M4
 
@@ -889,17 +892,41 @@ Let an authenticated satellite send a household request to the custom agent thro
 
 ### Prerequisites and decisions
 
-The Compose API currently has no LAN route to HAOS. Workstation credentials currently grant no household access. Review [ADR-0016](../adr/0016-local-home-assistant-mcp.md) and obtain approval for the connection path and separate satellite grants before enabling them. Confirm the installed HAOS version supports the required MCP restrictions. Use simulations until these prerequisites are satisfied.
+The Compose API currently has no LAN route to HAOS. Workstation credentials currently grant no household access. Use the host-run API with [direct LAN HTTP](../adr/0017-trusted-home-network.md) and the approved temporary single-light grant. Review the live catalog before enabling a tool. Permanent satellite grants require separate approval.
 
 ### Deliverables
 
-- [ ] Evaluate the official TypeScript SDK and define an MCP provider boundary, typed configuration and authenticated local transport. Keep credentials server-side and the provider disabled by default.
-- [ ] Configure the Home Assistant MCP main endpoint for read-only Device control, exposing only the approved test light. Verify the effective tools and returned data before enabling agent access.
-- [ ] Add an authenticated satellite request path to the agent. Require a revocable household read grant distinct from chat, speech, browser sessions and write access.
-- [ ] Discover tools and validate schemas, arguments and results. Map reviewed tools to stable Phase 7 operations. Deny new or changed tools, broad household context, administrative actions and unapproved targets.
-- [ ] Bound discovery, response sizes, retries and execution time. Support cancellation, reconnect and shutdown. Revalidate tools after reconnect and record sanitized audit outcomes.
-- [ ] Evaluate MCP lighting writes in simulation against Phase 7 policy and independent state verification. Keep live MCP writes disabled pending separate approval. Never replay uncertain actions through another provider.
-- [ ] Test with a simulated satellite, MCP server and Home Assistant. Cover malformed responses, changed schemas, revoked grants, denied targets, timeouts and outages. Document setup, troubleshooting and rollback.
+- [x] Evaluate the official TypeScript SDK with a [local stdio exercise](mcp.md) covering tool creation, discovery, simulated state reads and denials.
+- [x] Define the MCP light reader boundary, typed connection settings and authenticated loopback HTTP transport. Keep credentials server-side and the provider disabled by default.
+- [x] Verify the existing agent and reader guard against a temporary HTTP lamp server. Reject unauthorized callers and unapproved targets before discovery.
+- [x] Bind a reviewed Home Assistant tool contract and protected credential source to the API after connection approval. The practice tool is specific to the simulator.
+- [x] Configure the Home Assistant MCP main endpoint for read-only Device control, exposing only the approved test light. Operator confirmed setup on 2026-12-21.
+- [x] Verify the effective tools and returned data before enabling agent access.
+- [x] Add an authenticated satellite request path to the agent. Require a revocable household read grant distinct from chat, speech, browser sessions and write access.
+- [x] Discover tools and validate schemas, arguments and results. Map reviewed tools to stable Phase 7 operations. Deny new or changed tools, broad household context, administrative actions and unapproved targets.
+- [x] Bound discovery, response sizes, retries and execution time. Support cancellation, reconnect and shutdown. Revalidate tools after reconnect and record sanitized audit outcomes.
+- [x] Evaluate MCP lighting writes in simulation against Phase 7 policy and independent state verification. Keep live MCP writes disabled pending separate approval. Never replay uncertain actions through another provider.
+- [x] Test with a simulated satellite, MCP server and Home Assistant. Cover malformed responses, changed schemas, revoked grants, denied targets, timeouts and outages. Document setup, troubleshooting and rollback.
+
+### Validation on 2026-12-21
+
+The stdio and [HTTP exercises](mcp.md#7-switch-to-streamable-http) passed discovery, read and expected denial checks. The TypeScript client and server packages are pinned to 2.6.0 with Zod 4.6.7. The HTTP test injected the reader into a temporary NestJS agent using the existing reader policy. Repeated reads rediscovered the tool. Invalid credentials, unapproved targets, cancelled requests and oversized replies were rejected.
+
+All 188 Vitest tests, 11 uncached Nx tasks and three API TypeScript checks passed. The simulated satellite used the workstation verifier with a test-only grant. Chat-only, revoked and denied requests made zero MCP calls. Deadline, shutdown, cancellation and outage checks passed. Chat continued after the simulated MCP server stopped. In-memory write tests distinguished acknowledged, verified and uncertain results without replay. Keep Phase 7 REST for lighting commands and independent verification in Phase 9. Live MCP writes remain disabled.
+
+### Validation on 2026-12-22
+
+The operator approved a temporary read grant and initially selected a local SSH tunnel for one identified Leviton dimmer on HAOS 18.4 with Core 2026.12.3. Keep the entity ID in local settings only. The offline launcher checks passed, including rejection of an incorrect fingerprint. The simulated catalog command initialized MCP and listed tools without invoking any. All 189 Vitest tests, 11 uncached Nx tasks and three API TypeScript checks passed.
+
+The temporary verification API now exercises a single-use, 60-second grant with the workstation verifier. The HTTP suite passed replay, expiry, registry rotation, revocation and unrelated-operation denials. The guard is limited to the isolated simulator and live verifier. The [Core contract review](mcp.md#core-2026123-review) identified partial matching and ambiguous identity in live context results.
+
+The operator subsequently approved [direct HTTP on the trusted home LAN](mcp.md#11-inspect-the-catalog-over-the-trusted-home-lan). SSH and encryption are no longer prerequisites. The host resolved the configured name to private IPv4. Anonymous REST and MCP GET requests returned 401 and 405 respectively. These checks did not authenticate or call tools.
+
+After the LAN change, 207 Vitest tests, three TypeScript checks and 11 uncached Nx tasks passed. The simulated catalog CLI listed tools without invoking any. Coverage includes public address rejection, private address resolution, interrupted DNS and WebSocket connections and redirect refusal.
+
+**Live verification passed.** The operator supplied a private credential file and authorized one dimmer. Authenticated discovery returned four read-only tools. Only the reviewed filtered context tool was called. A simulated satellite authenticated to a temporary loopback NestJS API. Its single-use grant authorized one agent state query. The result contained one light matching the approved REST name and state. No writes were issued. The verifier had no writer or model and did not change HAOS or manual controls. The temporary API closed and its grant was revoked. No household data is recorded here.
+
+The [opt-in live check](mcp.md#12-run-a-single-authorized-live-read) passed separately from 216 deterministic Vitest tests, three API TypeScript checks and 11 uncached Nx tasks. Phase 9 must retain single-light exposure, scoped verification and separate grants. Keep REST for deterministic commands. Live MCP writes, permanent satellite grants and Compose LAN access remain disabled. Encryption is optional under Phase 17.1.
 
 ### Acceptance Criteria
 
@@ -1250,3 +1277,31 @@ A clean host can be provisioned from documented configuration. Core voice and au
 ### Completion Gate
 
 Record a Linux deployment rehearsal, security review, offline test, backup restoration and rollback with sanitized evidence.
+
+---
+
+## Phase 17.1 — Optional encryption for Home Assistant transport
+
+**Status:** Deferred
+
+**Milestone:** M9
+
+**Dependencies:** Phase 8.2. Independent of the Phase 17 completion gate.
+
+### Objective
+
+Offer encrypted backend connections to Home Assistant for operators who choose to migrate from trusted LAN HTTP. Remote client security requirements remain unchanged.
+
+### Deliverables
+
+- [ ] Configure a trusted certificate and local name for Home Assistant. Document enrollment, renewal and revocation.
+- [ ] Support authenticated HTTPS for MCP and verify existing REST HTTPS and WebSocket WSS support.
+- [ ] Test certificate expiry, name mismatch, untrusted issuers, redirect rejection and recovery without automatic plaintext fallback.
+
+### Acceptance Criteria
+
+The agent can verify an approved light over encrypted transport. Invalid certificates fail closed. Operators can explicitly restore the trusted LAN configuration.
+
+### Completion Gate
+
+Record a verified encrypted read, certificate rotation and rollback without disclosing household details.

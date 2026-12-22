@@ -40,6 +40,10 @@ Browse `/api/docs` or import `/api/openapi.json`. See the [Assistant API guide](
 
 Use [`.env.example`](../../.env.example) for optional local overrides. Inspect inferred targets with `pnpm nx show project assistant-api` or `pnpm nx show project assistant-web`. Use `pnpm nx graph` to explore project dependencies.
 
+## MCP practice
+
+Follow the [MCP walkthrough](mcp.md) to create, discover and call a simulated light tool. Start with `pnpm mcp:demo list`, then try `pnpm mcp:http` for authenticated loopback HTTP. No credentials or running containers are required.
+
 ## Browser satellite
 
 Open [Overview](http://127.0.0.1:4200/). Run `docker compose exec api node scripts/pair-browser.mjs` from a private terminal and paste the one-time code into the pairing screen within five minutes. For a host-run API, use `node scripts/pair-browser.mjs` under the API user. Keep codes out of logs and transcripts. The browser receives an HttpOnly cookie valid for eight hours or until API restart. Use **Settings > Sign out** to end the session. Re-pair after expiry.
