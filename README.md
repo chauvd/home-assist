@@ -6,11 +6,11 @@ Home Assist combines the open-source Home Assistant ecosystem with locally hoste
 
 The platform is designed to provide an extensible alternative to commercial cloud-dependent home assistants, with an emphasis on privacy, security, reliability, interoperability, and household resilience.
 
-**Current state:** The NestJS API and React web app are generated scaffolds. The architecture below describes the intended system. Follow the [development guide](docs/development/README.md) to run the workspace and the [roadmap](docs/development/ROADMAP.md#33-current-focus) for verified progress.
+The architecture below describes the intended system. Follow the [development guide](docs/development/README.md) to run the workspace and the [roadmap](docs/development/ROADMAP.md#33-current-focus) for verified progress.
 
 ## Initial goal
 
-Select a microphone and speaker, press to talk, and ask Home Assist to dim an approved light. The system should transcribe locally, resolve the entity, validate and authorize the action, execute it through Home Assistant, and verify the outcome where possible. The user should see and hear the result without requiring a cloud AI provider. See the [MVP acceptance scenario](docs/development/ROADMAP.md#mvp-acceptance-scenario).
+With the browser closed, press to talk on a Windows workstation and ask Home Assist to dim an approved light. The satellite should speak the verified outcome. General questions should still receive local spoken answers when Home Assistant is unavailable. See the [MVP acceptance scenario](docs/development/ROADMAP.md#mvp-acceptance-scenario).
 
 ## Objectives
 
@@ -27,17 +27,17 @@ Select a microphone and speaker, press to talk, and ask Home Assist to dim an ap
 
 ## Architectural Principles
 
-| Principle | Description |
-|---|---|
-| Local-first | Prefer local processing, storage, and device communication wherever practical. |
-| Privacy by design | Minimize collection, retention, and external transmission of household data. |
-| Security by design | Enforce authentication, authorization, least privilege, and validated device interactions. |
-| Modularity | Maintain clearly defined boundaries between applications, domains, and infrastructure. |
-| Interoperability | Prefer open standards and established open-source protocols. |
-| Resilience | Ensure essential home automation remains operational when optional services fail. |
-| Portability | Support local development and dedicated home lab deployment without application redesign. |
-| Extensibility | Allow new devices, AI models, providers, and satellites to be introduced independently. |
-| Maintainability | Prefer established technologies and straightforward operational models over unnecessary complexity. |
+| Principle          | Description                                                                                         |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| Local-first        | Prefer local processing, storage, and device communication wherever practical.                      |
+| Privacy by design  | Minimize collection, retention, and external transmission of household data.                        |
+| Security by design | Enforce authentication, authorization, least privilege, and validated device interactions.          |
+| Modularity         | Maintain clearly defined boundaries between applications, domains, and infrastructure.              |
+| Interoperability   | Prefer open standards and established open-source protocols.                                        |
+| Resilience         | Ensure essential home automation remains operational when optional services fail.                   |
+| Portability        | Support local development and dedicated home lab deployment without application redesign.           |
+| Extensibility      | Allow new devices, AI models, providers, and satellites to be introduced independently.             |
+| Maintainability    | Prefer established technologies and straightforward operational models over unnecessary complexity. |
 
 ## System Architecture
 
@@ -45,7 +45,8 @@ Home Assistant provides the underlying home automation and device abstraction la
 
 ```mermaid
 flowchart TD
-    Client["Assistant Web / Satellite"]
+    Client["Headless voice satellite"]
+    Web["Optional tablet or desktop UI"]
     API["Assistant API"]
     Agent["Agent Orchestration"]
     Policy["Authorization and Tool Policies"]
@@ -56,7 +57,8 @@ flowchart TD
     Wake["Wake Word Detection"]
     DB["PostgreSQL"]
 
-    Client <-->|HTTP / WebSocket| API
+    Client <-->|Authenticated session| API
+    Web <-->|Chat and diagnostics| API
     API --> Agent
     Agent --> Policy
     Agent --> Ollama
@@ -108,19 +110,7 @@ The API acts as the trusted boundary between user-facing clients and privileged 
 
 ### Assistant Web
 
-The Assistant Web application is a React and Vite single-page application responsible for:
-
-- Voice and text interaction.
-- Microphone and camera capture.
-- Audio playback.
-- Conversational transcripts.
-- Interactive assistant displays.
-- Device and room controls.
-- Integration configuration.
-- Satellite configuration.
-- Operational dashboards and diagnostics.
-
-The application supports both a traditional dashboard experience and a fullscreen satellite experience.
+Assistant Web is an optional React and Vite client for local chat, fullscreen interaction, media checks and diagnostics. Browser access to household tools remains deferred.
 
 ### Artificial Intelligence
 
@@ -179,7 +169,7 @@ A satellite is a client device that provides one or more physical interaction ca
 - Wake word detection.
 - Touch or keyboard input.
 
-During initial development, a Windows workstation and web browser will provide these capabilities.
+The planned [headless satellite](docs/adr/0012-headless-satellite.md) will use the workstation microphone and speakers. Hands-free activation will be opt-in. [Audio retention](docs/adr/0013-audio-privacy.md) and [model training](docs/adr/0014-model-lifecycle.md) require separate approval.
 
 Future satellites may include tablets, dedicated touchscreen devices, Raspberry Pi-based devices, embedded hardware, or native desktop applications.
 
@@ -271,61 +261,61 @@ Home automation and security functions must not depend exclusively on language m
 
 ## Failure Behaviour
 
-| Failure | Expected behaviour |
-|---|---|
-| Internet unavailable | Local devices and automations remain operational. |
-| Ollama unavailable | Deterministic home automation remains available. |
-| Assistant API unavailable | Home Assistant remains independently operational. |
-| Speech services unavailable | Text and manual device controls remain available. |
-| Satellite unavailable | Other clients and automations remain operational. |
-| NAS unavailable | Active services continue using local storage. |
-| Vendor cloud unavailable | Locally controlled devices remain operational. |
-| Power outage | Essential services continue for the available UPS runtime. |
+| Failure                     | Expected behaviour                                         |
+| --------------------------- | ---------------------------------------------------------- |
+| Internet unavailable        | Local devices and automations remain operational.          |
+| Ollama unavailable          | Deterministic home automation remains available.           |
+| Assistant API unavailable   | Home Assistant remains independently operational.          |
+| Speech services unavailable | Text and manual device controls remain available.          |
+| Satellite unavailable       | Other clients and automations remain operational.          |
+| NAS unavailable             | Active services continue using local storage.              |
+| Vendor cloud unavailable    | Locally controlled devices remain operational.             |
+| Power outage                | Essential services continue for the available UPS runtime. |
 
 ## Technology Stack
 
 This table includes planned capabilities. Check the [manifest](package.json) and [lockfile](pnpm-lock.yaml) for installed tooling.
 
-| Category | Technology |
-|---|---|
-| Monorepo | Nx |
-| Package management | pnpm |
-| Language | TypeScript |
-| Runtime | Node.js |
-| Backend | NestJS |
-| Frontend | React |
-| Frontend bundler | Vite |
-| Frontend routing | React Router |
-| Home automation | Home Assistant Container |
-| AI inference | Ollama |
-| Speech-to-text | Faster Whisper |
-| Text-to-speech | Piper |
-| Wake word detection | openWakeWord |
-| Speech interoperability | Wyoming Protocol |
-| Persistence | PostgreSQL |
-| IoT messaging | MQTT / Eclipse Mosquitto, when required |
-| Containerization | Docker |
-| Deployment | Docker Compose |
-| Linting | ESLint |
-| Formatting | Prettier |
-| Unit testing | Vitest |
-| Browser end-to-end testing | Playwright |
-| Infrastructure testing | Testcontainers |
-| API testing | Supertest |
-| HTTP mocking | Mock Service Worker |
-| Observability | OpenTelemetry |
+| Category                   | Technology                              |
+| -------------------------- | --------------------------------------- |
+| Monorepo                   | Nx                                      |
+| Package management         | pnpm                                    |
+| Language                   | TypeScript                              |
+| Runtime                    | Node.js                                 |
+| Backend                    | NestJS                                  |
+| Frontend                   | React                                   |
+| Frontend bundler           | Vite                                    |
+| Frontend routing           | React Router                            |
+| Home automation            | Home Assistant Container                |
+| AI inference               | Ollama                                  |
+| Speech-to-text             | Faster Whisper                          |
+| Text-to-speech             | Piper                                   |
+| Wake word detection        | openWakeWord                            |
+| Speech interoperability    | Wyoming Protocol                        |
+| Persistence                | PostgreSQL                              |
+| IoT messaging              | MQTT / Eclipse Mosquitto, when required |
+| Containerization           | Docker                                  |
+| Deployment                 | Docker Compose                          |
+| Linting                    | ESLint                                  |
+| Formatting                 | Prettier                                |
+| Unit testing               | Vitest                                  |
+| Browser end-to-end testing | Playwright                              |
+| Infrastructure testing     | Testcontainers                          |
+| API testing                | Supertest                               |
+| HTTP mocking               | Mock Service Worker                     |
+| Observability              | OpenTelemetry                           |
 
 ## Repository guide
 
-| Topic | Reference |
-|---|---|
-| Setup, applications, tests and directory layout | [Local development](docs/development/README.md) |
+| Topic                                            | Reference                                             |
+| ------------------------------------------------ | ----------------------------------------------------- |
+| Setup, applications, tests and directory layout  | [Local development](docs/development/README.md)       |
 | Milestones, dependencies and acceptance criteria | [Implementation roadmap](docs/development/ROADMAP.md) |
-| Engineering rules and agent workflow | [AGENTS.md](AGENTS.md) |
-| Significant design decisions | [Architecture decision records](docs/adr/README.md) |
-| Library boundaries | [Nx libraries](docs/libs/README.md) |
-| Planned service ports and configuration | [Infrastructure](docs/infrastructure/README.md) |
-| Local containers and home lab operations | [Deployment](docs/deployment/README.md) |
+| Engineering rules and agent workflow             | [AGENTS.md](AGENTS.md)                                |
+| Significant design decisions                     | [Architecture decision records](docs/adr/README.md)   |
+| Library boundaries                               | [Nx libraries](docs/libs/README.md)                   |
+| Planned service ports and configuration          | [Infrastructure](docs/infrastructure/README.md)       |
+| Local containers and home lab operations         | [Deployment](docs/deployment/README.md)               |
 
 ## References
 
