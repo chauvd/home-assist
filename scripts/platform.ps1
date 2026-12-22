@@ -4,7 +4,8 @@ param(
     [ValidateSet('Start', 'Stop', 'Refresh')]
     [string]$Action,
     [ValidateSet('Docker', 'External')]
-    [string]$HomeAssistantProvider
+    [string]$HomeAssistantProvider,
+    [switch]$ProvisionWorkstation
 )
 
 $ErrorActionPreference = 'Stop'
@@ -60,6 +61,7 @@ try {
     $up = @('up', '-d', $mode, '--wait', '--wait-timeout', '300')
     if ($manageAutomation) { Invoke-PlatformCompose $automation $up }
     Invoke-PlatformCompose $apps $up
+    if ($ProvisionWorkstation) { & "$PSScriptRoot/setup-workstation.ps1" }
 }
 finally {
     Pop-Location

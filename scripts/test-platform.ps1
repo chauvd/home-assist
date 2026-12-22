@@ -18,6 +18,9 @@ function Assert-PlatformCalls([string[]]$Expected) {
 
 $automation = 'compose -p home-assist-automation -f compose.home-assistant.yaml'
 $apps = 'compose -p home-assist -f compose.yaml -f compose.override.yaml'
+if (Test-Path -LiteralPath "$PSScriptRoot/../config/local" -PathType Container) {
+    $apps += ' -f deployment/local/compose.settings.yaml'
+}
 $checks = @("$automation config --quiet", "$apps config --quiet")
 $prepare = @("$apps build --pull --no-cache", "$automation pull")
 

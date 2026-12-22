@@ -8,10 +8,25 @@ x-development: &development
   networks: [applications]
 
 services:
+  provision:
+    build:
+      context: .
+      dockerfile: deployment/local/Dockerfile
+      target: provision
+    network_mode: none
+    restart: 'no'
+    command: ['node', 'scripts/provision-client.mts', 'ensure']
+    volumes:
+      - client-registry:/var/lib/assistant/registry
+      - workstation-credentials:/var/lib/assistant/credentials
   api:
     <<: *development
     networks: [applications, inference, speech]
+    depends_on:
+      provision:
+        condition: service_completed_successfully
     environment:
+      ASSISTANT_CLIENT_REGISTRY: /var/lib/assistant/registry
       API_BIND_HOST: '0.0.0.0'
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-}
@@ -24,6 +39,7 @@ services:
       SPEECH_TIMEOUT_MS:
     command: ['pnpm', 'nx', 'serve', 'assistant-api']
     volumes:
+      - client-registry:/var/lib/assistant/registry:ro
       - api-cache:/workspace/.nx/cache
     healthcheck:
       test:
@@ -125,5 +141,7 @@ volumes:
   whisper-models:
   piper-voices:
   ollama-models:
+  client-registry:
+  workstation-credentials:
   api-cache:
   web-cache:
