@@ -31,6 +31,114 @@
         }
       }
     },
+    "intents": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lights.list": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["aliases"],
+          "properties": {
+            "aliases": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          }
+        },
+        "lights.state": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["aliases"],
+          "properties": {
+            "aliases": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          }
+        },
+        "lights.brightness.get": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["aliases"],
+          "properties": {
+            "aliases": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          }
+        },
+        "lights.on": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["aliases"],
+          "properties": {
+            "aliases": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          }
+        },
+        "lights.off": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["aliases"],
+          "properties": {
+            "aliases": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          }
+        },
+        "lights.brightness.set": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["aliases"],
+          "properties": {
+            "aliases": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          }
+        }
+      }
+    },
     "lighting": {
       "type": "object",
       "additionalProperties": false,

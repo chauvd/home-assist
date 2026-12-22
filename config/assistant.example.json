@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "inference": { "timeoutMs": 180000 },
   "speech": { "timeoutMs": 30000 },
+  "intents": { "lights.list": { "aliases": ["show my dimmers"] } },
   "lighting": {
     "verificationTimeoutMs": 5000,
     "pollIntervalMs": 250,

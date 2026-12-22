@@ -38,9 +38,15 @@ In a second terminal, start the client.
 pnpm satellite:chat
 ```
 
-Try `List lights`, then `Is it on?`. The terminal prints one row per light, sorted by friendly name, with power and available brightness. The browser shows power badges and brightness bars. Multi-light results have local name search, power filtering and a scrollable list that fits the screen. Ask again for fresh readings. The live MCP grant still covers one light. Larger lists are simulated in tests. Ask `Get dimmer percentage`, `How bright is the desk light?` or `What percentage is it set to?` after selecting a light. Power must agree between REST and filtered MCP. Brightness comes from the REST snapshot, rounded to the nearest percent. An off light reports off even if a previous level is stored. These questions require only read access. Try `Is the desk light on?` with your configured alias. After `/reset`, asking `Is it on?` requires clarification. Use Ctrl+C to cancel an active turn and `/exit` to leave. Stop the host with Ctrl+C.
+Try `List lights`, `List all lights`, `Show all dimmers` or `Please show me my lights`, then `Is it on?`. The terminal prints one row per light, sorted by friendly name, with power and available brightness. The browser shows power badges and brightness bars. Multi-light results have local name search, power filtering and a scrollable list that fits the screen. Ask again for fresh readings. The live MCP grant still covers one light. Larger lists are simulated in tests. Ask `Get dimmer percentage`, `How bright is the desk light?` or `What percentage is it set to?` after selecting a light. Power must agree between REST and filtered MCP. Brightness comes from the REST snapshot, rounded to the nearest percent. An off light reports off even if a previous level is stored. These questions require only read access. Try `Is the desk light on?` with your configured alias. After `/reset`, asking `Is it on?` requires clarification. Use Ctrl+C to cancel an active turn and `/exit` to leave. Stop the host with Ctrl+C.
 
 The client automatically uses the host key when provisioned. To use another workstation key set `ASSISTANT_SATELLITE_KEY_FILE` and set `PORT` to the intended API port in the client shell. Confirm the API owns that port before connecting. Never point the terminal at a Home Assistant token.
+
+## Phrase variations
+
+`Turn on the desk light and dim it to fifty percent` is one brightness request against a single approved light. The parser also accepts `dim them` for a single named target. It never sends an initial power command. Ambiguous targets and out-of-range levels require clarification.
+
+The same parser handles terminal input, typed browser messages and voice transcripts. For instance, `Switch on the desk light` and `Turn the desk light on` request the same authorized action. `Dim it to fifty percent`, `Set it to half brightness` and `Set it to 50%` request the same brightness. Use [command aliases](../infrastructure/configuration.md#command-aliases) for household vocabulary. The separate `ASSISTANT_LIGHT_ALIASES` setting names the device.
 
 ## Paired browser satellite
 

@@ -1,3 +1,4 @@
+import { Settings } from '../configuration/settings';
 import {
   ForbiddenException,
   HttpException,
@@ -79,6 +80,7 @@ export class SatelliteService {
   private readonly sessions = new Map<string, Session>();
   private readonly shutdown = new AbortController();
   constructor(
+    @Inject(Settings) private readonly settings: Settings,
     @Inject(AgentService) private readonly agent: AgentService,
     @Inject(ActionService) private readonly actions: ActionService,
     @Inject(SATELLITE_LIGHTS) private readonly home: SatelliteLights | null,
@@ -114,7 +116,7 @@ export class SatelliteService {
     }
     session.busy = true;
     this.sessions.set(key, session);
-    const intent = interpret(request.message);
+    const intent = interpret(request.message, this.settings.phrases);
     let result = 'failed';
     try {
       const reply = await this.respond(

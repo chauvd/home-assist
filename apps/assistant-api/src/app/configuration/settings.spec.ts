@@ -125,7 +125,11 @@ it('keeps the example and editor constraints aligned with runtime defaults', () 
   const defaults = new Settings({}).timeouts;
   expect(
     parseSettings(readFileSync(join(root, 'assistant.example.json'), 'utf8')),
-  ).toEqual({ ...defaults, lighting: new Settings({}).lighting });
+  ).toEqual({
+    ...defaults,
+    phrases: [{ id: 'lights.list', template: 'show my dimmers' }],
+    lighting: new Settings({}).lighting,
+  });
   const schema = JSON.parse(
     readFileSync(join(root, 'assistant.schema.json'), 'utf8'),
   );
@@ -282,4 +286,66 @@ it('authorizes loopback operations and accepts only one concurrent application o
     server.closeAllConnections();
     server.close();
   }
+});
+
+it('hot reloads normalized aliases atomically without changing timeouts', () => {
+  write(30000);
+  const settings = new Settings({ ASSISTANT_CONFIG_FILE: file });
+  const timeouts = settings.timeouts;
+  const set = (intents: unknown) =>
+    writeFileSync(
+      file,
+      JSON.stringify({
+        schemaVersion: 1,
+        inference: { timeoutMs: 30000 },
+        speech: { timeoutMs: 30000 },
+        intents,
+      }),
+    );
+  set({
+    'lights.list': { aliases: ['  Please inventory   lamps! '] },
+    'lights.brightness.set': { aliases: ['adjust {entity} to {percent}'] },
+  });
+  const plan = settings.plan();
+  expect(plan.changed).toEqual(['intents']);
+  expect(settings.phrases).toEqual([]);
+  settings.reload(plan.revision, plan.digest);
+  expect(settings.phrases[0]).toEqual({
+    id: 'lights.list',
+    template: 'inventory lamps',
+  });
+  expect(settings.timeouts).toEqual(timeouts);
+  const snapshot = settings.phrases;
+  set({
+    'lights.on': { aliases: ['power {entity}'] },
+    'lights.off': { aliases: ['Power {entity}!'] },
+  });
+  expect(() =>
+    settings.reload(settings.status().revision, plan.digest),
+  ).toThrow();
+  expect(settings.phrases).toBe(snapshot);
+  set({});
+  const reset = settings.plan();
+  settings.reload(reset.revision, reset.digest);
+  expect(settings.phrases).toEqual([]);
+});
+it.each([
+  { 'shell.exec': { aliases: ['run'] } },
+  { 'lights.on': { aliases: ['turn on'] } },
+  { 'lights.list': { aliases: ['show {entity}'] } },
+  { 'lights.off': { aliases: ['.* {entity}'] } },
+  { 'lights.on': { aliases: ['{entity}'] } },
+  { 'lights.state': { aliases: ['check {entity} {entity}'] } },
+  { 'lights.brightness.set': { aliases: ['dim {entity}'] } },
+  { 'lights.brightness.set': { aliases: ['dim {entity} {percent}'] } },
+  { 'lights.list': { aliases: ['a'.repeat(121)] } },
+  {
+    'lights.list': {
+      aliases: Array.from({ length: 17 }, (_, i) => 'alias ' + i),
+    },
+  },
+])('rejects unsupported or unsafe phrase settings %#', (intents) => {
+  expect(() =>
+    parseSettings(JSON.stringify({ schemaVersion: 1, intents })),
+  ).toThrow();
 });

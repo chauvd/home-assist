@@ -1,7 +1,10 @@
+import { Settings } from '../configuration/settings';
 import {
   Body,
   Controller,
   ForbiddenException,
+  Get,
+  Header,
   HttpCode,
   Inject,
   Post,
@@ -17,6 +20,7 @@ import { browserLightIdentity } from '../clients/browser-lights';
 @Controller()
 export class SatelliteController {
   constructor(
+    @Inject(Settings) private readonly settings: Settings,
     @Inject(SatelliteService) private readonly satellite: SatelliteService,
   ) {}
 
@@ -42,6 +46,16 @@ export class SatelliteController {
     }));
   }
 
+  @Get('browser/phrases')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation('browserPhrases')
+  async phrases(@Req() request: ClientRequest) {
+    await browserLightIdentity(request, AbortSignal.timeout(3000));
+    return {
+      phrases: this.settings.phrases,
+      revision: this.settings.status().revision,
+    };
+  }
   @Post('browser/lights')
   @HttpCode(200)
   @ApiOperation('browserLights')
@@ -50,9 +64,16 @@ export class SatelliteController {
     @Req() request: ClientRequest,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
-    return this.dispatch(body, response, (signal) =>
-      browserLightIdentity(request, signal),
-    );
+    return this.dispatch(body, response, async (signal) => {
+      const identity = await browserLightIdentity(request, signal);
+      const revision = request.headers['x-phrase-revision'];
+      if (
+        revision !== undefined &&
+        revision !== this.settings.status().revision
+      )
+        throw new ForbiddenException();
+      return identity;
+    });
   }
 
   private async dispatch(

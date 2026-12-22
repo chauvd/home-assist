@@ -1,7 +1,7 @@
 import { initialize } from './initialize';
 import { resolve } from 'node:path';
 import { managementPort, operatorKey } from './management';
-import { Settings, SettingsError } from './settings';
+import { phraseIds, Settings, SettingsError } from './settings';
 import { limits, lightingLimits } from './limits';
 
 async function main() {
@@ -38,6 +38,28 @@ async function main() {
             schemaVersion: { const: 1 },
             inference: section(limits.inference),
             speech: section(limits.speech),
+            intents: {
+              type: 'object',
+              additionalProperties: false,
+              properties: Object.fromEntries(
+                phraseIds.map((id) => [
+                  id,
+                  {
+                    type: 'object',
+                    additionalProperties: false,
+                    required: ['aliases'],
+                    properties: {
+                      aliases: {
+                        type: 'array',
+                        maxItems: 16,
+                        uniqueItems: true,
+                        items: { type: 'string', minLength: 1, maxLength: 120 },
+                      },
+                    },
+                  },
+                ]),
+              ),
+            },
             lighting: {
               type: 'object',
               additionalProperties: false,

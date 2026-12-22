@@ -1,3 +1,4 @@
+import type { Phrase, PhraseId } from '@home-assist/contracts';
 import { closeSync, openSync, readSync, fstatSync, constants } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { resolve, isAbsolute } from 'node:path';
@@ -9,7 +10,11 @@ const sections = ['inference', 'speech'] as const;
 type Section = (typeof sections)[number];
 type Timeouts = Readonly<Record<Section, number>>;
 const fields = Object.keys(lightingLimits) as (keyof LightingVerification)[];
-type Candidate = { timeouts: Timeouts; lighting: LightingVerification };
+type Candidate = {
+  phrases: readonly Phrase[];
+  timeouts: Timeouts;
+  lighting: LightingVerification;
+};
 function checked(field: keyof LightingVerification, value: unknown) {
   const { min, max } = lightingLimits[field];
   if (
@@ -54,9 +59,78 @@ function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function parseSettings(
-  raw: string,
-): Partial<Timeouts> & { lighting?: Partial<LightingVerification> } {
+export const phraseIds = [
+  'lights.list',
+  'lights.state',
+  'lights.brightness.get',
+  'lights.on',
+  'lights.off',
+  'lights.brightness.set',
+] as const satisfies readonly PhraseId[];
+function parsePhrases(input: unknown): readonly Phrase[] {
+  if (
+    !object(input) ||
+    Object.keys(input).some((k) => !phraseIds.some((id) => id === k))
+  )
+    throw new SettingsError('Invalid intent name');
+  const phrases: Phrase[] = [];
+  const seen = new Set<string>();
+  for (const id of phraseIds) {
+    const section = input[id];
+    if (section === undefined) continue;
+    if (
+      !object(section) ||
+      Object.keys(section).length !== 1 ||
+      !Array.isArray(section.aliases) ||
+      section.aliases.length > 16
+    )
+      throw new SettingsError('Invalid aliases for ' + id);
+    for (const raw of section.aliases) {
+      if (typeof raw !== 'string' || raw.length > 120 || /\p{Cc}/u.test(raw))
+        throw new SettingsError('Invalid phrase for ' + id);
+      const template = raw
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .replace(/[?.!]+$/, '')
+        .trim()
+        .replace(/^please,? /, '')
+        .replace(/,? please$/, '')
+        .replace(/^what['\u2019]s /, 'what is ');
+      const slots = template.match(/\{[^{}]*\}/g) ?? [];
+      const required =
+        id === 'lights.list'
+          ? ''
+          : id === 'lights.brightness.set'
+            ? '{entity},{percent}'
+            : '{entity}';
+      if (
+        slots.join(',') !== required ||
+        !/^\p{L}/u.test(template) ||
+        !template
+          .split(' ')
+          .every(
+            (word) =>
+              /^[\p{L}\p{N}'-]+$/u.test(word) ||
+              word === '{entity}' ||
+              word === '{percent}',
+          ) ||
+        (id === 'lights.brightness.set' &&
+          !/\{entity\} .+ \{percent\}$/.test(template))
+      )
+        throw new SettingsError('Invalid phrase template for ' + id);
+      if (seen.has(template)) throw new SettingsError('Duplicate intent alias');
+      seen.add(template);
+      phrases.push(Object.freeze({ id, template }));
+    }
+  }
+  return Object.freeze(phrases);
+}
+
+export function parseSettings(raw: string): Partial<Timeouts> & {
+  phrases?: readonly Phrase[];
+  lighting?: Partial<LightingVerification>;
+} {
   let doc: unknown;
   try {
     doc = JSON.parse(raw);
@@ -67,11 +141,14 @@ export function parseSettings(
     throw new SettingsError('Expected schemaVersion 1');
   if (
     Object.keys(doc).some(
-      (k) => !['schemaVersion', 'lighting', ...sections].includes(k),
+      (k) => !['schemaVersion', 'intents', 'lighting', ...sections].includes(k),
     )
   )
     throw new SettingsError('Unknown or restart-only setting');
-  const result: Partial<Record<Section, number>> = {};
+  const result: Partial<Record<Section, number>> & {
+    phrases?: readonly Phrase[];
+  } = {};
+  if (doc.intents !== undefined) result.phrases = parsePhrases(doc.intents);
   for (const section of sections) {
     const item = doc[section];
     if (item === undefined) continue;
@@ -155,12 +232,19 @@ export class Settings {
   get timeouts() {
     return this.active.timeouts;
   }
+  get phrases() {
+    return this.active.phrases;
+  }
   get lighting() {
     return this.active.lighting;
   }
   private candidate() {
     const raw = this.file ? readLocal(this.file, 65536) : '';
-    const { lighting: light, ...file } = this.file ? parseSettings(raw) : {};
+    const {
+      phrases = Object.freeze([]),
+      lighting: light,
+      ...file
+    } = this.file ? parseSettings(raw) : {};
     const values = { ...this.base, ...file };
     const masked = this.overrides.filter((k) => file[k] !== undefined);
     for (const k of masked) values[k] = this.base[k];
@@ -175,6 +259,7 @@ export class Settings {
       );
     return {
       values: {
+        phrases,
         timeouts: Object.freeze(values),
         lighting: Object.freeze(lighting),
       },
@@ -184,6 +269,9 @@ export class Settings {
   }
   private changes(next: Candidate) {
     return [
+      ...(JSON.stringify(next.phrases) !== JSON.stringify(this.active.phrases)
+        ? ['intents']
+        : []),
       ...sections.filter((k) => next.timeouts[k] !== this.active.timeouts[k]),
       ...fields
         .filter((k) => next.lighting[k] !== this.active.lighting[k])

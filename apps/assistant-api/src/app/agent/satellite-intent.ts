@@ -22,64 +22,7 @@ export function parseTurn(body: unknown): SatelliteTurn {
   return { sessionId: body.sessionId, message: body.message.trim() };
 }
 
-export type Intent =
-  | { kind: 'list' | 'chat' | 'clarify' }
-  | { kind: 'state'; target: string }
-  | { kind: 'level'; target: string | undefined }
-  | { kind: 'power'; target: string; on: boolean }
-  | { kind: 'brightness'; target: string; percent: number };
-
-export function interpret(raw: string): Intent {
-  const message = raw
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/[?.!]$/, '')
-    .trim();
-  if (
-    /^(?:list (?:my |the |approved )?lights|what lights (?:do i have|are available)|show (?:me )?(?:my |the )?lights)$/.test(
-      message,
-    )
-  )
-    return { kind: 'list' };
-  const levelQuery =
-    /^(?:(?:what is|what's|get|show(?: me)?) )?(?:the |its )?(?:current )?(?:brightness|dimmer)(?: level| percentage)?(?: (?:of|for|on) (.+))?$/.exec(
-      message,
-    );
-  if (levelQuery)
-    return {
-      kind: 'level',
-      target: levelQuery[1] ?? (message.includes('its ') ? 'it' : undefined),
-    };
-  const named =
-    /^(?:how bright is (.+)|what (?:percentage|percent|brightness|level) is (.+?) (?:set to|at)|(?:what is|what's|get) (.+?)(?:'s)? (?:dimmer percentage|brightness|dimmer level))$/.exec(
-      message,
-    );
-  if (named) return { kind: 'level', target: named[1] ?? named[2] ?? named[3] };
-  const status =
-    /^(?:is (.+) (?:on|off)|(?:status of|what is the state of) (.+))$/.exec(
-      message,
-    );
-  if (status) return { kind: 'state', target: status[1] ?? status[2] };
-  const power = /^turn (?:(on|off) (.+)|(.+) (on|off))$/.exec(message);
-  if (power)
-    return {
-      kind: 'power',
-      target: power[2] ?? power[3],
-      on: (power[1] ?? power[4]) === 'on',
-    };
-  const level = /^(?:dim|set) (.+) to ([1-9]\d?|100)\s*(?:%|percent)$/.exec(
-    message,
-  );
-  if (level)
-    return { kind: 'brightness', target: level[1], percent: Number(level[2]) };
-  if (
-    /^(?:turn|set|dim|activate|switch|toggle|list)\b|\blights?\b|\blight\./.test(
-      message,
-    )
-  )
-    return { kind: 'clarify' };
-  return { kind: 'chat' };
-}
+export { interpret, type Intent } from '@home-assist/contracts';
 
 export interface NamedLight {
   id: string;

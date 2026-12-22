@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { Settings } from '../configuration/settings';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
@@ -34,7 +35,20 @@ beforeAll(async () => {
   vi.stubEnv('ASSISTANT_CLIENT_REGISTRY', dir);
   provision(dir, dir, 'ensure');
   key = readFileSync(join(dir, keyName), 'utf8');
+  const settingsFile = join(dir, 'settings.json');
+  writeFileSync(
+    settingsFile,
+    JSON.stringify({
+      schemaVersion: 1,
+      intents: {
+        'lights.list': { aliases: ['inventory lamps'] },
+        'lights.on': { aliases: ['illuminate {entity}'] },
+      },
+    }),
+  );
   const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(Settings)
+    .useValue(new Settings({ ASSISTANT_CONFIG_FILE: settingsFile }))
     .overrideProvider(HOME_CONFIG)
     .useValue({
       approved: new Set([light.id]),
@@ -117,6 +131,7 @@ it('keeps chat, scoped reads and writes separate across grants and conversations
   });
   state.mockRejectedValueOnce(Error('offline'));
   expect(await send(id, 'List lights')).toMatchObject({ kind: 'unavailable' });
+  expect((await request(id, 'Illuminate the desk light')).status).toBe(403);
   expect((await request(id, 'Turn it on')).status).toBe(403);
   expect(execute).not.toHaveBeenCalled();
   await send(id, 'List lights');
@@ -168,6 +183,7 @@ it('refuses ambiguous aliases and malformed commands', () => {
   expect(
     resolveLight([light, { ...light, id: 'light.other' }], 'desk'),
   ).toBeUndefined();
+  expect(interpret('List all lights.')).toEqual({ kind: 'list' });
   expect(interpret('Dim it to 101%')).toEqual({ kind: 'clarify' });
   expect(interpret('Is the desk light on?')).toMatchObject({ kind: 'state' });
 });
@@ -219,9 +235,26 @@ it('requires a current paired browser session and an independent write grant', a
     expect((await post('Turn on the desk light')).status).toBe(403);
     expect((await post('Dim the desk light to 50%')).status).toBe(403);
     expect((await post('Hello')).status).toBe(403);
+    const catalog = await direct(url.replace('/lights', '/phrases'), {
+      headers,
+    });
+    expect(catalog.status).toBe(200);
+    const { revision, phrases } = await catalog.json();
+    expect(phrases).toContainEqual({
+      id: 'lights.list',
+      template: 'inventory lamps',
+    });
+    expect(
+      (await post('Inventory lamps', { 'x-phrase-revision': randomUUID() }))
+        .status,
+    ).toBe(403);
     expect(lookup).toHaveBeenCalledTimes(requests);
     expect(execute).toHaveBeenCalledTimes(writes);
-    expect(await (await post('List lights')).json()).toMatchObject({
+    expect(
+      await (
+        await post('Inventory lamps', { 'x-phrase-revision': revision })
+      ).json(),
+    ).toMatchObject({
       kind: 'lights.list',
     });
     expect(await (await post('Is it on?')).json()).toMatchObject({
@@ -243,12 +276,57 @@ it('requires a current paired browser session and an independent write grant', a
     expect(await (await post('Turn on the hall light')).json()).toMatchObject({
       kind: 'clarify',
     });
+    for (const message of [
+      'Turn on the hall light and dim it to fifty percent.',
+      'Turn on the desk light and dim it to 101%',
+      'Turn on the desk light and the hall light and dim them to 50%',
+    ]) {
+      expect(await (await post(message)).json()).toMatchObject({
+        kind: 'clarify',
+      });
+    }
     expect(execute).toHaveBeenCalledTimes(writes);
+    const audit = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      for (const message of [
+        'Dim the desk light to 50%',
+        'Turn on the desk light and dim it to fifty percent.',
+      ]) {
+        execute.mockResolvedValueOnce({ outcome: 'verified' });
+        expect(await (await post(message)).json()).toMatchObject({
+          kind: 'action',
+          outcome: 'verified',
+        });
+        expect(execute.mock.lastCall?.[0]).toEqual({
+          tool: 'lights.brightness',
+          arguments: { entityId: light.id, brightness: 128 },
+        });
+      }
+      const events = audit.mock.calls
+        .map(([line]) => JSON.parse(line))
+        .filter((e) => e.event === 'satellite.turn');
+      expect(events).toHaveLength(2);
+      for (const event of events)
+        expect(event).toEqual({
+          event: 'satellite.turn',
+          operation: 'brightness',
+          outcome: 'verified',
+          requestId: expect.any(String),
+        });
+    } finally {
+      audit.mockRestore();
+    }
     execute
       .mockResolvedValueOnce({ outcome: 'verified' })
       .mockResolvedValueOnce({ outcome: 'verified' })
       .mockRejectedValueOnce(Error('lost response'));
-    for (const message of ['Turn on the desk light', 'Dim it to 50 percent']) {
+    expect(
+      interpret('Turn on the desk light, and dim it to fifty percent.'),
+    ).toEqual(interpret('Dim the desk light to 50 percent'));
+    for (const message of [
+      'Turn on the desk light',
+      'Turn on the desk light and dim it to 50 percent',
+    ]) {
       expect(await (await post(message)).json()).toMatchObject({
         kind: 'action',
         outcome: 'verified',
@@ -258,7 +336,9 @@ it('requires a current paired browser session and an independent write grant', a
       kind: 'action',
       outcome: 'unknown',
     });
-    expect(execute.mock.calls.slice(writes).map(([action]) => action)).toEqual([
+    expect(
+      execute.mock.calls.slice(writes + 2).map(([action]) => action),
+    ).toEqual([
       { tool: 'lights.on', arguments: { entityId: light.id } },
       {
         tool: 'lights.brightness',
@@ -273,7 +353,7 @@ it('requires a current paired browser session and an independent write grant', a
     expect((await post('Turn off the desk light')).status).toBe(403);
     paired = false;
     expect((await post('Turn on the desk light')).status).toBe(401);
-    expect(execute).toHaveBeenCalledTimes(writes + 3);
+    expect(execute).toHaveBeenCalledTimes(writes + 5);
   } finally {
     check.mockRestore();
   }
@@ -337,4 +417,46 @@ it('expires references and cancels before a delayed lookup can issue a write', a
   });
   await expect(turn('Turn on the desk light')).rejects.toThrow();
   expect(execute).toHaveBeenCalledTimes(count);
+});
+
+it.each([
+  'List lights',
+  'List all lights!',
+  'Show me my lights',
+  'Please list all the lights',
+  'What lights do I have?',
+  'Show all dimmers',
+])('unifies inventory wording %s', (message) => {
+  expect(interpret(message)).toEqual({ kind: 'list' });
+});
+it.each([
+  'Dim it to 50%',
+  'Dim it to fifty percent',
+  'Set it to half brightness',
+  'Please set it to 50 percent.',
+])('normalizes brightness %s', (message) => {
+  expect(interpret(message)).toEqual({
+    kind: 'brightness',
+    target: 'it',
+    percent: 50,
+  });
+});
+it('normalizes read and power synonyms and clarifies overlapping matches', () => {
+  expect(interpret('Switch on the desk light')).toEqual(
+    interpret('Turn the desk light on'),
+  );
+  expect(interpret('Check the desk light')).toEqual(
+    interpret("What's the status of the desk light?"),
+  );
+  expect(
+    interpret('adjust it to twenty-five percent', [
+      { id: 'lights.brightness.set', template: 'adjust {entity} to {percent}' },
+    ]),
+  ).toEqual({ kind: 'brightness', target: 'it', percent: 25 });
+  expect(
+    interpret('Turn on the desk light', [
+      { id: 'lights.off', template: 'turn on {entity}' },
+    ]),
+  ).toEqual({ kind: 'clarify' });
+  expect(interpret('Turn on the desk light off')).toEqual({ kind: 'clarify' });
 });

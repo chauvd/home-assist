@@ -16,6 +16,8 @@ Use one [satellite turn endpoint](../development/api.md#satellite-turns) for ter
 
 Require an operator grant in addition to the configured Home Assistant provider. Read the approved entity's friendly name, power and optional brightness from its REST snapshot. Lists and individual queries use the same power check and show a percentage only for an on light with valid brightness. Recheck the registry after lookup. Require one matching filtered MCP result and REST state for reads. Writes require both satellite scopes and the separate Phase 7 writer policy. Keep MCP writes disabled.
 
+On 2026-12-22 the operator approved deterministic phrase aliases for typed and spoken input. The browser and server share the lighting grammar. Browser matching selects a transport only. The host reads the original message against its active settings, resolves targets and enforces grants. Paired browsers with lighting access can fetch custom templates without sending general conversation to the host. Configuration cannot register a new tool. Multiple conflicting interpretations require clarification. Model-based classification is deferred.
+
 ## Alternatives Considered
 
 Sharing Compose keys across independent registries would make revocation inconsistent. Direct client access to Home Assistant would distribute privileged credentials. Giving each input mode its own tools would duplicate security policy.
