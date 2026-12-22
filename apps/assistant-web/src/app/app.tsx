@@ -1,45 +1,544 @@
-// Uncomment this line to use CSS modules
-// import styles from './app.module.css';
-import NxWelcome from "./nx-welcome";
+import { useEffect, useRef, useState } from 'react';
+import {
+  Link,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
+import { Brand, Icon, Wave, type IconName } from './visuals';
+import {
+  useConversation,
+  useConnection,
+  type Connection,
+  type Conversation,
+} from './session';
+import { PairBrowser, SignOut } from './pairing';
+import { DeviceList, MediaPanel, useDevices } from './media';
 
-import { Route, Routes, Link } from 'react-router-dom';
-
-export function App() {
+const navigation = [
+  ['/', 'Overview', 'grid'],
+  ['/assistant', 'Assistant', 'assistant'],
+  ['/satellite', 'Satellite', 'satellite'],
+  ['/settings/media', 'Media devices', 'sliders'],
+  ['/admin/diagnostics', 'Diagnostics', 'pulse'],
+  ['/settings', 'Settings', 'settings'],
+] as const;
+function Sidebar({ close, open }: { close: () => void; open: boolean }) {
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (open) nav.current?.querySelector('a')?.focus();
+  }, [open]);
   return (
-    <div>
-      <NxWelcome title="assistant-web"/>
-    
-    {/* START: routes */}
-    {/* These routes and navigation have been generated for you */}
-    {/* Feel free to move and update them to fit your needs */}
-    <br/>
-    <hr/>
-    <br/>
-    <nav>
-      <ul>
-        <li><Link to="/">Home</Link></li>
-        <li><Link to="/page-2">Page 2</Link></li>
-      </ul>
-    </nav>
-    <Routes>
-      <Route
-        path="/"
-        element={
-          <div>This is the generated root route. <Link to="/page-2">Click here for page 2.</Link></div>
-        }
-      />
-      <Route
-        path="/page-2"
-        element={
-          <div><Link to="/">Click here to go back to root page.</Link></div>
-        }
-      />
-    </Routes>
-    {/* END: routes */}
+    <aside>
+      <Link to="/" onClick={close}>
+        <Brand />
+      </Link>
+      <nav aria-label="Main" ref={nav}>
+        {navigation.map(([url, label, icon], index) => (
+          <div key={url}>
+            {index === 3 && <small>System</small>}
+            <NavLink end to={url} onClick={close}>
+              <Icon name={icon} />
+              {label}
+            </NavLink>
+          </div>
+        ))}
+      </nav>
+      <div className="privacy">
+        <Icon name="shield" />
+        <div>
+          Local processing<span>On your network</span>
+        </div>
+      </div>
+    </aside>
+  );
+}
+function Clock({ large = false }: { large?: boolean }) {
+  const [date, setDate] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setDate(new Date()), 10000);
+    return () => clearInterval(t);
+  }, []);
+  const day = date.toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+  const time = date.toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  return large ? (
+    <div className="clock">
+      {time}
+      <span>{day}</span>
+    </div>
+  ) : (
+    <div className="date">
+      <Icon name="calendar" size={17} />
+      {day}
     </div>
   );
 }
+function Status({ connection }: { connection: Connection }) {
+  const { health } = connection;
+  return (
+    <span
+      role="status"
+      className={
+        'badge ' + (health ? 'ready' : health === null ? 'unavailable' : '')
+      }
+    >
+      <i />
+      {health
+        ? 'API connected'
+        : health === null
+          ? 'API offline'
+          : 'Connecting'}
+    </span>
+  );
+}
+function Services({
+  connection,
+  diagnostic = false,
+}: {
+  connection: Connection;
+  diagnostic?: boolean;
+}) {
+  const { health, checking, check } = connection;
+  return (
+    <section className="card">
+      <header>
+        <h2>Local services</h2>
+        {diagnostic ? (
+          <button
+            className="plain"
+            disabled={checking}
+            onClick={() => void check()}
+          >
+            <Icon name="refresh" size={16} />
+            {checking ? 'Checking…' : 'Check now'}
+          </button>
+        ) : (
+          <Link to="/admin/diagnostics">
+            Diagnostics <Icon name="arrow" size={16} />
+          </Link>
+        )}
+      </header>
+      {(
+        [
+          ['inference', 'Language model', 'chip', 'Ollama'],
+          ['recognition', 'Speech recognition', 'wave', 'Whisper'],
+          ['synthesis', 'Voice synthesis', 'speaker', 'Piper'],
+        ] as const
+      ).map(([id, label, icon, provider]) => {
+        const modelAvailable =
+          id === 'inference' && health?.inference === 'ready';
+        const state = modelAvailable
+          ? health.inferenceReadiness
+          : (health?.[id] ?? (health === null ? 'unknown' : 'checking'));
+        return (
+          <div key={id} className="row">
+            <span className="tile">
+              <Icon name={icon} />
+            </span>
+            <span>
+              {label}
+              <small>{modelAvailable ? 'Model available' : provider}</small>
+            </span>
+            <span className={'badge ' + state}>
+              <i />
+              {state}
+            </span>
+          </div>
+        );
+      })}
+      {diagnostic && (
+        <p>
+          Checked every 30 seconds. An available model is installed locally.
+          Ready means it is loaded in memory. A cold model loads on the next
+          request. Checking status does not load it.
+        </p>
+      )}
+    </section>
+  );
+}
 
+function Composer({
+  chat,
+  onSend,
+}: {
+  chat: Conversation;
+  onSend: () => void;
+}) {
+  return (
+    <form
+      className="composer"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!chat.busy && chat.draft.trim()) {
+          void chat.send();
+          onSend();
+        }
+      }}
+    >
+      <input
+        aria-label="Message"
+        autoComplete="off"
+        placeholder="Ask your assistant…"
+        value={chat.draft}
+        maxLength={4096}
+        onChange={(e) => chat.setDraft(e.target.value)}
+      />
+      {chat.busy ? (
+        <button key="stop" type="button" className="stop" onClick={chat.stop}>
+          Stop
+        </button>
+      ) : (
+        <button
+          key="send"
+          aria-label="Send message"
+          disabled={!chat.draft.trim()}
+        >
+          <Icon name="send" size={22} />
+        </button>
+      )}
+    </form>
+  );
+}
+function Hero({ chat }: { chat: Conversation }) {
+  const navigate = useNavigate();
+  return (
+    <section className="hero">
+      <Wave />
+      <div className="heroText">
+        <small>
+          <Icon name="wave" size={22} />
+          Local assistant
+        </small>
+        <h2>How can I help?</h2>
+        <Composer chat={chat} onSend={() => navigate('/assistant')} />
+      </div>
+    </section>
+  );
+}
+function Thread({
+  chat,
+  satellite = false,
+}: {
+  chat: Conversation;
+  satellite?: boolean;
+}) {
+  const transcript = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = transcript.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [chat.turns]);
+  return (
+    <section className={'thread ' + (satellite ? '' : 'card')}>
+      <header>
+        <span>
+          <Icon name="wave" /> Local chat
+        </span>
+        <button
+          className="plain"
+          disabled={chat.busy || !chat.turns.length}
+          onClick={chat.clear}
+        >
+          <Icon name="plus" size={18} /> New chat
+        </button>
+      </header>
+      <div
+        ref={transcript}
+        className="messages"
+        role="log"
+        aria-label="Conversation"
+        aria-busy={chat.busy}
+      >
+        {!chat.turns.length && (
+          <div className="empty">
+            <Icon name="wave" size={46} />
+            <h2>How can I help?</h2>
+            <p>Ask a question or start a conversation.</p>
+          </div>
+        )}
+        {chat.turns.map((turn, index) => (
+          <article key={index}>
+            <div className="question">{turn.message}</div>
+            <div className="answer">
+              <Icon name="wave" />
+              <div>
+                {turn.reply}
+                {chat.busy && index === chat.turns.length - 1 && (
+                  <span className="thinking">
+                    {turn.reply ? ' ▍' : 'Thinking…'}
+                  </span>
+                )}
+                {turn.notice && (
+                  <div role="alert" className="notice">
+                    {turn.notice}{' '}
+                    <button
+                      className="plain"
+                      disabled={chat.busy}
+                      onClick={() => chat.setDraft(turn.message)}
+                    >
+                      Use message again
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+      <Composer chat={chat} onSend={() => undefined} />
+      <small>
+        Each message is answered independently. Chat cannot control devices.
+      </small>
+    </section>
+  );
+}
+function Shortcut({
+  icon,
+  title,
+  detail,
+  to,
+}: {
+  icon: IconName;
+  title: string;
+  detail: string;
+  to: string;
+}) {
+  return (
+    <Link className="card row shortcut" to={to}>
+      <span className="tile">
+        <Icon name={icon} />
+      </span>
+      <span>
+        {title}
+        <small>{detail}</small>
+      </span>
+      <Icon name="arrow" />
+    </Link>
+  );
+}
+function Satellite({
+  chat,
+  connection,
+}: {
+  chat: Conversation;
+  connection: Connection;
+}) {
+  const [error, setError] = useState(false);
+  const [full, setFull] = useState(!!document.fullscreenElement);
+  useEffect(() => {
+    const changed = () => setFull(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', changed);
+    return () => {
+      document.removeEventListener('fullscreenchange', changed);
+      if (document.fullscreenElement)
+        void document.exitFullscreen().catch(() => undefined);
+    };
+  }, []);
+  async function toggle() {
+    try {
+      if (full) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+      setError(false);
+    } catch {
+      setError(true);
+    }
+  }
+  return (
+    <main className="satellite">
+      <header>
+        <Brand />
+        <Status connection={connection} />
+        <div>
+          {document.fullscreenEnabled && (
+            <button
+              className="plain"
+              aria-label={full ? 'Exit fullscreen' : 'Enter fullscreen'}
+              onClick={() => void toggle()}
+            >
+              <Icon name="expand" />
+            </button>
+          )}
+          <Link aria-label="Leave satellite" to="/">
+            <Icon name="close" />
+          </Link>
+        </div>
+      </header>
+      {error && (
+        <p role="alert">
+          Fullscreen unavailable. You can still use satellite view.
+        </p>
+      )}
+      <Clock large />
+      <Wave />
+      <Thread chat={chat} satellite />
+    </main>
+  );
+}
+
+export function App() {
+  const [locked, setLocked] = useState(false);
+  useEffect(() => {
+    const lock = () => setLocked(true);
+    window.addEventListener('assistant:unpaired', lock);
+    return () => window.removeEventListener('assistant:unpaired', lock);
+  }, []);
+  return locked ? (
+    <PairBrowser onSuccess={() => setLocked(false)} />
+  ) : (
+    <Workspace />
+  );
+}
+function Workspace() {
+  const chat = useConversation(),
+    connection = useConnection(),
+    devices = useDevices();
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const title =
+    navigation.find(([path]) => path === pathname)?.[1] ?? 'Page not found';
+  const menu = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    document.title = title + ' · Home Assist';
+    setOpen(false);
+  }, [title]);
+  if (pathname === '/satellite')
+    return <Satellite chat={chat} connection={connection} />;
+  return (
+    <div
+      className={'layout ' + (open ? 'open' : '')}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          setOpen(false);
+          menu.current?.focus();
+        }
+      }}
+    >
+      <button
+        className="scrim"
+        tabIndex={-1}
+        aria-label="Close menu"
+        onClick={() => setOpen(false)}
+      />
+      <Sidebar open={open} close={() => setOpen(false)} />
+      <main>
+        <header className="pageHead">
+          <button
+            className="plain mobile"
+            aria-label="Menu"
+            aria-expanded={open}
+            ref={menu}
+            onClick={() => setOpen(!open)}
+          >
+            <Icon name="menu" />
+          </button>
+          <h1>{title}</h1>
+          <Clock />
+          <Status connection={connection} />
+        </header>
+        {connection.health === null && (
+          <div className="offline" role="alert">
+            Cannot reach the API. Retrying automatically.{' '}
+            <button
+              className="plain"
+              disabled={connection.checking}
+              onClick={() => void connection.check()}
+            >
+              Retry now
+            </button>
+          </div>
+        )}
+        {chat.busy && pathname !== '/assistant' && (
+          <Link className="progress" to="/assistant">
+            Response in progress · View chat
+          </Link>
+        )}
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <>
+                <Hero chat={chat} />
+                <div className="columns">
+                  <Services connection={connection} />
+                  <DeviceList devices={devices} />
+                </div>
+              </>
+            }
+          />
+          <Route path="/assistant" element={<Thread chat={chat} />} />
+          <Route
+            path="/settings"
+            element={
+              <div className="stack">
+                <Shortcut
+                  icon="sliders"
+                  title="Media devices"
+                  detail="Select and test devices for this tab"
+                  to="/settings/media"
+                />
+                <Shortcut
+                  icon="pulse"
+                  title="Diagnostics"
+                  detail="Check the API and local services"
+                  to="/admin/diagnostics"
+                />
+                <section className="card">
+                  <h2>Privacy</h2>
+                  <p>
+                    Your transcript stays in this tab until you start a new chat
+                    or reload. Camera and microphone tests run locally.
+                  </p>
+                  <button
+                    className="secondary"
+                    disabled={chat.busy || !chat.turns.length}
+                    onClick={chat.clear}
+                  >
+                    Clear conversation
+                  </button>
+                  <SignOut />
+                </section>
+              </div>
+            }
+          />
+          <Route
+            path="/settings/media"
+            element={<MediaPanel devices={devices} />}
+          />
+          <Route
+            path="/admin/diagnostics"
+            element={
+              <div className="stack">
+                <Services connection={connection} diagnostic />
+                <a
+                  className="card row shortcut"
+                  href="/api/docs"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <span className="tile">
+                    <Icon name="server" />
+                  </span>
+                  <span>
+                    API reference
+                    <small>Explore endpoints and response formats</small>
+                  </span>
+                  <Icon name="arrow" />
+                </a>
+              </div>
+            }
+          />
+          <Route path="*" element={<Link to="/">Return to overview</Link>} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
 export default App;
-
-

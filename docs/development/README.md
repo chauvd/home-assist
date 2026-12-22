@@ -40,28 +40,44 @@ Browse `/api/docs` or import `/api/openapi.json`. See the [Assistant API guide](
 
 Use [`.env.example`](../../.env.example) for optional local overrides. Inspect inferred targets with `pnpm nx show project assistant-api` or `pnpm nx show project assistant-web`. Use `pnpm nx graph` to explore project dependencies.
 
+## Browser satellite
+
+Open [Overview](http://127.0.0.1:4200/). Run `docker compose exec api node scripts/pair-browser.mjs` from a private terminal and paste the one-time code into the pairing screen within five minutes. For a host-run API, use `node scripts/pair-browser.mjs` under the API user. Keep codes out of logs and transcripts. The browser receives an HttpOnly cookie valid for eight hours or until API restart. Use **Settings > Sign out** to end the session. Re-pair after expiry.
+
+Send a message. Switch between `/assistant` and `/satellite` during a reply or stop the stream. Fullscreen requires a user gesture and browser support. The tab keeps up to 24 turns in memory. Each request sends only the current message. Clear the transcript in `/settings` or reload the page.
+
+The browser uses same-origin `/api/inference/chat` and `/api/health/dependencies`. Vite proxies to loopback port 3000 by default and Compose supplies the internal API address. Keep the app on loopback. The [workstation credential](../deployment/README.md#workstation-identity) is for native clients only. Never enter household keys in chat or browser configuration. Check `/admin/diagnostics` for service availability. The app checks every 30 seconds and allows manual retry.
+
+Use `/settings/media` on loopback or HTTPS. Browsers may hide device labels until permission is granted and may only support default speaker output. Selections last until reload. Explicit tests show a microphone meter, a muted camera preview or a local tone. Tests stop on cancellation, navigation away, hiding the tab or after 15 seconds. The page neither records nor uploads media.
+
+Run `pnpm nx e2e assistant-web-e2e` with Playwright browsers installed. Set `BASE_URL` to an existing local web server to skip starting Vite. Tests intercept the API and simulate media access.
+
 ## Local chat
 
 Follow the [runtime setup](../deployment/README.md#ollama-runtime) and use `./scripts/ollama.ps1 List` to select an imported model. Set `OLLAMA_CHAT_MODEL` in the ignored root `.env` or the current shell before creating containers. For a host-run API, use `http://127.0.0.1:3000/api/inference` directly. The API listens on loopback by default. Compose sets `API_BIND_HOST=0.0.0.0` inside the unpublished API container for the web proxy.
 
 ```powershell
 docker compose up -d --build --wait api ollama web
+./scripts/setup-workstation.ps1
+$keyFile = Join-Path $env:LOCALAPPDATA 'HomeAssist\workstation.key'
+$headers = @{ Authorization = 'Bearer ' + [IO.File]::ReadAllText($keyFile) }
 $url = 'http://127.0.0.1:4200/api/inference'
-Invoke-RestMethod "$url/health"
+Invoke-RestMethod "$url/health" -Headers $headers -MaximumRedirection 0
 $body = @{ message = 'Describe a rainbow in one sentence.' } | ConvertTo-Json
-Invoke-RestMethod "$url/chat" -Method Post -ContentType application/json -Body $body
+Invoke-RestMethod "$url/chat" -Method Post -ContentType application/json -Body $body -Headers $headers -MaximumRedirection 0
+Remove-Variable headers
 ```
 
 Use the configured web port if it differs. After a model change run `docker compose up -d --wait api` to apply it to the API. See [Ollama configuration](../infrastructure/README.md#ollama) for limits. The [platform script](../../scripts/platform.ps1) preserves existing containers on ordinary startup.
 
-- `GET /api/inference/health` returns a `status` of `disabled`, `ready` or `unavailable`. Ready indicates validated local model metadata. The application health check stays independent of inference.
+- `GET /api/inference/health` returns a `status` of `disabled`, `ready` or `unavailable`. The status describes validated model metadata. A separate `readiness` field reports `cold`, `warming`, `ready`, `unknown`, `unavailable` or `disabled`. Only a loaded model outside startup warm-up reports ready. This is a residency check, with no latency guarantee. The application health check stays independent of inference.
 - `POST /api/inference/chat` accepts JSON with a nonblank `message` up to 4096 UTF-16 code units and optional boolean `stream`. Each request is independent. The default response is `{ "message": "..." }`.
 - With `stream: true`, read newline-delimited JSON. Each `delta` has a `text` field. Require a final `done` event for success. A terminal `error` event or a truncated stream indicates failure. Abort the client request to cancel generation.
 - Before streaming starts, errors use HTTP 400 for invalid input, 429 for concurrency limits, 502 for malformed model replies, 503 for unavailable inference and 504 for timeouts. Treat all generated text as untrusted.
 
 ## Local speech
 
-Follow [speech setup](../deployment/README.md#speech-services) before the opt-in live test. Run `node --env-file-if-exists=.env scripts/test-speech.mjs` against the web proxy. It checks an English fixture, validates synthesized WAV bytes and rejects malformed or oversized inputs. The sample in `scripts/fixtures/synthetic-en.wav` is synthetic Piper speech saying “The sky is blue and the grass is green.” No microphone, speaker or household recording is required.
+Install the [workstation key](../deployment/README.md#workstation-identity) first. Native checks use the Windows default path or `ASSISTANT_SATELLITE_KEY_FILE` pointing to a private key file. Follow [speech setup](../deployment/README.md#speech-services) before the opt-in live test. Run `node --env-file-if-exists=.env scripts/test-speech.mjs` against the web proxy. It checks an English fixture, validates synthesized WAV bytes and rejects malformed or oversized inputs. The sample in `scripts/fixtures/synthetic-en.wav` is synthetic Piper speech saying “The sky is blue and the grass is green.” No microphone, speaker or household recording is required.
 
 Both operations are stateless POST requests under `http://127.0.0.1:4200/api/speech` with the default web port. Disconnect to cancel. Keep these endpoints on loopback.
 

@@ -4,6 +4,14 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 
+// Preserve the loopback Host header for same-origin browser authentication.
+const proxy = {
+  '/api': {
+    target: process.env.DEV_API_PROXY ?? 'http://127.0.0.1:3000',
+    changeOrigin: false,
+  },
+};
+
 export default defineConfig(() => ({
   root: import.meta.dirname,
   cacheDir: '../../node_modules/.vite/apps/assistant-web',
@@ -16,11 +24,10 @@ export default defineConfig(() => ({
       ],
     },
     host: 'localhost',
-    proxy: process.env.DEV_API_PROXY
-      ? { '/api': process.env.DEV_API_PROXY }
-      : undefined,
+    proxy,
   },
   preview: {
+    proxy,
     port: 4300,
     host: 'localhost',
   },

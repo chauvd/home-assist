@@ -4,7 +4,9 @@ import { getReadyUrl, workspaceRoot } from '@nx/devkit';
 
 const isCI = !!process.env['CI'];
 // getReadyUrl moves the address to the port the server task reported.
-const webServerAddress = getReadyUrl(isCI ? 'http://localhost:4300' : 'http://localhost:4200');
+const webServerAddress = getReadyUrl(
+  isCI ? 'http://localhost:4300' : 'http://localhost:4200',
+);
 
 // For CI, you may want to set BASE_URL to the deployed application.
 const baseURL = process.env['BASE_URL'] || webServerAddress;
@@ -33,26 +35,30 @@ export default defineConfig({
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
   },
-  webServer: {
-    command: isCI ? 'pnpm exec nx run assistant-web:preview' : 'pnpm exec nx run assistant-web:dev',
-    url: webServerAddress,
-    reuseExistingServer: true,
-    cwd: workspaceRoot
-  },
+  webServer: process.env['BASE_URL']
+    ? undefined
+    : {
+        command: isCI
+          ? 'pnpm exec nx run assistant-web:preview'
+          : 'pnpm exec nx run assistant-web:dev',
+        url: webServerAddress,
+        reuseExistingServer: true,
+        cwd: workspaceRoot,
+      },
   projects: [
     {
-      name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
     },
 
     {
-      name: "firefox",
-      use: { ...devices["Desktop Firefox"] },
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
     },
 
     {
-      name: "webkit",
-      use: { ...devices["Desktop Safari"] },
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
     },
 
     // Uncomment for mobile browsers support
