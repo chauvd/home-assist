@@ -17,6 +17,15 @@ These records capture established repository decisions. Acceptance describes the
 - [ADR-0009 — Restrict Home Assistant reads to approved lights on the local API](0009-read-only-home-access.md)
 - [ADR-0010 — Separate chat, approved reads and opt-in lighting writes](0010-agent-lighting-policy.md)
 
+## Assistant and satellite decisions
+
+- [ADR-0011 — Keep the assistant independent of Home Assistant](0011-assistant-independence.md)
+- [ADR-0012 — Make the voice satellite independent of the browser](0012-headless-satellite.md)
+- [ADR-0013 — Keep audio local and make retention opt-in](0013-audio-privacy.md)
+- [ADR-0014 — Separate model development from household operation](0014-model-lifecycle.md)
+- [ADR-0015 — Client identity, authentication and credential provisioning](0015-client-provisioning.md)
+- [ADR-0016 — Connect the custom agent to local Home Assistant through MCP (proposed)](0016-local-home-assistant-mcp.md)
+
 ## Template
 
 ```text

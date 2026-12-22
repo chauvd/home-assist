@@ -39,8 +39,9 @@ The architecture must support eventual migration to dedicated Linux-based home l
 - Implement local speech recognition and synthesis.
 - Develop a custom conversational agent.
 - Implement secure and deterministic device interaction.
-- Develop a browser-based assistant satellite.
-- Introduce multimodal and hands-free interaction.
+- Deliver a headless local voice assistant with an optional tablet or desktop interface.
+- Run wake word detection on the satellite and keep household media private.
+- Learn to curate consented datasets, train, evaluate and deploy local models.
 - Prepare the platform for dedicated home lab deployment.
 
 ### Initial Non-Goals
@@ -105,58 +106,73 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                                         |
-| -------------------------- | --------------------------------------------- |
-| Current phase              | Phase 8 — Assistant Web and Browser Satellite |
-| Current milestone          | M4 — Voice-controlled lighting MVP            |
-| Overall status             | In Progress                                   |
-| Development environment    | Windows / Docker Desktop                      |
-| Production target          | Linux home lab                                |
-| Initial device integration | Leviton                                       |
-| Initial satellite          | Windows workstation / browser                 |
-| Last reviewed              | 2026-12-21                                    |
+| Attribute                  | Value                                            |
+| -------------------------- | ------------------------------------------------ |
+| Current phase              | Phase 8.2 — Local Home Assistant MCP integration |
+| Current milestone          | M4 — Voice-controlled lighting MVP               |
+| Overall status             | In Progress                                      |
+| Development environment    | Windows / Docker Desktop                         |
+| Production target          | Linux home lab                                   |
+| Initial device integration | Leviton                                          |
+| Initial satellite          | Windows workstation / headless voice client      |
+| Last reviewed              | 2026-12-21                                       |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
 ## 4. Milestone Overview
 
-| Milestone | Description                         | Required phases | Status      |
-| --------- | ----------------------------------- | --------------- | ----------- |
-| M0        | Stable development foundation       | 0–1             | Complete    |
-| M1        | Operational home automation         | 2–3             | Complete    |
-| M2        | Local AI and speech infrastructure  | 4–5             | Complete    |
-| M3        | Secure conversational agent         | 6–7             | Complete    |
-| M4        | Voice-controlled lighting MVP       | 8–9             | Not Started |
-| M5        | Multimodal and hands-free assistant | 10–11           | Not Started |
-| M6        | Persistent and resilient assistant  | 12–13           | Not Started |
-| M7        | Home lab deployment readiness       | 14              | Not Started |
-| M8        | Expanded household ecosystem        | 15+             | Deferred    |
+| Milestone | Description                            | Required phases | Status      |
+| --------- | -------------------------------------- | --------------- | ----------- |
+| M0        | Stable development foundation          | 0–1             | Complete    |
+| M1        | Operational home automation            | 2–3             | Complete    |
+| M2        | Local AI and speech infrastructure     | 4–5             | Complete    |
+| M3        | Secure conversational agent            | 6–7             | Complete    |
+| M4        | Voice-controlled lighting MVP          | 8–9             | In Progress |
+| M5        | Hands-free dedicated speaker           | 10–11           | Not Started |
+| M6        | Room-aware satellites and memory       | 12–13           | Not Started |
+| M7        | Private datasets and model development | 14–15           | Not Started |
+| M8        | Optional local vision                  | 16              | Not Started |
+| M9        | Linux home lab readiness               | 17              | Not Started |
+| M10       | Expanded household ecosystem           | 18–20           | Deferred    |
 
 ## 5. Phase Overview
 
-| Phase | Description                                        | Status      |
-| ----: | -------------------------------------------------- | ----------- |
-|     0 | Repository bootstrap and engineering foundation    | Complete    |
-|     1 | Local container infrastructure                     | Complete    |
-|     2 | Home Assistant deployment                          | Complete    |
-|     3 | Leviton device integration                         | Complete    |
-|     4 | Ollama and local AI integration                    | Complete    |
-|     5 | Local speech processing infrastructure             | Complete    |
-|     6 | Assistant API foundation                           | Complete    |
-|     7 | Agent orchestration and secure device tools        | Complete    |
-|     8 | Assistant Web and browser satellite                | Not Started |
-|     9 | End-to-end voice interaction                       | Not Started |
-|    10 | Multimodal vision capabilities                     | Not Started |
-|    11 | Wake word and hands-free interaction               | Not Started |
-|    12 | Persistence and contextual memory                  | Not Started |
-|    13 | Observability, security, and operational hardening | Not Started |
-|    14 | Home lab deployment preparation                    | Not Started |
-|    15 | Google Nest integration                            | Deferred    |
-|    16 | UniFi integration                                  | Deferred    |
-|    17 | Dedicated assistant satellites                     | Deferred    |
-|    18 | Advanced household intelligence                    | Deferred    |
+| Phase | Description                                             | Status      |
+| ----: | ------------------------------------------------------- | ----------- |
+|     0 | Repository bootstrap and engineering foundation         | Complete    |
+|     1 | Local container infrastructure                          | Complete    |
+|     2 | Home Assistant deployment                               | Complete    |
+|     3 | Leviton device integration                              | Complete    |
+|     4 | Ollama and local AI integration                         | Complete    |
+|     5 | Local speech processing infrastructure                  | Complete    |
+|     6 | Assistant API foundation                                | Complete    |
+|     7 | Agent orchestration and secure device tools             | Complete    |
+|     8 | Optional Assistant Web                                  | Complete    |
+|   8.1 | Client authentication and automated provisioning        | Complete    |
+|   8.2 | Local Home Assistant MCP integration and tool discovery | Not Started |
+|     9 | Headless satellite and push-to-talk voice interaction   | Not Started |
+|    10 | Wake word and hands-free operation                      | Not Started |
+|    11 | Dedicated device deployment and audio quality           | Not Started |
+|    12 | Multiple satellites and room awareness                  | Not Started |
+|    13 | Conversation history, preferences and memory            | Not Started |
+|    14 | Private recording and dataset management                | Not Started |
+|    15 | Model customization, training and evaluation            | Not Started |
+|    16 | Multimodal vision capabilities                          | Not Started |
+|    17 | Production hardening and home lab deployment            | Not Started |
+|    18 | Google Nest integration                                 | Deferred    |
+|    19 | UniFi integration                                       | Deferred    |
+|    20 | Advanced household intelligence                         | Deferred    |
 
-The detailed plan currently extends through Phase 13. Its acceptance criteria and completion gate remain to be defined. Phases 14–18 are listed here at overview level.
+### Planning decisions (2026-12-21)
+
+Phases 8 and 8.1 are complete. Phase 8.2 connects the custom agent to local Home Assistant through MCP before Phase 9 adds voice input. Dedicated satellites move from deferred work into Phases 9–12. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
+
+- [Assistant and Home Assistant responsibilities](../adr/0011-assistant-independence.md)
+- [Headless satellite and optional clients](../adr/0012-headless-satellite.md)
+- [Audio privacy and retention](../adr/0013-audio-privacy.md)
+- [Model development lifecycle](../adr/0014-model-lifecycle.md)
+- [Client identity and provisioning](../adr/0015-client-provisioning.md)
+- [Proposed local MCP integration](../adr/0016-local-home-assistant-mcp.md)
 
 Independent tasks may be implemented in parallel when dependencies are satisfied and doing so does not compromise security or architectural consistency.
 
@@ -726,9 +742,9 @@ On 2026-12-21, the expanded agent passed 149 Vitest tests, 11 uncached Nx tasks 
 
 ---
 
-## Phase 8 — Assistant Web and Browser Satellite
+## Phase 8 — Optional Assistant Web
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M4
 
@@ -736,62 +752,70 @@ On 2026-12-21, the expanded agent passed 149 Vitest tests, 11 uncached Nx tasks 
 
 ### Objective
 
-Develop the initial user-facing assistant application and browser-based satellite.
+Provide optional tablet and desktop chat, diagnostics and media checks. Phase 9 can proceed independently of browser review.
 
 ### Deliverables
 
 #### Application Foundation
 
-- [ ] Establish application layout.
-- [ ] Establish React Router navigation.
-- [ ] Establish dashboard layout.
-- [ ] Establish fullscreen satellite layout.
-- [ ] Establish settings layout.
-- [ ] Establish API client contracts.
-- [ ] Establish client authentication.
-- [ ] Establish connection state management.
-- [ ] Establish application error handling.
-- [ ] Establish accessible interface conventions.
+- [x] Establish application layout.
+- [x] Establish React Router navigation.
+- [x] Establish dashboard layout.
+- [x] Establish fullscreen satellite layout.
+- [x] Establish settings layout.
+- [x] Establish API client contracts.
+- Client authentication moved to Phase 8.1. Keep browser access limited to local chat and diagnostics.
+- [x] Establish connection state management.
+- [x] Establish application error handling.
+- [x] Establish accessible interface conventions.
 
 #### Initial Routes
 
-- [ ] `/`
-- [ ] `/assistant`
-- [ ] `/satellite`
-- [ ] `/settings`
-- [ ] `/settings/media`
-- [ ] `/admin/diagnostics`
+- [x] `/`
+- [x] `/assistant`
+- [x] `/satellite`
+- [x] `/settings`
+- [x] `/settings/media`
+- [x] `/admin/diagnostics`
 
 #### Conversational Interface
 
-- [ ] Implement text input.
-- [ ] Implement conversational transcripts.
-- [ ] Implement streaming response rendering.
-- [ ] Implement cancellation.
-- [ ] Implement connection recovery.
-- [ ] Implement processing indicators.
-- [ ] Implement error presentation.
+- [x] Implement text input.
+- [x] Implement conversational transcripts.
+- [x] Implement streaming response rendering.
+- [x] Implement cancellation.
+- [x] Implement connection recovery.
+- [x] Implement processing indicators.
+- [x] Implement error presentation.
 
 #### Media Device Management
 
-- [ ] Enumerate available microphones.
-- [ ] Enumerate available speakers where supported.
-- [ ] Enumerate available cameras.
-- [ ] Implement device selection.
-- [ ] Implement microphone permission handling.
-- [ ] Implement camera permission handling.
-- [ ] Implement microphone testing.
-- [ ] Implement audio playback testing.
-- [ ] Implement visible media activation indicators.
-- [ ] Implement media resource cleanup.
+- [x] Enumerate available microphones.
+- [x] Enumerate available speakers where supported.
+- [x] Enumerate available cameras.
+- [x] Implement device selection.
+- [x] Implement microphone permission handling.
+- [x] Implement camera permission handling.
+- [x] Implement microphone testing.
+- [x] Implement audio playback testing.
+- [x] Implement visible media activation indicators.
+- [x] Implement media resource cleanup.
 
 #### Testing
 
-- [ ] Establish React component tests.
-- [ ] Establish mocked API tests.
-- [ ] Establish Playwright navigation tests.
-- [ ] Establish simulated media permission tests.
-- [ ] Establish connection failure tests.
+- [x] Establish React component tests.
+- [x] Establish mocked API tests.
+- [x] Establish Playwright navigation tests.
+- [x] Establish simulated media permission tests.
+- [x] Establish connection failure tests.
+
+### Validation on 2026-12-21
+
+All 11 uncached Nx lint, typecheck and build tasks, three API TypeScript checks, 155 Vitest tests and 15 Playwright cases passed. Chromium, Firefox and WebKit exercised navigation, simulated media permissions, camera cleanup and offline recovery. A synthetic local chat request through the rebuilt Compose web proxy returned HTTP 200 with streaming deltas and a completion event.
+
+Model diagnostics follow-up on 2026-12-21: raised the local inference deadline to 180 seconds, added background warm-up and requested 30 minutes of idle residency. Diagnostics distinguish installed model availability from runtime readiness. After rebuilding the API and web app, startup warm-up took 24.49 seconds. A synthetic authenticated streaming request completed in 549 ms on the warm model. Ollama reported full GPU placement. All 171 Vitest tests, 11 uncached Nx tasks, three API TypeScript checks and 18 simulated Playwright cases passed. These timings are individual workstation observations.
+
+Final [browser satellite](README.md#browser-satellite) validation passed all 21 Playwright cases across Chromium, Firefox and WebKit, including fullscreen transitions where supported, simulated microphone levels, speaker selection, camera cleanup and pairing. Physical devices were not activated. Verify synthesis and opt-in workstation hardware during Phase 9.
 
 ### Acceptance Criteria
 
@@ -806,132 +830,131 @@ Develop the initial user-facing assistant application and browser-based satellit
 
 ### Completion Gate
 
-The Windows workstation can function as an interactive browser-based assistant satellite.
+Review the optional tablet or desktop interface, including fullscreen chat and explicit media checks. Phase 8.1 owns browser authentication.
 
 ---
 
-## Phase 9 — End-to-End Voice Interaction
+## Phase 8.1 — Client authentication and automated provisioning
+
+**Status:** Complete
+
+**Milestone:** M4
+
+**Dependencies:** Phases 5–7. Browser session integration uses Phase 8.
+
+### Objective
+
+Provision an independent workstation identity during platform startup without manual secret generation or a database. See [ADR-0015](../adr/0015-client-provisioning.md).
+
+### Deliverables
+
+- [x] Define the client identity contract and authenticate a scoped workstation key.
+- [x] Generate a private credential and persist a versioned hash registry.
+- [x] Implement idempotent Compose provisioning with separate named volumes and platform startup integration.
+- [x] Implement explicit rotation and revocation. Document recovery from partial state.
+- [x] Enforce per-operation chat, diagnostics and speech permissions across the API and update local callers.
+- [x] Deliver credentials to the native Windows client through protected local storage.
+- [x] Establish one-time browser pairing, expiring sessions and logout without exposing satellite or household keys.
+- [x] Verify restart, rebuild, recovery, cross-client denial and secret exclusion from logs.
+
+### Acceptance Criteria
+
+One platform start provisions a usable client. Restart and refresh preserve its identity. Missing or mismatched state fails safely. Rotation invalidates the prior key and revocation survives startup. Browser sessions cannot invoke household tools. Liveness remains independent of credentials.
+
+### Validation on 2026-12-21
+
+All 161 Vitest tests, 11 uncached Nx tasks, three API TypeScript checks, script lint and simulated platform lifecycle checks passed. Tests cover scope denial, missing and mismatched state, recovery, ticket replay, expiry, cross-origin denial, logout and sanitized request logging.
+
+All 18 Playwright scenarios passed. Separate live pairing, reload and sign-out checks passed through the Compose web proxy in Chromium, Firefox and WebKit. The isolated API and web stack reused its named volumes after rebuild and recreation. A temporary Windows installation passed repeat delivery and user-only ACL checks. The same key authenticated after API recreation. Rotation rejected the previous key, reinstallation restored access and revocation survived another provisioning run.
+
+The [workstation deployment](../deployment/README.md#workstation-identity) was subsequently refreshed. The provisioner completed successfully, liveness remained public and protected routes rejected anonymous requests. A paired browser completed a live local chat. Final checks passed all 171 Vitest tests, 11 Nx tasks, three API TypeScript checks and 21 Playwright cases. Windows PowerShell was tested. PowerShell Core remains unverified.
+
+### Completion Gate
+
+Demonstrate authenticated workstation and browser flows, lifecycle recovery and negative access tests with disposable credentials before starting Phase 9.
+
+---
+
+## Phase 8.2 — Local Home Assistant MCP integration and tool discovery
 
 **Status:** Not Started
 
 **Milestone:** M4
 
-**Dependencies:** Phases 5, 7, and 8
+**Dependencies:** Phases 3, 6, 7 and 8.1
 
 ### Objective
 
-Deliver the initial voice-controlled home automation MVP.
+Let an authenticated satellite send a household request to the custom agent through the Assistant API. The agent uses a server-side Model Context Protocol (MCP) client to query the local Home Assistant OS VM. Start with a read of one approved Leviton light. Keep the existing deterministic lighting writer and state verification available.
+
+### Prerequisites and decisions
+
+The Compose API currently has no LAN route to HAOS. Workstation credentials currently grant no household access. Review [ADR-0016](../adr/0016-local-home-assistant-mcp.md) and obtain approval for the connection path and separate satellite grants before enabling them. Confirm the installed HAOS version supports the required MCP restrictions. Use simulations until these prerequisites are satisfied.
 
 ### Deliverables
 
-- [ ] Implement push-to-talk activation.
-- [ ] Implement microphone audio capture.
-- [ ] Implement supported audio encoding or conversion.
-- [ ] Implement bounded audio transfer.
-- [ ] Integrate speech-to-text processing.
-- [ ] Display recognized speech.
-- [ ] Route transcribed commands through the agent.
-- [ ] Execute approved Home Assistant tools.
-- [ ] Verify device action results.
-- [ ] Generate conversational responses.
-- [ ] Integrate text-to-speech processing.
-- [ ] Implement browser audio playback.
-- [ ] Implement cancellation throughout the voice pipeline.
-- [ ] Establish listening, processing, and speaking states.
-- [ ] Handle microphone and speech service failures.
-- [ ] Handle unavailable AI inference.
-- [ ] Handle unavailable Home Assistant connectivity.
-- [ ] Establish end-to-end voice tests using prerecorded audio.
-- [ ] Establish opt-in physical device validation.
-- [ ] Establish initial voice processing latency measurements.
-
-### MVP Acceptance Scenario
-
-The user opens the Assistant Web application and activates push-to-talk.
-
-The user speaks:
-
-> Turn on the kitchen lights and dim them to fifty percent.
-
-The system:
-
-1. Captures microphone audio.
-2. Transcribes the audio locally.
-3. Resolves the requested lighting entity.
-4. Validates the requested action.
-5. Authorizes the entity and operation.
-6. Executes the command through Home Assistant.
-7. Verifies the resulting device state where practical.
-8. Generates an appropriate response.
-9. Synthesizes the response locally.
-10. Plays the response through the workstation speaker.
-11. Displays the conversation and execution outcome.
+- [ ] Evaluate the official TypeScript SDK and define an MCP provider boundary, typed configuration and authenticated local transport. Keep credentials server-side and the provider disabled by default.
+- [ ] Configure the Home Assistant MCP main endpoint for read-only Device control, exposing only the approved test light. Verify the effective tools and returned data before enabling agent access.
+- [ ] Add an authenticated satellite request path to the agent. Require a revocable household read grant distinct from chat, speech, browser sessions and write access.
+- [ ] Discover tools and validate schemas, arguments and results. Map reviewed tools to stable Phase 7 operations. Deny new or changed tools, broad household context, administrative actions and unapproved targets.
+- [ ] Bound discovery, response sizes, retries and execution time. Support cancellation, reconnect and shutdown. Revalidate tools after reconnect and record sanitized audit outcomes.
+- [ ] Evaluate MCP lighting writes in simulation against Phase 7 policy and independent state verification. Keep live MCP writes disabled pending separate approval. Never replay uncertain actions through another provider.
+- [ ] Test with a simulated satellite, MCP server and Home Assistant. Cover malformed responses, changed schemas, revoked grants, denied targets, timeouts and outages. Document setup, troubleshooting and rollback.
 
 ### Acceptance Criteria
 
-- The complete voice pipeline operates locally.
-- At least one approved Leviton lighting entity can be controlled by voice.
-- Unauthorized operations are rejected.
-- Device action outcomes are represented accurately.
-- Audio is not retained by default.
-- Failures produce meaningful user feedback.
-- Manual Home Assistant control remains available when the custom assistant fails.
-- The deterministic test suite passes.
-- Physical device validation is explicitly authorized and recorded.
+An authorized simulated satellite can ask the agent for an approved light state without a browser, internet access or an LLM. The answer matches the MCP result. A chat-only client, revoked satellite or denied target causes zero household tool calls. A failed read reports that state is unknown. General chat and manual Home Assistant controls continue during MCP outages.
 
 ### Completion Gate
 
-**M4 — Voice-Controlled Lighting MVP**
-
-The initial local development MVP is operational.
+Pass deterministic tests and record an explicitly authorized read-only check through the agent against local HAOS. Compare the result with Home Assistant state and confirm no writes occurred. Record the selected command provider and any restrictions for Phase 9.
 
 ---
 
-## Phase 10 — Multimodal Vision Capabilities
+## Phase 9 — Headless satellite and push-to-talk voice interaction
 
 **Status:** Not Started
 
-**Milestone:** M5
+**Milestone:** M4
 
-**Dependencies:** Phases 4, 6, and 8
+**Dependencies:** Phases 5, 6, 7, 8.1 and 8.2
 
 ### Objective
 
-Enable explicit user-requested visual interaction using locally hosted multimodal models.
+Run the planned assistant-satellite on Windows with the browser closed. Keep general conversation independent of Home Assistant.
 
 ### Deliverables
 
-- [ ] Evaluate compatible Ollama vision models.
-- [ ] Define vision provider contracts.
-- [ ] Implement a vision provider adapter.
-- [ ] Implement explicit webcam activation.
-- [ ] Implement single-image capture.
-- [ ] Implement image preview.
-- [ ] Implement image format validation.
-- [ ] Implement image size limits.
-- [ ] Implement local image analysis.
-- [ ] Integrate image context into conversations.
-- [ ] Support cancellation.
-- [ ] Establish camera privacy controls.
-- [ ] Establish image processing tests.
-- [ ] Document model and hardware limitations.
+- [ ] Compare a TypeScript host with native audio adapters using a capture and playback prototype. Record the runtime, packaging and transport decision before implementation.
+- [ ] Verify Piper through the API and resolve the synthesis failure observed during Phase 8.
+- [ ] Evaluate native Assist intents and reuse of existing Wyoming services against ADR-0011. Document any network or authorization changes for approval before enabling them.
+- [ ] Select system audio devices, expose push-to-talk and mute, and indicate listening, processing, speaking and failures without a display.
+- [ ] Authenticate the local satellite to the API with revocable, scoped access. Reject unauthenticated requests and keep Home Assistant credentials server-side.
+- [ ] Validate format, duration and size of utterances. Bound buffers, transfer and playback. Cancel across capture, inference and playback and release devices on failure or exit.
+- [ ] Transcribe with local Whisper. Route general questions to Ollama and approved commands through Phase 7 authorization, verification and audit. Speak accurate results through Piper.
+- [ ] Route spoken light-state requests through the Phase 8.2 agent path. Require a separate explicit satellite write grant for deterministic commands. Keep all Home Assistant and MCP credentials off the satellite.
+- [ ] Exercise synthetic audio, denied actions, disconnection, unavailable providers and cancellation with simulated devices. Measure activation-to-response latency by stage.
+- [ ] Record separately authorized microphone, speaker and Leviton checks with the permitted entity and operation.
+
+### MVP Acceptance Scenario
+
+With the browser closed, press the workstation push-to-talk key and ask “Is the kitchen light on?” Use the name of the approved test light. Confirm the custom agent reads its state through local MCP and speaks the same state shown in Home Assistant.
+
+With separate write authorization, say “Turn on the kitchen lights and dim them to fifty percent.” Use only the approved test light. Confirm the spoken result against Home Assistant state. Repeat with a denied target in simulation and verify zero writes.
+
+With Home Assistant unavailable, ask “Why is the sky blue?” and verify a local spoken answer without invoking home tools.
 
 ### Acceptance Criteria
 
-- Users can explicitly capture an image from the workstation camera.
-- Images can be analyzed by a local multimodal model.
-- Camera activation is clearly indicated.
-- Images are not retained by default.
-- Images are not transmitted to external services.
-- Unsupported models and formats are handled gracefully.
+With the browser closed and internet disconnected, the workstation speaks a general answer even when Home Assistant is offline. Approved lighting works without an LLM. Denied, failed and unverified actions produce accurate feedback. No raw audio remains after a turn. Manual Home Assistant controls remain usable during assistant outages.
 
 ### Completion Gate
 
-The assistant supports user-initiated local visual understanding.
+Demonstrate the spoken MCP read, separately authorized lighting command and independent general conversation. Record latency and opt-in hardware results and pass deterministic tests.
 
 ---
 
-## Phase 11 — Wake Word and Hands-Free Interaction
+## Phase 10 — Wake word and hands-free operation
 
 **Status:** Not Started
 
@@ -941,54 +964,94 @@ The assistant supports user-initiated local visual understanding.
 
 ### Objective
 
-Introduce hands-free assistant activation without compromising privacy.
+Enable hands-free use on the workstation by explicit opt-in.
 
 ### Deliverables
 
-- [ ] Evaluate openWakeWord.
-- [ ] Evaluate browser-based wake word processing.
-- [ ] Evaluate native satellite requirements.
-- [ ] Document browser background execution limitations.
-- [ ] Select an appropriate wake word architecture.
-- [ ] Establish explicit user opt-in.
-- [ ] Implement wake word activation.
-- [ ] Implement voice activity detection.
-- [ ] Implement listening timeouts.
-- [ ] Implement silence detection.
-- [ ] Implement microphone mute controls.
-- [ ] Implement activation indicators.
-- [ ] Implement false activation handling.
-- [ ] Evaluate acoustic echo cancellation.
-- [ ] Evaluate interruption and barge-in behaviour.
-- [ ] Establish wake word evaluation fixtures.
+- [ ] Evaluate openWakeWord locally with synthetic positive, negative and noisy fixtures. Measure false accepts, missed activations and latency.
+- [ ] Implement local detection, voice activity detection, silence cutoff, bounded listening and a volatile pre-roll buffer. Keep push-to-talk available.
+- [ ] Indicate listening and activation, handle false triggers, and stop capture immediately on mute or disable. Test restarts and interruptions.
+- [ ] Verify with traffic and storage checks that idle audio stays on the satellite and is discarded.
 
 ### Acceptance Criteria
 
-- Hands-free interaction requires explicit enablement.
-- Wake word processing occurs locally.
-- Continuous audio recording is not enabled.
-- Audio is not continuously transmitted to remote services.
-- Users can disable listening immediately.
-- Wake word activation and microphone state are visible.
-- False activations and background execution limitations are documented.
+Default startup leaves hands-free capture off. When enabled, only activated utterances reach the API. Mute releases the microphone and clears buffers. A wake word grants no device privileges.
 
 ### Completion Gate
 
-The assistant supports privacy-conscious hands-free activation.
+Demonstrate wake, request, response, timeout and mute without a browser. Publish measured detection results and limitations.
 
 ---
 
-## Phase 12 — Persistence and Contextual Memory
+## Phase 11 — Dedicated device deployment and audio quality
+
+**Status:** Not Started
+
+**Milestone:** M5
+
+**Dependencies:** Phases 9 and 10
+
+### Objective
+
+Run the satellite on a dedicated device while keeping inference on the local server.
+
+### Deliverables
+
+- [ ] Select a reference device and OS. Package the satellite for unattended startup, upgrades, rollback and graceful shutdown.
+- [ ] Provision an authenticated encrypted connection to the API with revocation and reconnect backoff before leaving loopback.
+- [ ] Verify microphone disconnect, physical mute and visible status indicators. Document hardware limitations and recovery from unplugged audio devices.
+- [ ] Evaluate noise suppression, echo cancellation, self-triggering, interruption and barge-in across distances and background noise. Measure latency and resource use.
+
+### Acceptance Criteria
+
+After an opt-in cold boot test, the device can complete an offline voice turn, recover from a server outage without replaying commands and remain silent when muted.
+
+### Completion Gate
+
+Publish a reproducible device setup and measured audio results. Verify the hardware mute independently of software.
+
+---
+
+## Phase 12 — Multiple satellites and room awareness
 
 **Status:** Not Started
 
 **Milestone:** M6
 
-**Dependencies:** Phases 6–9
+**Dependencies:** Phase 11
 
 ### Objective
 
-Introduce persistent application state and explicitly authorized assistant memory.
+Coordinate independently deployed clients without confusing users, sessions or targets.
+
+### Deliverables
+
+- [ ] Establish enrollment, unique identities, rotation and revocation. Use validated configuration for room mappings until Phase 13.
+- [ ] Resolve rooms through Home Assistant areas. Require clarification for ambiguous targets and enforce entity policies independently of room hints.
+- [ ] Route replies to the originating device, isolate simultaneous sessions and suppress duplicate wake events and command replay.
+- [ ] Test two simulated rooms, concurrent speech, revoked clients, device loss and reconnects. Document optional tablet chat alongside a headless satellite.
+
+### Acceptance Criteria
+
+Two clients can interact concurrently without leaking transcripts or playback across rooms. An ambiguous or revoked request causes no device action.
+
+### Completion Gate
+
+Demonstrate isolated rooms and one execution per approved request across reconnects.
+
+---
+
+## Phase 13 — Conversation history, preferences and memory
+
+**Status:** Not Started
+
+**Milestone:** M6
+
+**Dependencies:** Phases 6, 7, 9 and 12
+
+### Objective
+
+Persist approved state while keeping history and personal memory optional.
 
 ### Deliverables
 
@@ -1012,33 +1075,123 @@ Introduce persistent application state and explicitly authorized assistant memor
 
 ### Acceptance Criteria
 
-- Application state persists across service restarts.
-- Database migrations are reproducible.
-- Sensitive data retention is configurable.
-- Conversation history and long-term memory are not enabled without appropriate configuration.
-- Users can remove retained assistant data.
-- Home Assistant remains authoritative for device state.
-- Database integration tests use isolated infrastructure.
+Migrations reproduce the schema. Preferences survive restart. History and memory default off, respect identity boundaries and can be reviewed, expired and deleted. Home Assistant remains authoritative for device state.
 
 ### Completion Gate
 
-The assistant can retain authorized preferences, configuration, and contextual information.
+Verify persistence, deletion and restore with isolated PostgreSQL fixtures and demonstrate operation with memory disabled.
 
 ---
 
-## Phase 13 — Observability, Security, and Operational Hardening
+## Phase 14 — Private recording and dataset management
 
 **Status:** Not Started
 
-**Milestone:** M6
+**Milestone:** M7
 
-**Dependencies:** Phases 6–9
+**Dependencies:** Phases 9 and 13
 
 ### Objective
 
-Prepare the local platform for reliable continuous operation.
+Give the owner explicit control over consented examples for evaluation and training.
 
-Security and reliability requirements apply throughout earlier phases. This phase consolidates and validates operational hardening rather than introducing security for the first time.
+### Deliverables
+
+- [ ] Separate consent for recording, transcript history and training. Define participant consent, access controls, storage limits, retention and backup handling.
+- [ ] Implement an activation indicator and per-sample review, playback, transcript correction, rejection, export and deletion.
+- [ ] Track provenance, consent, labels and dataset versions. Exclude unapproved or withdrawn samples from future exports and training.
+- [ ] Test expiry, revocation, access denial, backup restoration and dataset splits using synthetic fixtures. Document limits of deleting data from previously trained weights.
+
+### Acceptance Criteria
+
+Ordinary conversations produce no dataset entries. Only approved samples enter a versioned dataset. Expired or deleted samples stay excluded after restore.
+
+### Completion Gate
+
+Demonstrate collection through deletion and reproduce an approved dataset manifest without committing media.
+
+---
+
+## Phase 15 — Model customization, training and evaluation
+
+**Status:** Not Started
+
+**Milestone:** M7
+
+**Dependencies:** Phases 4, 5, 10 and 14
+
+### Objective
+
+Learn to adapt existing local models and deploy evaluated versions independently of live household services.
+
+### Deliverables
+
+- [ ] Build an isolated experiment environment with versioned datasets, held-out evaluations, model licenses, configurations and hardware budgets.
+- [ ] Measure baseline wake word accuracy, Whisper word error rate, Piper pronunciation and latency, and Ollama tool selection and policy compliance.
+- [ ] Train a custom wake word. Evaluate vocabulary adaptation for Whisper and voice customization for Piper with authorized samples.
+- [ ] Compare prompts, retrieval, adapter fine-tuning and quantization for local language models. Record suitability and resource costs.
+- [ ] Register artifacts with provenance, compatibility and evaluation results. Require manual promotion, run simulated regressions and test rollback.
+
+### Acceptance Criteria
+
+Reproduce at least one trained model from an approved dataset, compare it with the baseline on unseen examples and verify that model output cannot bypass tool policy. No evaluation operates household devices.
+
+### Completion Gate
+
+Deploy a candidate to a test satellite or isolated server, measure it and restore the previous version.
+
+---
+
+## Phase 16 — Multimodal vision capabilities
+
+**Status:** Not Started
+
+**Milestone:** M8
+
+**Dependencies:** Phases 4, 6 and 8
+
+### Objective
+
+Enable explicit still-image interaction on a camera-equipped client. Voice-only devices remain supported.
+
+### Deliverables
+
+- [ ] Evaluate compatible Ollama vision models.
+- [ ] Define vision provider contracts.
+- [ ] Implement a vision provider adapter.
+- [ ] Implement explicit webcam activation.
+- [ ] Implement single-image capture.
+- [ ] Implement image preview.
+- [ ] Implement image format validation.
+- [ ] Implement image size limits.
+- [ ] Implement local image analysis.
+- [ ] Integrate image context into conversations.
+- [ ] Support cancellation.
+- [ ] Establish camera privacy controls.
+- [ ] Establish image processing tests.
+- [ ] Document model and hardware limitations.
+
+### Acceptance Criteria
+
+Capture requires explicit permission and visible activation. Images remain local and ephemeral. Unsupported formats, unavailable models, cancellation and permission denial release resources.
+
+### Completion Gate
+
+Verify local analysis, failure handling and camera release with simulated inputs and a separately authorized workstation check.
+
+---
+
+## Phase 17 — Production hardening and home lab deployment
+
+**Status:** Not Started
+
+**Milestone:** M9
+
+**Dependencies:** Phases 9–13 and each optional capability selected for deployment
+
+### Objective
+
+Validate continuous operation on the Linux home lab. Apply security, privacy, outage testing and observability throughout development.
 
 ### Deliverables
 
@@ -1082,3 +1235,18 @@ Security and reliability requirements apply throughout earlier phases. This phas
 - [ ] Establish resource utilization baselines.
 - [ ] Establish backup procedures.
 - [ ] Perform backup restoration exercises.
+
+#### Linux home lab deployment
+
+- [ ] Document host sizing, GPU support, pinned images, named volumes, secrets, network paths and Home Assistant discovery constraints.
+- [ ] Validate independent Compose startup, shutdown, upgrades and rollback on Linux. Preserve existing data and separately managed Home Assistant.
+- [ ] Rehearse migration from Windows, satellite re-enrollment, encrypted backup restoration and recovery after power loss.
+- [ ] Verify local operation with internet disconnected and define recovery targets and maintenance runbooks.
+
+### Acceptance Criteria
+
+A clean host can be provisioned from documented configuration. Core voice and automation operate without internet access. Satellite, model and API outages preserve manual control. Restore and rollback meet documented recovery targets.
+
+### Completion Gate
+
+Record a Linux deployment rehearsal, security review, offline test, backup restoration and rollback with sanitized evidence.
