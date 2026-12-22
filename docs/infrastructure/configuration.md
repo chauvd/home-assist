@@ -30,7 +30,7 @@ Associate the [editor schema](../../config/assistant.schema.json) through editor
 
 | Field                 | Default |    Range | Environment override |
 | --------------------- | ------: | -------: | -------------------- |
-| `inference.timeoutMs` |   60000 | 1–300000 | `OLLAMA_TIMEOUT_MS`  |
+| `inference.timeoutMs` |  180000 | 1–300000 | `OLLAMA_TIMEOUT_MS`  |
 | `speech.timeoutMs`    |   30000 | 1–120000 | `SPEECH_TIMEOUT_MS`  |
 
 Explicit environment overrides win over file fields, then defaults apply. All file fields must validate even when masked. Remove an override and replace the process to give the file control. Offline validation uses the CLI process environment. Use the live plan to see the API's actual overrides.

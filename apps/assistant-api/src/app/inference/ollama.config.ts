@@ -19,7 +19,12 @@ export function ollamaConfig(env: NodeJS.ProcessEnv) {
       throw new Error('Invalid ' + key);
     return Number(value);
   }
+  const warmup = env.OLLAMA_WARMUP ?? 'true';
+  if (warmup !== 'true' && warmup !== 'false')
+    throw Error('Invalid OLLAMA_WARMUP');
   return {
+    warmup: warmup === 'true',
+    keepAliveSeconds: limit('OLLAMA_KEEP_ALIVE_SECONDS', 1800, 86400),
     origin,
     model,
     timeoutMs: limit(

@@ -50,13 +50,19 @@ describe('local inference', () => {
     { OLLAMA_CHAT_MODEL: 'model:cloud' },
     { OLLAMA_CONCURRENCY: '0' },
     { OLLAMA_TIMEOUT_MS: 'NaN' },
+    { OLLAMA_WARMUP: '1' },
+    { OLLAMA_KEEP_ALIVE_SECONDS: '0' },
+    { OLLAMA_KEEP_ALIVE_SECONDS: '86401' },
   ])('rejects unsafe or invalid configuration %o', (env) => {
     expect(() => ollamaConfig(env)).toThrow();
   });
   it('remains disabled without a configured model', async () => {
     const request = mockFetch();
     const provider = new OllamaProvider(ollamaConfig({}));
-    expect(await provider.health()).toBe('disabled');
+    expect(await provider.health()).toEqual({
+      status: 'disabled',
+      readiness: 'disabled',
+    });
     await expect(collect(provider)).rejects.toMatchObject({
       code: 'unavailable',
     });
@@ -154,10 +160,98 @@ describe('local inference', () => {
       clock.mockRestore();
     }
   });
+  it.each([
+    [{ models: [] }, 'cold'],
+    [{ models: [{ name: 'other:latest' }] }, 'cold'],
+    [{ models: [{ name: 'local:test' }] }, 'ready'],
+    [{ models: [{}] }, 'unknown'],
+  ])(
+    'checks residency without warming on a diagnostic request %o',
+    async (data, readiness) => {
+      const request = mockFetch()
+        .mockResolvedValueOnce(Response.json(local))
+        .mockResolvedValueOnce(Response.json(data));
+      const provider = new OllamaProvider(config);
+      const result = await Promise.all([provider.health(), provider.health()]);
+      expect(result[0]).toEqual({ status: 'ready', readiness });
+      expect(request.mock.calls.map(([url]) => url)).toEqual([
+        config.origin + '/api/show',
+        config.origin + '/api/ps',
+      ]);
+    },
+  );
+  it('warms in the background once and applies the same idle window to chats', async () => {
+    expect(config.timeoutMs).toBe(180000);
+    expect(config.keepAliveSeconds).toBe(1800);
+    let finish: ((value: Response) => void) | undefined;
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const request = mockFetch()
+      .mockResolvedValueOnce(
+        Response.json({ ...local, capabilities: ['completion', 'thinking'] }),
+      )
+      .mockReturnValueOnce(pending)
+      .mockResolvedValueOnce(Response.json(local))
+      .mockResolvedValueOnce(Response.json(local))
+      .mockResolvedValueOnce(new Response(chunk('ok', true)));
+    const provider = new OllamaProvider({ ...config, keepAliveSeconds: 600 });
+    provider.onApplicationBootstrap();
+    provider.onApplicationBootstrap();
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toMatchObject({
+      stream: false,
+      think: false,
+      keep_alive: 600,
+      options: { num_predict: 1 },
+    });
+    expect(await provider.health()).toEqual({
+      status: 'ready',
+      readiness: 'warming',
+    });
+    const cancelled = new AbortController();
+    const turn = provider.chat('cancel', cancelled.signal).next();
+    cancelled.abort();
+    await expect(turn).rejects.toMatchObject({ code: 'cancelled' });
+    const chat = collect(provider);
+    finish?.(
+      Response.json({
+        done: true,
+        eval_count: 1,
+        message: { role: 'assistant', content: 'OK' },
+      }),
+    );
+    expect(await chat).toEqual(['ok']);
+    expect(JSON.parse(String(request.mock.calls[4][1]?.body)).keep_alive).toBe(
+      600,
+    );
+  });
+  it('skips startup when disabled and never warms remote models', async () => {
+    const request = mockFetch().mockResolvedValueOnce(
+      Response.json({ ...local, remote_host: 'remote' }),
+    );
+    new OllamaProvider({ ...config, warmup: false }).onApplicationBootstrap();
+    new OllamaProvider(ollamaConfig({})).onApplicationBootstrap();
+    expect(request).not.toHaveBeenCalled();
+    const provider = new OllamaProvider(config);
+    provider.onApplicationBootstrap();
+    request
+      .mockResolvedValueOnce(Response.json(local))
+      .mockResolvedValueOnce(new Response(chunk('later', true)));
+    expect(await collect(provider)).toEqual(['later']);
+    expect(request.mock.calls.map(([url]) => url)).toEqual([
+      config.origin + '/api/show',
+      config.origin + '/api/show',
+      config.origin + '/api/chat',
+    ]);
+  });
   it('handles an offline provider', async () => {
     mockFetch().mockRejectedValue(new Error('private details'));
     const provider = new OllamaProvider(config);
-    expect(await provider.health()).toBe('unavailable');
+    expect(await provider.health()).toEqual({
+      status: 'unavailable',
+      readiness: 'unavailable',
+    });
     await expect(collect(provider)).rejects.toMatchObject({
       code: 'unavailable',
     });

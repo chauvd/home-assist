@@ -68,12 +68,16 @@ For an [independently managed Home Assistant OS VM](../deployment/README.md#inde
 
 The [Docker service](../adr/0006-docker-ollama.md) uses a named model volume, disables cloud inference and exposes no host port. See [model import and verification](../deployment/README.md#ollama-runtime). No model is pulled at startup.
 
-| Setting              | Behaviour                                                                                                                                                 |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OLLAMA_CHAT_MODEL`  | Exact installed local name from `ollama list`. Empty disables chat. The API checks local model metadata and completion capability before sending prompts. |
-| `OLLAMA_BASE_URL`    | Host-run API defaults to `http://127.0.0.1:11434`. Compose sets `http://ollama:11434`.                                                                    |
-| `OLLAMA_TIMEOUT_MS`  | Total model request budget, 1–300000 ms. Defaults to 60000.                                                                                               |
-| `OLLAMA_CONCURRENCY` | Maximum simultaneous chat requests per API process, 1–4. Defaults to one. Excess requests fail immediately.                                               |
+| Setting                     | Behaviour                                                                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OLLAMA_CHAT_MODEL`         | Exact installed local name from `ollama list`. Empty disables chat. The API checks local model metadata and completion capability before sending prompts. |
+| `OLLAMA_BASE_URL`           | Host-run API defaults to `http://127.0.0.1:11434`. Compose sets `http://ollama:11434`.                                                                    |
+| `OLLAMA_TIMEOUT_MS`         | Total model request budget, 1–300000 ms. Defaults to 180000.                                                                                              |
+| `OLLAMA_KEEP_ALIVE_SECONDS` | Idle residency requested for startup warm-up and chat, 1 to 86400 seconds. Defaults to 1800 (30 minutes).                                                 |
+| `OLLAMA_WARMUP`             | `true` (default) or `false`. Run one local synthetic one-token request in the background at API startup when a model is configured.                       |
+| `OLLAMA_CONCURRENCY`        | Maximum simultaneous chat requests per API process, 1–4. Defaults to one. Excess requests fail immediately.                                               |
+
+Change warm-up and idle residency by recreating the API. Each request uses Ollama's [keep_alive setting](https://docs.ollama.com/faq) for the selected model. GPU memory pressure can evict models sooner. The API checks [loaded models](https://docs.ollama.com/api/ps) without extending residency. The inference deadline also bounds startup warm-up and can be [reloaded](configuration.md) for subsequent requests.
 
 Choose a completion-capable model that fits available GPU memory with room for context. Measure first-token latency and timeout rates with synthetic prompts before increasing concurrency. Evaluate schema adherence and tool selection per model. Neither advertised capability enables tools. The current interface is text only.
 

@@ -18,7 +18,10 @@ describe('inference transport', () => {
       providers: [
         {
           provide: LANGUAGE_MODEL,
-          useValue: { health: async () => 'disabled', chat },
+          useValue: {
+            health: async () => ({ status: 'disabled', readiness: 'disabled' }),
+            chat,
+          },
         },
       ],
     }).compile();
@@ -39,6 +42,7 @@ describe('inference transport', () => {
   it('reports disabled without blocking application startup', async () => {
     expect(await (await fetch(url + '/health')).json()).toEqual({
       status: 'disabled',
+      readiness: 'disabled',
     });
   });
   it.each([

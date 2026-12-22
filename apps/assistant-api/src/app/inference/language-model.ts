@@ -1,3 +1,4 @@
+import type { InferenceHealth } from '@home-assist/contracts';
 export const LANGUAGE_MODEL = Symbol('LANGUAGE_MODEL');
 
 export interface ChatContext {
@@ -9,7 +10,7 @@ export interface ChatContext {
 }
 
 export interface LanguageModel {
-  health(): Promise<'ready' | 'disabled' | 'unavailable'>;
+  health(): Promise<InferenceHealth>;
   chat(
     message: string,
     signal: AbortSignal,

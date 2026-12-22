@@ -1,6 +1,12 @@
 export type DependencyStatus = 'ready' | 'unavailable' | 'disabled' | 'busy';
+export interface InferenceHealth {
+  status: 'ready' | 'unavailable' | 'disabled';
+  readiness:
+    'ready' | 'cold' | 'warming' | 'unknown' | 'unavailable' | 'disabled';
+}
 export interface DependencyHealth {
-  inference: DependencyStatus;
+  inference: InferenceHealth['status'];
+  inferenceReadiness: InferenceHealth['readiness'];
   recognition: DependencyStatus;
   synthesis: DependencyStatus;
 }

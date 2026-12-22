@@ -85,7 +85,9 @@ async function startApi(enabled: boolean) {
     .overrideProvider(HOME)
     .useValue({ health, readLight })
     .overrideProvider(LANGUAGE_MODEL)
-    .useValue({ health: async () => 'disabled' })
+    .useValue({
+      health: async () => ({ status: 'disabled', readiness: 'disabled' }),
+    })
     .overrideProvider(RECOGNIZER)
     .useValue({ health: async () => 'unavailable' })
     .overrideProvider(SYNTHESIZER)
@@ -123,6 +125,7 @@ it('separates liveness from dependency failures and correlates sanitized logs', 
   const deps = await fetch(url + '/health/dependencies');
   expect(await deps.json()).toEqual({
     inference: 'disabled',
+    inferenceReadiness: 'disabled',
     recognition: 'unavailable',
     synthesis: 'ready',
   });

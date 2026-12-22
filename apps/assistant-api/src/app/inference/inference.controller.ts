@@ -26,7 +26,7 @@ export class InferenceController {
   @ApiOperation('inferenceHealth')
   @Get('health')
   async health() {
-    return { status: await this.provider.health() };
+    return this.provider.health();
   }
 
   @ApiOperation('chat')

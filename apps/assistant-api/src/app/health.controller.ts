@@ -29,6 +29,11 @@ export class HealthController {
       this.recognizer.health(),
       this.synthesizer.health(),
     ]);
-    return { inference, recognition, synthesis };
+    return {
+      inference: inference.status,
+      inferenceReadiness: inference.readiness,
+      recognition,
+      synthesis,
+    };
   }
 }

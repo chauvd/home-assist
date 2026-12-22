@@ -35,6 +35,14 @@ const homeErrors = [401, 429, 503, 504];
 const providerErrors = [400, 413, 429, 502, 503, 504];
 const speech = choice('ready', 'busy', 'unavailable');
 const inference = choice('ready', 'disabled', 'unavailable');
+const readiness = choice(
+  'ready',
+  'cold',
+  'warming',
+  'unknown',
+  'unavailable',
+  'disabled',
+);
 const lightSchema = object({
   entityId: string,
   state: choice('on', 'off', 'unknown', 'unavailable'),
@@ -191,13 +199,21 @@ export const operations = {
     summary: 'Dependency health',
     description:
       'Probe local inference and speech services without sending audio. An unavailable provider does not change liveness.',
-    output: json(object({ inference, recognition: speech, synthesis: speech })),
+    output: json(
+      object({
+        inference,
+        inferenceReadiness: readiness,
+        recognition: speech,
+        synthesis: speech,
+      }),
+    ),
   },
   inferenceHealth: {
     tag: 'Inference',
     summary: 'Model availability',
-    description: 'Check whether local text inference is configured and ready.',
-    output: status('ready', 'disabled', 'unavailable'),
+    description:
+      'Status reports local model availability. Readiness reports residency or warm-up without triggering inference.',
+    output: json(object({ status: inference, readiness })),
   },
   chat: {
     tag: 'Inference',
