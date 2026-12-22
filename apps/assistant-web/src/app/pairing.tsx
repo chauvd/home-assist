@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { Brand } from './visuals';
 
-async function session(action: 'pair' | 'logout', code?: string) {
+async function session(
+  action: 'pair' | 'logout',
+  code?: string,
+  speech?: boolean,
+) {
   const response = await fetch('/api/browser/' + action, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code }),
+    body: JSON.stringify({ code, speech }),
     redirect: 'error',
     signal: AbortSignal.timeout(8000),
   });
@@ -24,11 +28,12 @@ export function PairBrowser({ onSuccess }: { onSuccess: () => void }) {
           if (busy) return;
           const form = event.currentTarget;
           const code = String(new FormData(form).get('code')).trim();
+          const speech = new FormData(form).has('speech');
           form.reset();
           setBusy(true);
           setError('');
           try {
-            if (await session('pair', code)) onSuccess();
+            if (await session('pair', code, speech || undefined)) onSuccess();
             else
               setError('Pairing failed. Check the code or generate a new one.');
           } catch {
@@ -55,6 +60,15 @@ export function PairBrowser({ onSuccess }: { onSuccess: () => void }) {
           maxLength={32}
           spellCheck={false}
         />
+        <label>
+          <input name="speech" type="checkbox" /> Enable local voice for this
+          session
+        </label>
+        <small>
+          Talk starts the microphone. After you pause, the transcript sends
+          automatically and can operate enabled lights. Replies are spoken
+          unless you turn off spoken replies.
+        </small>
         <small>Valid for five minutes. Never enter an API key.</small>
         {error && <p role="alert">{error}</p>}
         <button disabled={busy}>{busy ? 'Pairing…' : 'Pair browser'}</button>

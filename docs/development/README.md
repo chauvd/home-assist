@@ -42,7 +42,7 @@ Use [`.env.example`](../../.env.example) for optional local overrides. Inspect i
 
 ## Interactive satellite
 
-Follow the [terminal demo](satellite.md) to provision the host identity, start the loopback API and try `pnpm satellite:chat`. The same [turn API](api.md#satellite-turns) will accept voice transcripts in Phase 9.
+Follow the [terminal demo](satellite.md) to provision the host identity, start the loopback API and try `pnpm satellite:chat`. Phase 9 starts with the paired browser. The [turn API](api.md#satellite-turns) stays available for future headless clients.
 
 ## MCP practice
 
@@ -53,6 +53,19 @@ Follow the [MCP walkthrough](mcp.md) to create, discover and call a simulated li
 For “List lights” and “Is it on?”, enable the [paired browser integration](satellite.md#paired-browser-satellite) on the workstation. [Power and brightness](satellite.md#power-and-brightness) require separate authorization. Keep the host API running alongside the web and API containers.
 
 Open [Overview](http://127.0.0.1:4200/). Run `docker compose exec api node scripts/pair-browser.mjs` from a private terminal and paste the one-time code into the pairing screen within five minutes. For a host-run API, use `node scripts/pair-browser.mjs` under the API user. Keep codes out of logs and transcripts. The browser receives an HttpOnly cookie valid for eight hours or until API restart. Use **Settings > Sign out** to end the session. Re-pair after expiry.
+
+For voice, select **Enable local voice for this session** when pairing. If already paired, sign out first. Start the [local speech services](../deployment/README.md#speech-services). Open **Assistant** or **Satellite** with an empty draft. Select devices in **Settings > Media devices** if needed.
+
+1. Press **Talk** and allow microphone access. Wait for the short ready beep and **Listening** before speaking. The cue plays on the selected speaker even when spoken replies are off. Recording begins after the beep.
+2. Speak once and pause for about one second. After sustained sound, the browser stops the microphone on silence and sends the recording to local Whisper. A valid transcript is submitted immediately. Try “List all lights”. A recognition error can operate enabled lights. **Cancel** discards a pending recording. Continuous noise or silence times out at 30 seconds. Stopping after submission cannot undo a command.
+3. **Spoken replies** starts enabled for voice sessions. Clear it for text-only replies. The browser remembers the preference locally. **Read aloud** replays the most recent completed reply on demand.
+4. Replies shorter than 250 characters go directly to Piper. Longer replies use the local model to create a spoken summary. The full reply stays in chat. If summarization or playback fails, read the text in chat. **Cancel** stops playback.
+
+**Mute microphone** cancels pending Talk capture or transcription and disables Talk until you unmute it. This local browser preference leaves spoken replies and explicit device tests available. A disconnected or muted input discards an unfinished recording.
+
+Voice input recognizes eight exact inventory mishearings (`Let's light.`, `Last Lights`, `List, likes.`, `Showlights.`, `And show all lights.`, `Show all light.`, `To all lights.`, `List of lights.`) as `List lights`. A corrected turn shows the original transcript above the request. Typed input skips this correction. It never infers a write or changes a device name.
+
+The microphone and audio buffers are temporary. Hiding the tab or leaving the conversation page stops active audio. Voice requires a browser with MediaRecorder and Web Audio support on loopback. Raw audio stays local. Transcripts appear in the current chat like typed messages.
 
 Send a message. Switch between `/assistant` and `/satellite` during a reply or stop the stream. Fullscreen requires a user gesture and browser support. The tab keeps up to 24 turns in memory. Each request sends only the current message. Clear the transcript in `/settings` or reload the page.
 
@@ -87,7 +100,9 @@ Use the configured web port if it differs. After a model change run `docker comp
 
 ## Local speech
 
-Install the [workstation key](../deployment/README.md#workstation-identity) first. Native checks use the Windows default path or `ASSISTANT_SATELLITE_KEY_FILE` pointing to a private key file. Follow [speech setup](../deployment/README.md#speech-services) before the opt-in live test. Run `node --env-file-if-exists=.env scripts/test-speech.mjs` against the web proxy. It checks an English fixture, validates synthesized WAV bytes and rejects malformed or oversized inputs. The sample in `scripts/fixtures/synthetic-en.wav` is synthetic Piper speech saying “The sky is blue and the grass is green.” No microphone, speaker or household recording is required.
+Install the [workstation key](../deployment/README.md#workstation-identity) first. Native checks use the Windows default path or `ASSISTANT_SATELLITE_KEY_FILE` pointing to a private key file. Follow [speech setup](../deployment/README.md#speech-services) before the opt-in live test. Run `node --env-file-if-exists=.env scripts/test-speech.mjs` against the web proxy. Run it while speech services are idle with diagnostics, recognition and synthesis grants. It checks readiness, transcribes the fixture, validates short and multi-sentence mono PCM WAV responses and checks rejection of malformed or oversized inputs. Timings include loopback requests and exclude playback. The sample in `scripts/fixtures/synthetic-en.wav` is synthetic Piper speech saying “The sky is blue and the grass is green.” No microphone, speaker or household recording is required.
+
+For a stricter short-phrase evaluation, run `node --env-file-if-exists=.env scripts/test-speech.mjs --commands` with a 16 kHz Piper voice. The script synthesizes four inventory requests and two controls, including `List flights`. It tests each clip with three silence patterns and reports exact matches ignoring case and punctuation. The optional evaluation exits nonzero for a mismatch. It never submits transcripts to chat or device tools. Results vary with synthesized pronunciation. Compare against real speech separately with permission.
 
 Both operations are stateless POST requests under `http://127.0.0.1:4200/api/speech` with the default web port. Disconnect to cancel. Keep these endpoints on loopback.
 

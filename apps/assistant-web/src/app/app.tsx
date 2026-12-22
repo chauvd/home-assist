@@ -1,3 +1,5 @@
+import { Voice } from './voice';
+import type { Devices } from './media';
 import { LightList } from './light-list';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -168,10 +170,12 @@ function Services({
 }
 
 function Composer({
+  locked = false,
   chat,
   onSend,
 }: {
   chat: Conversation;
+  locked?: boolean;
   onSend: () => void;
 }) {
   return (
@@ -179,7 +183,7 @@ function Composer({
       className="composer"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!chat.busy && chat.draft.trim()) {
+        if (!locked && !chat.busy && chat.draft.trim()) {
           void chat.send();
           onSend();
         }
@@ -187,6 +191,7 @@ function Composer({
     >
       <input
         aria-label="Message"
+        disabled={locked}
         autoComplete="off"
         placeholder="Ask your assistant…"
         value={chat.draft}
@@ -201,7 +206,7 @@ function Composer({
         <button
           key="send"
           aria-label="Send message"
-          disabled={!chat.draft.trim()}
+          disabled={locked || !chat.draft.trim()}
         >
           <Icon name="send" size={22} />
         </button>
@@ -226,12 +231,15 @@ function Hero({ chat }: { chat: Conversation }) {
   );
 }
 function Thread({
+  devices,
   chat,
   satellite = false,
 }: {
   chat: Conversation;
   satellite?: boolean;
+  devices: Devices;
 }) {
+  const [locked, setLocked] = useState(false);
   const transcript = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = transcript.current;
@@ -245,7 +253,7 @@ function Thread({
         </span>
         <button
           className="plain"
-          disabled={chat.busy || !chat.turns.length}
+          disabled={locked || chat.busy || !chat.turns.length}
           onClick={chat.clear}
         >
           <Icon name="plus" size={18} /> New chat
@@ -267,7 +275,15 @@ function Thread({
         )}
         {chat.turns.map((turn, index) => (
           <article key={turn.id}>
-            <div className="question">{turn.message}</div>
+            <div className="question">
+              {turn.transcript && (
+                <>
+                  <small>Heard &ldquo;{turn.transcript}&rdquo;</small>
+                  <br />
+                </>
+              )}
+              {turn.message}
+            </div>
             <div className={turn.lights ? 'answer lightAnswer' : 'answer'}>
               <Icon name="wave" />
               <div>
@@ -294,7 +310,8 @@ function Thread({
           </article>
         ))}
       </div>
-      <Composer chat={chat} onSend={() => undefined} />
+      <Voice chat={chat} devices={devices} lock={setLocked} />
+      <Composer locked={locked} chat={chat} onSend={() => undefined} />
       <small>
         Try “List lights” or “How bright is it?”. Changing a light requires
         write access.
@@ -327,11 +344,13 @@ function Shortcut({
   );
 }
 function Satellite({
+  devices,
   chat,
   connection,
 }: {
   chat: Conversation;
   connection: Connection;
+  devices: Devices;
 }) {
   const [error, setError] = useState(false);
   const [full, setFull] = useState(!!document.fullscreenElement);
@@ -380,7 +399,7 @@ function Satellite({
       )}
       <Clock large />
       <Wave />
-      <Thread chat={chat} satellite />
+      <Thread devices={devices} chat={chat} satellite />
     </main>
   );
 }
@@ -412,7 +431,7 @@ function Workspace() {
     setOpen(false);
   }, [title]);
   if (pathname === '/satellite')
-    return <Satellite chat={chat} connection={connection} />;
+    return <Satellite devices={devices} chat={chat} connection={connection} />;
   return (
     <div
       className={'layout ' + (open ? 'open' : '')}
@@ -475,7 +494,10 @@ function Workspace() {
               </>
             }
           />
-          <Route path="/assistant" element={<Thread chat={chat} />} />
+          <Route
+            path="/assistant"
+            element={<Thread devices={devices} chat={chat} />}
+          />
           <Route
             path="/settings"
             element={

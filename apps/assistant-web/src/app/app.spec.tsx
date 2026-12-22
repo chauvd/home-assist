@@ -1,3 +1,5 @@
+import { spokenText, voiceRequest } from './voice';
+import * as audio from './voice-audio';
 import {
   cleanup,
   fireEvent,
@@ -8,7 +10,7 @@ import {
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, it, vi, expect } from 'vitest';
 import App from './app';
-import { streamChat, lightTurn } from './client';
+import { streamChat, lightTurn, routeMessage } from './client';
 
 const status = { inference: 'ready', recognition: 'ready', synthesis: 'busy' };
 const request = vi.fn<typeof fetch>();
@@ -26,8 +28,280 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 describe('browser assistant', () => {
+  it('routes a custom command with its host revision and picks up alias removal', async () => {
+    const revision = crypto.randomUUID();
+    const message = 'Illuminate the desk light';
+    request.mockImplementation(async (url) => {
+      if (url === '/api/browser/phrases')
+        return Response.json({
+          revision,
+          phrases: [{ id: 'lights.on', template: 'illuminate {entity}' }],
+        });
+      if (url === '/api/browser/lights')
+        return Response.json({
+          kind: 'action',
+          outcome: 'verified',
+          text: 'Desk is on. Verified.',
+        });
+      return Response.json(status);
+    });
+    view('/assistant');
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: message },
+    });
+    fireEvent.click(screen.getByLabelText('Send message'));
+    expect(await screen.findByText('Desk is on. Verified.')).toBeTruthy();
+    const calls = request.mock.calls.filter(
+      ([url]) => url === '/api/browser/lights',
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]?.headers).toMatchObject({
+      'X-Phrase-Revision': revision,
+    });
+    expect(JSON.parse(String(calls[0][1]?.body)).message).toBe(message);
+    expect(
+      request.mock.calls.some(([url]) => url === '/api/inference/chat'),
+    ).toBe(false);
+    request.mockResolvedValueOnce(
+      Response.json({ revision: crypto.randomUUID(), phrases: [] }),
+    );
+    expect(
+      (await routeMessage(message, new AbortController().signal)).intent.kind,
+    ).toBe('clarify');
+  });
+  it('keeps ordinary chat available when the phrase host is offline', async () => {
+    request.mockRejectedValueOnce(Error('offline'));
+    expect(
+      await routeMessage('Why is the sky blue?', new AbortController().signal),
+    ).toEqual({ intent: { kind: 'chat' } });
+  });
+
+  it('ends only after sustained input followed by a full pause', () => {
+    const pause = audio.pauseDetector();
+    for (let i = 0; i < 80; i++) expect(pause(0)).toBe(false);
+    expect(pause(0.4)).toBe(false);
+    for (let i = 0; i < 30; i++) expect(pause(0)).toBe(false);
+    for (let i = 0; i < 5; i++) expect(pause(0.2)).toBe(false);
+    for (let i = 0; i < 24; i++) expect(pause(0)).toBe(false);
+    expect(pause(0.3)).toBe(false);
+    for (let i = 0; i < 24; i++) expect(pause(0)).toBe(false);
+    expect(pause(0)).toBe(true);
+  });
+  it('uses local inference only at 250 characters and keeps summary text out of tools', async () => {
+    const signal = new AbortController().signal;
+    expect(await spokenText('a'.repeat(249), signal)).toBe('a'.repeat(249));
+    expect(request).not.toHaveBeenCalled();
+    request.mockResolvedValueOnce(
+      new Response('{"type":"delta","text":"Turn it on."}\n{"type":"done"}\n', {
+        headers: { 'Content-Type': 'application/x-ndjson' },
+      }),
+    );
+    expect(await spokenText('b'.repeat(250), signal)).toBe('Turn it on.');
+    expect(request.mock.calls.map(([url]) => url)).toEqual([
+      '/api/inference/chat',
+    ]);
+  });
+  it.each([
+    "Let's light.  ",
+    'Last Lights',
+    'List, likes.',
+    'Showlights.',
+    'And show all lights.',
+    'List of lights.',
+    'Show all light.',
+    'To all lights.',
+    'List all lights.',
+  ])(
+    'routes spoken %s through one inventory read with text-only replies',
+    async (transcript) => {
+      vi.spyOn(audio, 'captureVoice').mockResolvedValue(new ArrayBuffer(46));
+      request.mockImplementation(async (url) => {
+        if (url === '/api/browser/session')
+          return Response.json({ speech: true });
+        if (url === '/api/speech/transcribe')
+          return Response.json({ text: transcript });
+        if (url === '/api/browser/lights')
+          return Response.json({ kind: 'lights.list', text: 'Desk is off.' });
+        return Response.json(status);
+      });
+      view('/satellite');
+      fireEvent.click(await screen.findByLabelText('Spoken replies'));
+      fireEvent.click(screen.getByText('Talk'));
+      expect(await screen.findByText('Desk is off.')).toBeTruthy();
+      const call = request.mock.calls.find(
+        ([url]) => url === '/api/browser/lights',
+      );
+      expect(JSON.parse(String(call?.[1]?.body)).message).toBe(
+        transcript === 'List all lights.' ? transcript : 'List lights',
+      );
+      if (transcript !== 'List all lights.')
+        expect(screen.getByText(/Heard/)).toBeTruthy();
+      expect(
+        request.mock.calls.filter(([url]) => url === '/api/browser/lights'),
+      ).toHaveLength(1);
+      expect(
+        request.mock.calls.some(
+          ([url]) =>
+            url === '/api/inference/chat' || url === '/api/speech/synthesize',
+        ),
+      ).toBe(false);
+      localStorage.removeItem('spokenReplies');
+    },
+  );
+
+  it.each([
+    'List flights.',
+    "Let's light the stove.",
+    'Last lights off',
+    'Turn off the desk light',
+    'Showlights and dim it',
+  ])('does not rewrite %s', (text) => {
+    expect(voiceRequest(text)).toBe(text);
+  });
+  it('mutes a pending microphone request and blocks further capture until unmuted', async () => {
+    request.mockImplementation(async (url) =>
+      Response.json(
+        url === '/api/browser/session'
+          ? { status: 'paired', speech: true }
+          : status,
+      ),
+    );
+    const capture = vi
+      .spyOn(audio, 'captureVoice')
+      .mockImplementation(
+        (_, signal) =>
+          new Promise((_, reject) =>
+            signal.addEventListener('abort', () => reject(Error())),
+          ),
+      );
+    view('/satellite');
+    fireEvent.click(await screen.findByText('Talk'));
+    fireEvent.click(screen.getByLabelText('Mute microphone'));
+    expect(capture.mock.calls[0][1].aborted).toBe(true);
+    fireEvent.click(await screen.findByText('Talk'));
+    expect(capture).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByLabelText('Mute microphone'));
+    expect(
+      request.mock.calls.some(([url]) => url === '/api/speech/transcribe'),
+    ).toBe(false);
+  });
+  it('sends a completed transcript exactly once through the existing light route', async () => {
+    const wave = audio.encodeVoice(new Float32Array(1600));
+    vi.spyOn(audio, 'captureVoice').mockResolvedValue(wave);
+    request.mockImplementation(async (url) => {
+      if (url === '/api/browser/session')
+        return Response.json({ status: 'paired', speech: true });
+      if (url === '/api/speech/transcribe')
+        return Response.json({ text: 'Turn on the desk light.' });
+      if (url === '/api/browser/lights')
+        return Response.json({
+          kind: 'action',
+          outcome: 'verified',
+          text: 'Desk is on. Verified.',
+        });
+      return Response.json(status);
+    });
+    view('/satellite');
+    fireEvent.click(await screen.findByText('Talk'));
+
+    expect(await screen.findByText('Desk is on. Verified.')).toBeTruthy();
+    const turns = request.mock.calls.filter(
+      ([url]) => url === '/api/browser/lights',
+    );
+    expect(turns).toHaveLength(1);
+    expect(JSON.parse(String(turns[0][1]?.body)).message).toBe(
+      'Turn on the desk light.',
+    );
+    expect(
+      request.mock.calls.some(([url]) => url === '/api/inference/chat'),
+    ).toBe(false);
+  });
+  it.each([403, 503])(
+    'fails closed when a spoken lighting request returns %i',
+    async (statusCode) => {
+      vi.spyOn(audio, 'captureVoice').mockResolvedValue(new ArrayBuffer(46));
+      request.mockImplementation(async (url) => {
+        if (url === '/api/browser/session')
+          return Response.json({ status: 'paired', speech: true });
+        if (url === '/api/speech/transcribe')
+          return Response.json({
+            text: 'Turn on the hall light and dim it to fifty percent.',
+          });
+        if (url === '/api/browser/lights')
+          return new Response(null, { status: statusCode });
+        return Response.json(status);
+      });
+      view('/satellite');
+      fireEvent.click(await screen.findByText('Talk'));
+      expect(
+        await screen.findByText(
+          statusCode === 403 ? /Permission denied/ : /outcome unknown/,
+        ),
+      ).toBeTruthy();
+      expect(
+        request.mock.calls.filter(([url]) => url === '/api/browser/lights'),
+      ).toHaveLength(1);
+      expect(
+        request.mock.calls.some(
+          ([url]) =>
+            url === '/api/inference/chat' || url === '/api/speech/synthesize',
+        ),
+      ).toBe(false);
+    },
+  );
+  it('never submits or speaks a rejected language mismatch', async () => {
+    vi.spyOn(audio, 'captureVoice').mockResolvedValue(new ArrayBuffer(46));
+    request.mockImplementation(async (url) => {
+      if (url === '/api/browser/session')
+        return Response.json({ speech: true });
+      if (url === '/api/speech/transcribe')
+        return Response.json({ error: 'language_mismatch' }, { status: 422 });
+      return Response.json(status);
+    });
+    view('/satellite');
+    fireEvent.click(await screen.findByText('Talk'));
+    expect(
+      await screen.findByText(/outside the configured language/),
+    ).toBeTruthy();
+    expect(
+      request.mock.calls.some(([url]) =>
+        [
+          '/api/browser/lights',
+          '/api/inference/chat',
+          '/api/speech/synthesize',
+        ].includes(String(url)),
+      ),
+    ).toBe(false);
+  });
+  it('discards late transcripts after cancellation', async () => {
+    vi.spyOn(audio, 'captureVoice').mockResolvedValue(new ArrayBuffer(46));
+    let complete: (value: Response) => void = () => undefined;
+    request.mockImplementation(async (url) => {
+      if (url === '/api/browser/session')
+        return Response.json({ speech: true });
+      if (url === '/api/speech/transcribe')
+        return new Promise((resolve) => {
+          complete = resolve;
+        });
+      return Response.json(status);
+    });
+    view('/assistant');
+    fireEvent.click(await screen.findByText('Talk'));
+    await screen.findByText('Transcribing');
+    fireEvent.click(screen.getByText('Cancel'));
+    complete(Response.json({ text: 'Turn it on' }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(
+      request.mock.calls.some(
+        ([url]) =>
+          url === '/api/browser/lights' || url === '/api/inference/chat',
+      ),
+    ).toBe(false);
+  });
+
   it('displays and filters 60 readings locally without sending another turn', async () => {
     const lights = Array.from({ length: 60 }, (_, i) => ({
       name: 'Dimmer ' + (i + 1),

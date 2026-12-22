@@ -4,9 +4,9 @@ import {
   ChatFailure,
   dependencies,
   streamChat,
-  lightPrompt,
+  routeMessage,
   lightTurn,
-  lightCommand,
+  writes,
 } from './client';
 
 export function useConnection() {
@@ -47,6 +47,7 @@ export function useConnection() {
 }
 
 interface Turn {
+  transcript?: string;
   id: string;
   lights?: LightSummary[];
   message: string;
@@ -60,24 +61,35 @@ export function useConversation() {
   const [busy, setBusy] = useState(false);
   const current = useRef<AbortController | null>(null);
   useEffect(() => () => current.current?.abort(), []);
-  async function send() {
-    const message = draft.trim();
+  async function send(input = draft, transcript?: string) {
+    const message = input.trim();
     if (!message || current.current || message.length > 4096) return;
     const control = new AbortController();
     current.current = control;
     setBusy(true);
     setDraft('');
-    const turn: Turn = { id: crypto.randomUUID(), message, reply: '' };
+    const turn: Turn = {
+      id: crypto.randomUUID(),
+      message,
+      reply: '',
+      transcript: transcript !== message ? transcript : undefined,
+    };
     const earlier = turns.slice(-23);
     setTurns([...earlier, turn]);
     let reply = '';
+    let writing = false;
     try {
-      if (lightPrompt(message)) {
+      const { intent, revision } = await routeMessage(message, control.signal);
+      control.signal.throwIfAborted();
+      writing = writes(intent);
+      if (intent.kind !== 'chat') {
         lightSession.current ??= crypto.randomUUID();
         const result = await lightTurn(
           message,
           lightSession.current,
           control.signal,
+          writing,
+          revision,
         );
         setTurns([
           ...earlier,
@@ -100,7 +112,7 @@ export function useConversation() {
     } catch (error) {
       lightSession.current = null;
       const notice = control.signal.aborted
-        ? lightCommand(message)
+        ? writing
           ? 'Stopped waiting. Check the light before trying again.'
           : 'Response stopped.'
         : error instanceof ChatFailure

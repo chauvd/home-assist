@@ -1,3 +1,4 @@
+import { interpret, type Intent, type Phrase } from '@home-assist/contracts';
 import type {
   ChatEvent,
   DependencyHealth,
@@ -54,26 +55,60 @@ export class ChatFailure extends Error {}
 
 // Select the transport only. The API independently checks the session,
 // resolves the target and enforces separate write permissions.
-export function lightPrompt(message: string) {
-  const text = message
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/[.!?]$/, '')
-    .trim();
-  if (
-    /^(?:how bright is |what (?:percentage|percent|brightness|level) is .+ (?:set to|at)$|(?:(?:what is|what's|get|show(?: me)?) )?(?:the |its )?(?:current )?(?:brightness|dimmer)(?: level| percentage)?(?: (?:of|for|on) .+)?$|(?:what is|what's|get) .+ (?:dimmer percentage|brightness|dimmer level)$)/.test(
-      text,
-    )
-  )
-    return true;
-  return /^(?:list (?:my |the |approved )?lights|what lights (?:do i have|are available)|show (?:me )?(?:my |the )?lights|is .+ (?:on|off)|(?:status of|what is the state of) .+|(?:turn|dim|set|toggle|switch) .+)$/.test(
-    text,
+export function writes(intent: Intent) {
+  return intent.kind === 'power' || intent.kind === 'brightness';
+}
+function isPhrase(value: unknown): value is Phrase {
+  return (
+    record(value) &&
+    typeof value.id === 'string' &&
+    [
+      'lights.list',
+      'lights.state',
+      'lights.brightness.get',
+      'lights.on',
+      'lights.off',
+      'lights.brightness.set',
+    ].includes(value.id) &&
+    typeof value.template === 'string' &&
+    value.template.length <= 120
   );
 }
-
-export function lightCommand(message: string) {
-  return /^(?:turn|dim|set|toggle|switch)\s/i.test(message.trim());
+export async function routeMessage(
+  message: string,
+  signal: AbortSignal,
+): Promise<{ intent: Intent; revision?: string }> {
+  const builtin = interpret(message);
+  if (builtin.kind !== 'chat' && builtin.kind !== 'clarify')
+    return { intent: builtin };
+  // Do not send general conversation to the household host. A fresh
+  // template snapshot lets custom phrases follow settings reloads.
+  try {
+    const response = await fetch('/api/browser/phrases', {
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
+    });
+    if (response.ok) {
+      const data: unknown = await response.json();
+      if (
+        record(data) &&
+        typeof data.revision === 'string' &&
+        /^[a-f0-9-]{36}$/.test(data.revision) &&
+        Array.isArray(data.phrases) &&
+        data.phrases.length <= 96 &&
+        data.phrases.every(isPhrase)
+      ) {
+        return {
+          intent: interpret(message, data.phrases),
+          revision: data.revision,
+        };
+      }
+    }
+  } catch {
+    signal.throwIfAborted();
+  }
+  return { intent: builtin };
 }
 
 function lastReading(value: unknown): string {
@@ -110,13 +145,18 @@ export async function lightTurn(
   message: string,
   sessionId: string,
   signal: AbortSignal,
+  writing = writes(interpret(message)),
+  revision?: string,
 ) {
-  const unavailable = lightCommand(message)
+  const unavailable = writing
     ? 'Command outcome unknown. Check the light before trying again.'
     : 'Light status unavailable. Check that the workstation API is running.';
   const response = await fetch('/api/browser/lights', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(revision ? { 'X-Phrase-Revision': revision } : {}),
+    },
     body: JSON.stringify({ message, sessionId }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]),
     redirect: 'error',
@@ -137,7 +177,7 @@ export async function lightTurn(
     throw new ChatFailure(unavailable);
   const data: unknown = await response.json().catch(() => null);
   if (record(data) && data.kind === 'action') {
-    if (!lightCommand(message)) throw new ChatFailure(unavailable);
+    if (!writing) throw new ChatFailure(unavailable);
     switch (data.outcome) {
       case 'verified':
         break;
