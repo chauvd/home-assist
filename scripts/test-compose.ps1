@@ -5,6 +5,25 @@ try {
     $config = docker compose config --format json
     if ($LASTEXITCODE -ne 0) { throw 'Compose validation failed.' }
     $services = ($config | ConvertFrom-Json).services
+    if (Test-Path -LiteralPath 'private/persistence.local' -PathType Leaf) {
+        $storage = docker compose -f compose.yaml -f deployment/local/compose.persistence.yaml config --no-env-resolution --format json
+        if ($LASTEXITCODE) { throw 'Persistence overlay validation failed.' }
+        $project = $storage | ConvertFrom-Json
+        $worker = $project.services.'postgres-backup'
+        if (!$project.services.postgres -or $project.services.postgres.ports -or
+            !$worker -or $worker.ports -or !$worker.read_only -or
+            $worker.networks.PSObject.Properties.Name -notcontains 'storage' -or
+            $worker.secrets.Count -ne 1 -or $worker.secrets[0].source -ne 'postgres_backup' -or
+            !$project.networks.storage.internal -or
+            $project.services.api.networks.PSObject.Properties.Name -notcontains 'storage' -or
+            $project.services.postgres.networks.PSObject.Properties.Name -notcontains 'storage') {
+            throw 'Expected an internal database in the application project with no published ports.'
+        }
+        foreach ($service in @('postgres', 'postgres-backup')) {
+            $ready = docker compose -p home-assist -f compose.yaml --profile persistence ps $service --format '{{.Health}}'
+            if ($LASTEXITCODE -ne 0 -or $ready -ne 'healthy') { throw "$service is not healthy." }
+        }
+    }
     $ports = @($services.web.ports)
     if ($services.api.ports -or $services.ollama.ports -or
         $services.whisper.ports -or $services.piper.ports -or $ports.Count -ne 1 -or

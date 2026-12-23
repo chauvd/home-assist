@@ -1,0 +1,12 @@
+# Enable storage for authenticated deployments without requiring it for standalone chat.
+services:
+  postgres:
+    profiles: !reset []
+  postgres-backup:
+    profiles: !reset []
+  api:
+    networks:
+      storage: {}
+    environment:
+      ASSISTANT_DB_PASSWORD_FILE: /run/secrets/postgres_runtime
+    secrets: [postgres_runtime]

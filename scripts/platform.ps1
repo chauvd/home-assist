@@ -39,6 +39,12 @@ if (Test-Path -LiteralPath "$PSScriptRoot/../private/satellites.json" -PathType 
     if ($ProvisionWorkstation) { throw 'Home Assistant sign-in replaces workstation provisioning.' }
     $apps += @('-f', 'deployment/local/compose.identity.yaml')
 }
+if (Test-Path -LiteralPath "$PSScriptRoot/../private/persistence.local" -PathType Leaf) {
+    if (!(Test-Path -LiteralPath "$PSScriptRoot/../private/satellites.json" -PathType Leaf)) {
+        throw 'Persistence requires Home Assistant satellite authentication.'
+    }
+    $apps += @('-f', 'deployment/local/compose.persistence.yaml')
+}
 function Invoke-PlatformCompose {
     param([string[]]$Project, [string[]]$Command)
     docker compose @Project @Command

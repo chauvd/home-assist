@@ -107,6 +107,68 @@ services:
     mem_limit: 1g
     restart: unless-stopped
 
+  postgres:
+    profiles: [persistence]
+    image: &postgres-image postgres:17.12-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: assistant
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets: [postgres_admin, postgres_runtime, postgres_backup]
+    volumes:
+      - assistant-data:/var/lib/postgresql/data
+      - ./deployment/local/postgres:/opt/assistant:ro
+    networks: [storage]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'pg_isready',
+          '-h',
+          '127.0.0.1',
+          '-U',
+          'postgres',
+          '-d',
+          'assistant',
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    stop_grace_period: 30s
+
+  postgres-backup:
+    image: *postgres-image
+    profiles: [persistence]
+    user: postgres
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    entrypoint: ['bash', '/opt/assistant/backup.sh']
+    environment:
+      PGHOST: postgres
+      PGDATABASE: assistant
+      PGUSER: assistant_backup
+    networks: [storage]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    secrets: [postgres_backup]
+    volumes:
+      - ./deployment/local/postgres/backup.sh:/opt/assistant/backup.sh:ro
+      - ${ASSISTANT_DB_BACKUP_DIR:-./backups/postgres/automatic}:/backups
+    tmpfs:
+      - /tmp
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'bash', '/opt/assistant/backup.sh', 'health']
+      interval: 15s
+      timeout: 5s
+      retries: 2
+      start_period: 30s
+
   web:
     <<: *development
     networks: [applications, frontend]
@@ -133,6 +195,8 @@ services:
       retries: 3
 
 networks:
+  storage:
+    internal: true
   speech:
     internal: true
   inference:
@@ -142,6 +206,9 @@ networks:
     internal: true
 
 volumes:
+  assistant-data:
+    name: ${ASSISTANT_DB_VOLUME:-${COMPOSE_PROJECT_NAME}_assistant-data}
+    external: ${ASSISTANT_DB_EXTERNAL:-false}
   whisper-models:
   piper-voices:
   ollama-models:
@@ -149,3 +216,11 @@ volumes:
   workstation-credentials:
   api-cache:
   web-cache:
+
+secrets:
+  postgres_backup:
+    file: ${ASSISTANT_DB_BACKUP_FILE:-./private/postgres-backup.key}
+  postgres_admin:
+    file: ${ASSISTANT_DB_ADMIN_FILE:-./private/postgres-admin.key}
+  postgres_runtime:
+    file: ${ASSISTANT_DB_RUNTIME_FILE:-./private/postgres-runtime.key}

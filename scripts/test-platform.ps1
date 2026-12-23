@@ -30,6 +30,9 @@ if (Test-Path -LiteralPath "$PSScriptRoot/../private/compose-haos.env" -PathType
 if (Test-Path -LiteralPath "$PSScriptRoot/../private/satellites.json" -PathType Leaf) {
     $apps += ' -f deployment/local/compose.identity.yaml'
 }
+if (Test-Path -LiteralPath "$PSScriptRoot/../private/persistence.local" -PathType Leaf) {
+    $apps += ' -f deployment/local/compose.persistence.yaml'
+}
 $checks = @("$automation config --quiet", "$apps config --quiet")
 $prepare = @("$apps build --pull --no-cache", "$automation pull")
 
