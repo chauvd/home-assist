@@ -18,6 +18,10 @@ On 2026-12-22 the operator chose a visible Hey Jarvis prompt and subsequently re
 
 The openWakeWord pipeline runs locally on 80 ms frames using ONNX Runtime Web. Only bounded recent features and a limited frame queue remain in memory during idle detection. Clear features on activation. Exclude idle and cue frames from the utterance. Keep up to 320 ms of volatile post-cue onset audio, require sustained input and discard silence timeouts. Use the existing speech endpoint and grants. Do not archive audio or send background samples to the server. See [model provisioning and license](../deployment/README.md#browser-wake-models).
 
+## Text retention amendment
+
+On 2026-12-23 the operator enabled authenticated text history and explicitly saved notes by default under [ADR-0020](0020-assistant-persistence.md). This includes the text of submitted voice commands. It does not authorize audio retention, dataset exports or training.
+
 ## Alternatives Considered
 
 Always-on server streaming expands exposure. Automatically archiving conversations makes ordinary use a data collection mechanism.

@@ -55,7 +55,7 @@ With [paired browser access](satellite.md#paired-browser-satellite), `POST /api/
 
 Use a new UUIDv4 per conversation. Supply exactly one of `message` (1–4096 characters) or `reset: true`. Responses contain `kind` and `text`. Kinds are `chat`, `lights.list`, `lights.state`, `clarify`, `action`, `unavailable` and `reset`. Only `action` carries an `outcome`. Only `verified` indicates an acknowledged command and matching reported state. A successful HTTP response with `unavailable` indicates unknown state. Never automatically replay an action after a disconnect.
 
-A `lights.list` reply includes a `lights` array sorted by friendly name. Each row has `name`, `state` (on or off) and optional integer `percent` (0 to 100) for an on light. The `text` field summarizes the light or gives counts for a group. Use the structured rows for individual readings. Queries such as `How bright is it?` return `lights.state`. A single light includes a rounded percentage when on and reported.
+A `lights.list` reply includes a `lights` array sorted by friendly name, optionally grouped with on lights first. Each row has `name`, `state` (on or off) and optional integer `percent` (0 to 100) for an on light. The `text` field summarizes the light or gives counts for a group. Use the structured rows for individual readings. Queries such as `How bright is it?` return `lights.state`. A single light includes a rounded percentage when on and reported.
 
 Both browser and terminal turns use the [local reply policy](../adr/0018-satellite-turns.md#spoken-lighting-summaries). Use `text` for speech and as a display fallback when there is no visualization. Use `kind`, `outcome` and `observed` for program logic. Wording may vary. Local Ollama drafts a sentence from normalized results. The API substitutes the light name after validation and falls back to factual wording if the draft is inconsistent, unavailable or late.
 
@@ -164,3 +164,19 @@ Non-browser clients send a separately registered Home Assistant bearer token. Th
 The integrated loopback API accepts Home Assistant browser sessions. The session endpoint adds `homeAuthenticated: true` for named registrations. The legacy split lighting API rejects those sessions. On `POST /api/browser/lights` and Home Assistant authenticated `POST /api/satellite/turns` send a fresh UUID v4 in `X-Turn-Id` for each intentional turn. Preserve the same value on retransmission. It is required for Home Assistant sessions. Unassigned integrated clients also receive replay protection when supplying the header. Set `X-Voice-Turn: 1` for voice input. Both headers are untrusted and confer no access.
 
 The API reserves IDs before dispatch for the lifetime of the pairing. Duplicate IDs return 409. At 4096 IDs the session fails closed with 503 until a fresh sign-in. Machine IDs are retained per fingerprint until API restart or credential replacement. The existing 32-session and eight-hour limits remain. Equal resolved voice writes from authenticated clients within three seconds also return 409, even with different IDs. Failed attempts may consume a reservation. No responses or audio are replayed. Check state after an uncertain outcome. New pairings do not inherit old request IDs.
+
+## Account records
+
+Use same-origin `POST /api/browser/profile` with a current Home Assistant browser session and JSON. Successful operations return the sort string `order` and the `memory` and `history` record arrays. Each record contains an ID, message, nullable reply and creation and expiry timestamps. The server derives the owner from the session. No user ID is accepted. Responses are non-cacheable.
+
+| Action                                                | Additional fields                      |
+| ----------------------------------------------------- | -------------------------------------- |
+| `review`, `clearHistory`, `clearMemory`, `resetOrder` | None                                   |
+| `startTracing`, `stopTracing`, `clearAudit`           | None                                   |
+| `order`                                               | `value` of `name` or `on-first`        |
+| `remember`                                            | `value` of 1 to 256 characters         |
+| `forget`, `deleteTurn`                                | `id` from the corresponding collection |
+
+The profile also returns `events` with kind, turnId, created, expires and details. Consent has a null turn ID. Audit and trace entries share the server request ID. Review returns up to 101 rows with active consent first. Starting enables seven days of troubleshooting. Stopping clears consent and traces. Clearing activity deletes audit entries only.
+
+The API returns 400 for malformed requests, 401 or 403 for unauthorized access, 429 for a full memory list and 503 when storage is unavailable. See [retention and privacy](README.md#history-and-memory). Internal speech summaries use `purpose: "speech-summary"` on inference requests to prevent duplicate history and memory injection.

@@ -4,6 +4,20 @@ Run commands from the directory containing `nx.json`. See the [project overview]
 
 The default setup uses environment variables. See the [configuration workflow](../infrastructure/configuration.md) for optional file settings, validation and live reload.
 
+## History and memory
+
+In **Settings → History and memory → Review my data → Activity and troubleshooting**, review the latest activity and light details. Activity expires after 30 days. **Clear activity** removes audit metadata only. **Enable troubleshooting for 7 days** saves light names, readings, prepared replies and narration details across the account. Each entry expires after seven days. **Stop and delete troubleshooting data** clears those details and withdraws consent. These controls do not affect history, memories, audio or training. Older backups may retain deleted entries.
+
+Open **Settings > History and memory > Review my data** after signing in. The browser requests your saved records only when you open them. All satellites signed in as the same Home Assistant user share this data. Give shared rooms a separate account if other people have access to the screen.
+
+With [storage connected](../deployment/README.md#connect-the-authenticated-api), history automatically keeps your latest 100 completed exchanges for up to 30 days, including text submitted by voice. **New chat** and **Clear conversation** clear the active tab only. Delete individual exchanges or all saved history separately. The assistant does not replay stored history into its model. Never include secrets in chat. The API skips common credential patterns but cannot identify every secret.
+
+Use **Remember** to add up to 20 short notes. General chat receives saved notes for 90 days or until you forget them. To edit, forget the old note and save a new one. History and memory have no enable switches. Deletion does not retract earlier model replies, clear other open tabs or erase existing backup copies. Audio recording, troubleshooting archives and training data collection remain off. Change the order of lists with **Light list order** and use **Reset order** to restore name sorting.
+
+## Isolated database test
+
+After setup, run `pnpm test:postgres` with Docker available. The first run may download the pinned PostgreSQL image. This opt-in test uses generated users and credentials, a unique Compose project, a disposable volume and an ephemeral IPv4 loopback port. It checks migrations, checksum drift, role restrictions, user isolation on a reused connection, container replacement, table quotas, failed backup preservation, daily rotation, automatic archive restore and deletion. Cleanup targets only the temporary project and its fixture files. The normal Vitest suite requires no database.
+
 ## Setup
 
 Use Git, Node.js 26 or later (development version in [`.nvmrc`](../../.nvmrc)) and pnpm 12.30.1 from [package.json](../../package.json). Use PowerShell for Windows scripts and a modern browser for the web app. Unit tests run without credentials, containers, models or physical devices.

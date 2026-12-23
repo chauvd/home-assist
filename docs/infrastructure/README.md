@@ -10,6 +10,39 @@ For the split between deployment inputs and reloadable API settings, see the [co
 
 The [development image](../../deployment/local/Dockerfile) pins Node to the [.nvmrc](../../.nvmrc) version and installs the package manager specified in the root manifest. Update both Node pins together. Use explicit versions or digests for future images. Use independent, bounded HTTP health checks for each service. Verify cross-service communication separately using the [deployment smoke test](../deployment/README.md#local-containers).
 
+## Assistant database
+
+The [root Compose file](../../compose.yaml) pins PostgreSQL 17.12 by image digest. Its database is `assistant` and the restricted login is `assistant_runtime`. It exposes no host port. The [persistence overlay](../../deployment/local/compose.persistence.yaml) joins the API to the internal storage network. Only the runtime database secret is mounted in the API. Platform startup and refresh select the overlay when `private/persistence.local` exists. PostgreSQL shares the `home-assist` project lifecycle. The `persistence` profile allows independent database maintenance. Without the overlay or profile, standalone development requires no database credentials. Existing volumes are selected through `ASSISTANT_DB_VOLUME` and `ASSISTANT_DB_EXTERNAL` as described in the [deployment guide](../deployment/README.md#assistant-database).
+
+Use independent random secrets in `private/postgres-admin.key`, `private/postgres-runtime.key` and `private/postgres-backup.key`. Each file must contain 32 random bytes encoded as 64 lowercase hexadecimal characters. Supply absolute path overrides with `ASSISTANT_DB_ADMIN_FILE`, `ASSISTANT_DB_RUNTIME_FILE` and `ASSISTANT_DB_BACKUP_FILE`. Restrict access to the operator and the database container's postgres user. On Linux ensure the container UID can traverse and read its mounted files. The initial database setup consumes the admin secret and the first explicit migration uses the runtime secret. Replacing files alone does not rotate existing roles.
+
+See the [startup and recovery guide](../deployment/README.md#assistant-database) and [ADR-0020](../adr/0020-assistant-persistence.md).
+
+### Database maintenance and capacity
+
+Migration 0003 tunes [PostgreSQL autovacuum](https://www.postgresql.org/docs/17/routine-vacuuming.html) and automatic analysis. The vacuum trigger uses 20 dead tuples plus 5% for personal records and 10 plus 5% for preferences. The analysis thresholds use 10 and 5 changes respectively, plus 5%. Keep cluster autovacuum and statistics collection enabled. Normal vacuum makes space reusable. No scheduled full-table rewrite or reindex runs.
+
+The database checks each application insert and preference update against owner-independent budgets. The runtime role cannot change the budgets. Existing per-user retention and expiry still apply.
+
+| Table            | Maximum rows | Aggregate text payload | Physical threshold |
+| ---------------- | -----------: | ---------------------: | -----------------: |
+| Personal records |        4,096 |                 64 MiB |            128 MiB |
+| Preferences      |          512 |                 64 KiB |              8 MiB |
+| Events           |         8192 |                 32 MiB |             64 MiB |
+
+Events use the personal record vacuum and analysis thresholds. Their payload counts the serialized JSON details. Migration 0004 grants the backup role read access to this fifth table.
+
+Payload counts message and reply bytes or preference owner and sort value bytes. The [physical check](https://www.postgresql.org/docs/17/functions-admin.html#FUNCTIONS-ADMIN-DBSIZE) includes indexes and TOAST. It checks the current allocated size before writing, so a write may cross the threshold. Once reached, further inserts and preference updates fail. Deletes remain available. Rejected history saves do not interrupt commands. An explicit save returns a storage error. No record is evicted to satisfy these global limits.
+
+Inspect usage with the deployment guide's `$storage` arguments.
+
+```powershell
+docker compose @storage exec -T -u postgres postgres psql -X -d assistant -c "SELECT relation_name, pg_size_pretty(pg_total_relation_size(('assistant.' || relation_name)::regclass)) AS allocated, max_rows, pg_size_pretty(max_payload) AS payload_limit, pg_size_pretty(max_relation) AS threshold FROM assistant.storage_limits"
+docker compose @storage exec -T -u postgres postgres df -h /var/lib/postgresql/data
+```
+
+These limits do not cap the entire volume. WAL, system catalogs, temporary files and future tables need separate headroom. Normal vacuum may leave allocated bytes unchanged. If a threshold is reached, verify a backup and inspect retention, table bloat and available disk before operator-directed compaction or a reviewed migration to adjust capacity. Never run `VACUUM FULL` during normal assistant use. It needs an exclusive lock and additional disk space. See [scheduled backups](../deployment/README.md#scheduled-backups).
+
 ## Service plan
 
 The intended local infrastructure consists of:
@@ -119,12 +152,6 @@ WHISPER_PORT=10300
 
 PIPER_HOST=piper
 PIPER_PORT=10200
-
-POSTGRES_HOST=postgres
-POSTGRES_PORT=5432
-POSTGRES_DB=home_assist
-POSTGRES_USER=home_assist
-POSTGRES_PASSWORD=
 ```
 
 These values represent containerized development defaults. Host-based development may require different service addresses.

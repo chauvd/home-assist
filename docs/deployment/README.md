@@ -44,6 +44,7 @@ $files = @('-f','compose.yaml','-f','compose.override.yaml')
 if (Test-Path config/local) { $files += @('-f','deployment/local/compose.settings.yaml') }
 if (Test-Path scripts/speech-gpu.local) { $files += @('-f','deployment/local/compose.speech-gpu.yaml') }
 $files += @('-f','deployment/local/compose.household.yaml','-f','deployment/local/compose.identity.yaml')
+if (Test-Path private/persistence.local) { $files += @('-f','deployment/local/compose.persistence.yaml') }
 docker compose @files up -d --build --force-recreate --no-deps --wait api web
 ```
 
@@ -246,3 +247,97 @@ Use Docker Desktop on the workstation to serve the paired web satellite. The bro
 5. To stop just the UI, close the page and run `docker compose stop web`. To resume the same container use `docker compose start web`. For upgrades run the platform Refresh action during a maintenance window. It rebuilds the stack and invalidates pairings. For rollback use the previous reviewed release with its matching lockfile, sources, local overlays and verified model assets, then rebuild and rerun the satellite check. Preserve all named volumes. Development source bind mounts mean an older image alone is insufficient.
 
 Dedicated hardware, unattended boot and off-host clients remain skipped pending a device decision. Do not publish the browser or API on the LAN.
+
+## Assistant database
+
+For Phase 13 upgrades, verify a current backup and apply migration 0004 using the runner below before rebuilding the API and web services. This adds account activity retention and optional troubleshooting. Existing deployments remain unchanged until upgraded. After a restore, check consent and deletion requests before resuming traffic as the snapshot may predate withdrawal.
+
+PostgreSQL is part of the `home-assist` project. The persistence overlay activates the database and connects the authenticated API to its internal network. Once configured, `./scripts/platform.ps1 Start`, `Stop` and `Refresh` manage it alongside the other services. Use the platform script to preserve all local overlays. The API can operate without it. For development checks use [the disposable database test](../development/README.md#isolated-database-test).
+
+For a persistent instance, prepare the three [secret files](../infrastructure/README.md#assistant-database). The following PowerShell example creates new files with exclusive writes. Protect the private directory before running it. For an existing installation, preserve the admin and runtime files. If upgrading from migration 0002, change the list to `['backup']` to create only the new key. Take a manual backup before upgrading. Create the automatic archive directory with access limited to the operator and the backup container user (UID 999 on Linux).
+
+```powershell
+node -e "const fs=require('node:fs'); fs.mkdirSync('private',{recursive:true,mode:0o700}); for(const role of ['admin','runtime','backup']) fs.writeFileSync('private/postgres-'+role+'.key',require('node:crypto').randomBytes(32).toString('hex'),{mode:0o600,flag:'wx'})"
+```
+
+From the repository root, start just the database and explicitly apply reviewed migrations. New installations use the project-scoped `home-assist_assistant-data` volume. For an existing installation, verify a backup and stop the original database before reusing its volume. Keep `ASSISTANT_DB_VOLUME` set to the exact existing volume name and `ASSISTANT_DB_EXTERNAL=true` in the ignored root `.env`. For example, migrated installations may still use `home-assist-storage_assistant-data`. This is a volume name only. Never attach a volume to two running database servers.
+
+```powershell
+New-Item -ItemType Directory -Force backups/postgres/automatic | Out-Null
+$storage = @('-p', 'home-assist', '-f', 'compose.yaml', '--profile', 'persistence')
+docker compose @storage up -d --wait postgres
+if ($LASTEXITCODE) { throw 'Database startup failed' }
+docker compose @storage exec -T --user postgres postgres sh /opt/assistant/apply.sh
+if ($LASTEXITCODE) { throw 'Check the migration error before proceeding' }
+docker compose @storage up -d --no-deps --wait postgres-backup
+if ($LASTEXITCODE) { throw 'Check the backup service logs and folder permissions' }
+```
+
+The runner checks the recorded checksum before skipping a previously applied version. It stops on a mismatch or a gap before a new version. Investigate failures and recover the original SQL before retrying. Use `docker compose @storage stop postgres-backup postgres` to stop the service and retain its volume.
+
+### Connect the authenticated API
+
+Start and migrate the database service first. Compose creates `home-assist_storage` for the API and database. Use the integrated [Home Assistant sign-in](#home-assistant-satellite-sign-in) deployment. This activation enables retention immediately and ends API sessions. Review [storage limits and privacy](../development/README.md#history-and-memory) before activation.
+
+```powershell
+$files = @('-p','home-assist','-f','compose.yaml','-f','compose.override.yaml')
+if (Test-Path config/local) { $files += @('-f','deployment/local/compose.settings.yaml') }
+if (Test-Path scripts/speech-gpu.local) { $files += @('-f','deployment/local/compose.speech-gpu.yaml') }
+$files += @('-f','deployment/local/compose.household.yaml','-f','deployment/local/compose.identity.yaml','-f','deployment/local/compose.persistence.yaml')
+docker compose @files up -d --build --no-deps --force-recreate --wait api
+if ($LASTEXITCODE) { throw 'Verify API logs and the storage network' }
+if (!(Test-Path private/persistence.local)) { New-Item -ItemType File private/persistence.local }
+```
+
+Sign in again to review records. If PostgreSQL is unavailable, personal record operations fail and history saves may be missed. Local chat and device control can continue. For rollback, move the marker outside the discovery path and recreate the API without the persistence overlay. Existing data remains in the volume. Expired rows are hidden by PostgreSQL and purged at API startup and hourly. Stopping the API pauses cleanup.
+
+### Scheduled backups
+
+The `postgres-backup` service creates a compressed PostgreSQL archive at startup if missing, then checks every 15 minutes for the current UTC date. It keeps the latest seven successful daily files under `backups/postgres/automatic`. It stages one dump at a time, limits each to 128 MiB, reads the archive through `pg_restore` before publishing it, and prunes only files matching `assistant-auto-YYYYMMDD.dump` after success. Reserve 1 GiB for seven files plus staging. Manual archives outside this directory have separate retention. The worker does not backfill days while stopped.
+
+Use `docker compose @storage ps postgres-backup` and `docker compose @storage logs --tail 20 postgres-backup` to check status. A failed job marks the worker unhealthy and retries on the next check. Check free disk space, file permissions, role grants and database connectivity. The health check tracks the last successful archive check. It cannot replace a restore drill. For a second snapshot on the same day use the manual procedure below.
+
+Archives include personal data and are unencrypted. Protect the directory, including any expired or deleted records still present in older dumps. A local archive on the same workstation does not protect against host loss. Use a protected, separately backed-up location via `ASSISTANT_DB_BACKUP_DIR` if needed. Avoid using a shared folder that other processes can modify.
+
+### Backup and restore drill
+
+Keep database archives separate from Home Assistant backups. The example uses Docker copy to preserve binary archives in Windows PowerShell. Keep copies in protected storage, restrict access, and remove expired copies under your retention policy. Back up role secrets separately.
+
+```powershell
+New-Item -ItemType Directory -Force backups/postgres | Out-Null
+$archive = 'assistant-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.dump'
+docker compose @storage exec -T --user postgres postgres pg_dump -Fc -f "/tmp/$archive" assistant
+if ($LASTEXITCODE) { throw 'Backup failed' }
+docker compose @storage cp "postgres:/tmp/$archive" "backups/postgres/$archive"
+if ($LASTEXITCODE) { throw 'Could not copy archive' }
+docker compose @storage exec -T --user postgres postgres unlink "/tmp/$archive"
+```
+
+Restore only a trusted archive into a **new** database on a separate recovery project. Use the same pinned image with a unique project and verify that the recovery volume is isolated before starting it. The example bypasses local `.env` settings to avoid inheriting the live volume name. Use a protected operator workstation with the default credential files. The restore includes the schema, data, migration ledger and permissions. Roles are cluster-level objects and must already exist.
+
+```powershell
+$project = 'assistant-recovery-' + [guid]::NewGuid().ToString('N')
+# For an automatic backup, set $archive to its filename and use the automatic directory.
+$source = "backups/postgres/$archive"
+$recovery = @('--env-file', '.env.example', '-p', $project, '-f', 'compose.yaml', '--profile', 'persistence')
+$volume = (docker compose @recovery config --format json | ConvertFrom-Json).volumes.'assistant-data'
+if ($volume.external -or $volume.name -ne "${project}_assistant-data") { throw 'Unexpected recovery volume' }
+docker compose @recovery up -d --wait postgres
+if ($LASTEXITCODE) { throw 'Recovery startup failed' }
+docker compose @recovery exec -T --user postgres postgres sh /opt/assistant/apply.sh
+if ($LASTEXITCODE) { throw 'Recovery role setup failed' }
+docker compose @recovery cp "$source" "postgres:/tmp/$archive"
+if ($LASTEXITCODE) { throw 'Could not stage archive' }
+docker compose @recovery exec -T --user root postgres chown postgres:postgres "/tmp/$archive"
+if ($LASTEXITCODE) { throw 'Could not set archive owner' }
+docker compose @recovery exec -T --user postgres postgres chmod 600 "/tmp/$archive"
+if ($LASTEXITCODE) { throw 'Could not restrict archive access' }
+docker compose @recovery exec -T --user postgres postgres createdb restored
+if ($LASTEXITCODE) { throw 'Recovery requires a new database' }
+docker compose @recovery exec -T --user postgres postgres pg_restore --single-transaction --exit-on-error -d restored "/tmp/$archive"
+if ($LASTEXITCODE) { throw 'Restore failed' }
+docker compose @recovery exec -T --user postgres postgres psql -X -d restored -c 'SELECT version, filename FROM assistant.migrations ORDER BY version'
+docker compose @recovery exec -T --user postgres postgres unlink "/tmp/$archive"
+```
+
+Check row counts and permissions against the backup source before any cutover. Reapply later deletion and expiry decisions before allowing access. A restore drill never replaces the current database.

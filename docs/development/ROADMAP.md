@@ -106,16 +106,16 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                                                   |
-| -------------------------- | ------------------------------------------------------- |
-| Current phase              | Phase 13 — Conversation history, preferences and memory |
-| Current milestone          | M6 — Room-aware satellites and memory                   |
-| Overall status             | In Progress                                             |
-| Development environment    | Windows / Docker Desktop                                |
-| Production target          | Linux home lab                                          |
-| Initial device integration | Leviton                                                 |
-| Initial satellite          | Paired workstation browser                              |
-| Last reviewed              | 2026-12-23                                              |
+| Attribute                  | Value                                               |
+| -------------------------- | --------------------------------------------------- |
+| Current phase              | Phase 14 — Private recording and dataset management |
+| Current milestone          | M7 — Private datasets and model development         |
+| Overall status             | In Progress                                         |
+| Development environment    | Windows / Docker Desktop                            |
+| Production target          | Linux home lab                                      |
+| Initial device integration | Leviton                                             |
+| Initial satellite          | Paired workstation browser                          |
+| Last reviewed              | 2026-12-23                                          |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
@@ -129,7 +129,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 | M3        | Secure conversational agent            | 6–7             | Complete    |
 | M4        | Voice-controlled lighting MVP          | 8–9             | Complete    |
 | M5        | Hands-free Docker browser satellite    | 9.1–11          | Complete    |
-| M6        | Room-aware satellites and memory       | 12–13           | In Progress |
+| M6        | Room-aware satellites and memory       | 12–13           | Complete    |
 | M7        | Private datasets and model development | 14–15           | Not Started |
 | M8        | Optional local vision                  | 16              | Not Started |
 | M9        | Linux home lab readiness               | 17              | Not Started |
@@ -158,7 +158,7 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 |    10 | Wake word and hands-free operation                      | Complete    |
 |    11 | Docker browser satellite deployment                     | Complete    |
 |    12 | Multiple satellites and access control                  | Complete    |
-|    13 | Conversation history, preferences and memory            | Not Started |
+|    13 | Conversation history, preferences and memory            | Complete    |
 |    14 | Private recording and dataset management                | Not Started |
 |    15 | Model customization, training and evaluation            | Not Started |
 |    16 | Multimodal vision capabilities                          | Not Started |
@@ -170,7 +170,7 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 
 ### Planning decisions (2026-12-23)
 
-Phases 8 through 9.1 are complete. The isolated agent read passed against local Home Assistant. Phase 8.3 establishes the shared agent path with an interactive terminal client. Phase 9 added browser speech to that path. Phase 9.1 consolidated the Docker API and enabled scoped local model selection. Phase 10 verified foreground browser detection. On 2026-12-23 the operator selected Docker browser deployment for Phase 11 and skipped hardware-specific work pending a device decision. Phase 12 verified concurrent authenticated clients. Phase 13 is next. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
+Phases 8 through 9.1 are complete. The isolated agent read passed against local Home Assistant. Phase 8.3 establishes the shared agent path with an interactive terminal client. Phase 9 added browser speech to that path. Phase 9.1 consolidated the Docker API and enabled scoped local model selection. Phase 10 verified foreground browser detection. On 2026-12-23 the operator selected Docker browser deployment for Phase 11 and skipped hardware-specific work pending a device decision. Phase 12 verified concurrent authenticated clients. Phase 13 is complete with authenticated history, memory and preferences active locally. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
 
 - [Assistant and Home Assistant responsibilities](../adr/0011-assistant-independence.md)
 - [Headless satellite and optional clients](../adr/0012-headless-satellite.md)
@@ -1240,7 +1240,7 @@ The deployed one-light limit remains. The default stack, satellite overlays and 
 
 ## Phase 13 — Conversation history, preferences and memory
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M6
 
@@ -1248,36 +1248,51 @@ The deployed one-light limit remains. The default stack, satellite overlays and 
 
 ### Objective
 
-Persist approved state while keeping history and personal memory optional.
+Enable authenticated history and explicit memories by default on storage-connected deployments, without a UI toggle, as approved on 2026-12-23. See [ADR-0020](../adr/0020-assistant-persistence.md) and the [database guide](../deployment/README.md#assistant-database).
 
 ### Deliverables
 
-- [ ] Define persistence requirements.
-- [ ] Select a PostgreSQL data access approach.
-- [ ] Deploy PostgreSQL.
-- [ ] Configure persistent database storage.
-- [ ] Establish database migrations.
-- [ ] Establish repository interfaces.
-- [ ] Implement user preferences.
-- [ ] Implement satellite configuration persistence.
-- [ ] Implement authorized entity mapping persistence.
-- [ ] Implement audit event persistence.
-- [ ] Implement optional conversation history.
-- [ ] Add opt-in troubleshooting records linking each sanitized tool result before phrasing to the final agent response and spoken text by turn ID. Include verification outcome, fallback reason, timing and model and prompt versions. Restrict access by identity, exclude credentials and audio, and test expiry and deletion. Keep troubleshooting separate from training consent.
-- [ ] Define assistant memory semantics.
-- [ ] Implement explicitly retained contextual memory.
-- [ ] Establish retention policies.
-- [ ] Implement data deletion mechanisms.
-- [ ] Establish backup and restore procedures.
-- [ ] Establish database integration tests.
+- [x] Define persistence requirements.
+- [x] Select a PostgreSQL data access approach.
+- [x] Deploy PostgreSQL in the application Compose project and verify it separately in a disposable fixture.
+- [x] Connect the API to the optional persistent service with a restricted runtime login and verify graceful operation during outages.
+- [x] Configure persistent database storage.
+- [x] Establish database migrations.
+- [x] Establish the first repository interface and PostgreSQL adapter for user preferences.
+- [x] Add repository interfaces as audit, history and memory features are implemented.
+- [x] Connect authenticated preferences to the API and browser. Derive ownership from the verified session and support reset.
+- [x] Retain operator-managed satellite assignments and verify reload and revocation on restart.
+- [x] Retain configured read and write allowlists and Home Assistant permissions. Verify reload without copying the registry.
+- [x] Implement audit event persistence.
+- [x] Save completed exchanges by default for authenticated users and keep general chat separate from internal speech summaries.
+- [x] Add opt-in troubleshooting records linking each sanitized tool result before phrasing to the final agent response and spoken text by turn ID. Include verification outcome, fallback reason, timing and model and prompt versions. Restrict access by identity, exclude credentials and audio, and test expiry and deletion. Keep troubleshooting separate from training consent.
+- [x] Define assistant memory semantics.
+- [x] Implement explicitly retained contextual memory.
+- [x] Establish retention policies.
+- [x] Implement data deletion mechanisms.
+- [x] Establish backup and restore procedures.
+- [x] Schedule daily PostgreSQL backups with seven-archive rotation, tune autovacuum and enforce application table budgets.
+- [x] Establish database integration tests.
+
+### Progress on 2026-12-23
+
+The operator approved the separate PostgreSQL project, pg driver and disposable tests. The first repository stores only a light-list sort choice. The [isolated test](README.md#isolated-database-test) passed on PostgreSQL 17.12. It verified migration replay and checksum rejection, two synthetic identities on a reused connection, restricted privileges, named-volume persistence after container replacement, archive transfer and restore to a new database, and deletion. The fixture was removed. Workspace lint, TypeScript, builds and all 360 Vitest tests passed. This initial test used disposable services only.
+
+The operator approved local activation after isolated tests. The migrated PostgreSQL instance and rebuilt API are healthy. The runtime login has row security and cannot update the migration ledger. Updated tests cover bounded retention, expiry, deletion and restored records. The final workspace check passed lint, TypeScript, builds and 371 Vitest tests. Ten mocked Chromium checks passed. The live proxy returned HTTP 200 for health, advertised the profile operation and rejected an unauthenticated profile request with HTTP 403. The API E2E runner remains excluded because of its process teardown. Live account content was not inspected. Verify [Settings and data review](README.md#history-and-memory) with a signed-in user. Phase 12 assignments remain the source of satellite identity.
+
+On 2026-12-23 the operator consolidated PostgreSQL into `home-assist`. The pre-migration dump passed checksum and isolated restore checks. The database cluster identifier matched after reusing the original volume. The restricted API connection, row security, internal network and all six service health checks passed. The previous project was retired without removing its data volume. The disposable PostgreSQL suite passed using the root Compose file.
+
+Migration 0003 passed isolated tests for quota rejection, retention of existing archives after backup failure, seven-file rotation and restoration. The live automatic archive restored in an isolated temporary database and table counts matched. A normal vacuum and analysis completed, maintenance thresholds were confirmed and all seven services reported healthy. See [maintenance limits](../infrastructure/README.md#database-maintenance-and-capacity).
+
+The operator approved file-backed assignments and entity grants, 30-day activity metadata and separate seven-day opt-in troubleshooting. Migration 0004 passed disposable checks for default exclusion, owner isolation, expiry, purge, deletion and archive restore. Workspace lint, type checks, builds and 372 tests passed, including simulated storage outages, configuration reload, browser controls and exclusion of internal speech summaries. The final disposable PostgreSQL run passed after Docker Desktop became available, including the check that opt-in cannot capture a turn begun before consent. The fixture was removed. Live migration and deployment are outside this validation.
 
 ### Acceptance Criteria
 
-Migrations reproduce the schema. Preferences survive restart. History and memory default off, respect identity boundaries and can be reviewed, expired and deleted. Home Assistant remains authoritative for device state.
+Migrations reproduce the schema. Preferences survive restart. History and memory are enabled for connected, authenticated users, respect identity boundaries and can be reviewed, expired and deleted. Home Assistant remains authoritative for device state.
 
 ### Completion Gate
 
-Verify persistence, deletion and restore with isolated PostgreSQL fixtures and demonstrate operation with memory disabled.
+Verify persistence, deletion and restore with isolated PostgreSQL fixtures and demonstrate continued operation when storage is unavailable.
 
 ---
 
