@@ -248,11 +248,12 @@ export async function streamChat(
   message: string,
   signal: AbortSignal,
   onText: (text: string) => void,
+  purpose?: 'speech-summary',
 ) {
   const response = await fetch('/api/inference/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message, stream: true }),
+    body: JSON.stringify({ message, stream: true, purpose }),
     signal,
     redirect: 'error',
   });

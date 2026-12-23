@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { SoundProvider, SoundToggle } from './sound';
 import { useVoice } from './voice';
 import type { Devices } from './media';
@@ -20,6 +21,11 @@ import {
 } from './session';
 import { PairBrowser, SignOut } from './pairing';
 import { DeviceList, MediaPanel, useDevices } from './media';
+const PersonalData = lazy(() =>
+  import('./personal-data').then((module) => ({
+    default: module.PersonalData,
+  })),
+);
 
 const navigation = [
   ['/', 'Overview', 'grid'],
@@ -582,11 +588,15 @@ function Workspace() {
                   detail="Check the API and local services"
                   to="/admin/diagnostics"
                 />
+                <Suspense fallback={null}>
+                  <PersonalData />
+                </Suspense>
                 <section className="card">
                   <h2>Privacy</h2>
                   <p>
-                    Your transcript stays in this tab until you start a new chat
-                    or reload. Camera and microphone tests run locally.
+                    Clearing the current chat only clears this tab. Delete saved
+                    exchanges separately under History and memory. Camera and
+                    microphone tests run locally.
                   </p>
                   <button
                     className="secondary"

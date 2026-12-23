@@ -54,6 +54,75 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe('browser assistant', () => {
+  it('reviews saved data only on demand and keeps memory separate from history', async () => {
+    const id = crypto.randomUUID(),
+      date = new Date().toISOString();
+    let notes: object[] = [];
+    let tracing = false;
+    request.mockImplementation(async (url, init) => {
+      if (url !== '/api/browser/profile') return Response.json(status);
+      const input = JSON.parse(String(init?.body));
+      if (input.action === 'startTracing') tracing = true;
+      if (input.action === 'stopTracing') tracing = false;
+      if (input.action === 'remember')
+        notes = [
+          {
+            id,
+            message: input.value,
+            reply: null,
+            created: date,
+            expires: date,
+          },
+        ];
+      if (input.action === 'forget' && input.id === id) notes = [];
+      return Response.json({
+        order: 'name',
+        memory: notes,
+        events: tracing
+          ? [
+              {
+                kind: 'consent',
+                turnId: null,
+                created: date,
+                expires: date,
+                details: {},
+              },
+            ]
+          : [],
+        history: [
+          {
+            id,
+            message: 'Earlier question',
+            reply: 'Earlier answer',
+            created: date,
+            expires: date,
+          },
+        ],
+      });
+    });
+    view('/settings');
+    const review = await screen.findByText('Review my data');
+    expect(screen.queryByText('Earlier answer')).toBeNull();
+    fireEvent.click(review);
+    expect(await screen.findByText('Earlier answer')).toBeTruthy();
+    fireEvent.click(screen.getByText('Activity and troubleshooting'));
+    fireEvent.click(screen.getByText('Enable troubleshooting for 7 days'));
+    fireEvent.click(
+      await screen.findByText('Stop and delete troubleshooting data'),
+    );
+    expect(
+      await screen.findByText('Enable troubleshooting for 7 days'),
+    ).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('New memory'), {
+      target: { value: 'I prefer tea' },
+    });
+    fireEvent.click(screen.getByText('Remember'));
+    expect(await screen.findByText('I prefer tea')).toBeTruthy();
+    fireEvent.click(screen.getByText('Forget'));
+    await waitFor(() => expect(screen.queryByText('I prefer tea')).toBeNull());
+    expect(screen.getByText('Earlier answer')).toBeTruthy();
+  });
+
   it('routes a custom command with its host revision and picks up alias removal', async () => {
     const revision = crypto.randomUUID();
     const message = 'Illuminate the desk light';

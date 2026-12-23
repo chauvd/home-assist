@@ -985,3 +985,42 @@ main.pairing {
 .voiceBar span {
   font-weight: 650;
 }
+
+.personal h3 {
+  margin: 1.5rem 0 0.5rem;
+}
+.personalActions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}
+.personal input,
+.personal select {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.7rem;
+  font: inherit;
+  min-width: 0;
+}
+.personal input {
+  flex: 1 1 15rem;
+}
+.personal select,
+.personal label {
+  margin-right: 0.7rem;
+}
+.personal article {
+  border-top: 1px solid var(--line);
+  padding: 0.9rem 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.personal small {
+  display: block;
+  color: var(--muted);
+}
+.personal [role='alert'] {
+  color: #ad3545;
+}

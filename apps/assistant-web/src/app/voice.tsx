@@ -66,6 +66,7 @@ export async function spokenText(reply: string, signal: AbortSignal) {
       (partial) => {
         result = partial;
       },
+      'speech-summary',
     );
     const summary = result.trim();
     if (!summary || summary.length >= 250)

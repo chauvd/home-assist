@@ -282,3 +282,42 @@ test('offers Home Assistant login without asking for a credential', async ({
     page.getByRole('heading', { name: 'Simulated Home Assistant' }),
   ).toBeVisible();
 });
+
+test('reviews and deletes saved notes without clearing chat history', async ({
+  page,
+}) => {
+  const entry = {
+    id: '8de6ac92-e324-4faa-bed8-1b2974434165',
+    created: '2026-01-01T12:00:00.000Z',
+    expires: '2026-03-31T12:00:00.000Z',
+  };
+  let saved = false;
+  let order = 'name';
+  await page.route('**/api/browser/profile', async (route) => {
+    const input = route.request().postDataJSON();
+    if (input.action === 'order') order = input.value;
+    if (input.action === 'remember') saved = true;
+    if (input.action === 'forget' && input.id === entry.id) saved = false;
+    await route.fulfill({
+      json: {
+        order,
+        memory: saved
+          ? [{ ...entry, message: 'I prefer tea', reply: null }]
+          : [],
+        history: [
+          { ...entry, message: 'Earlier question', reply: 'Earlier answer' },
+        ],
+      },
+    });
+  });
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Review my data' }).click();
+  await page.getByLabel('Light list order').selectOption('on-first');
+  await expect(page.getByLabel('Light list order')).toHaveValue('on-first');
+  await page.getByLabel('New memory').fill('I prefer tea');
+  await page.getByRole('button', { name: 'Remember', exact: true }).click();
+  await expect(page.getByText('I prefer tea', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Forget', exact: true }).click();
+  await expect(page.getByText('I prefer tea', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Earlier answer')).toBeVisible();
+});
