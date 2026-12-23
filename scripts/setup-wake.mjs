@@ -10,14 +10,26 @@ const hashes = {
   'hey_jarvis_v0.1':
     '94a13cfe60075b132f6a472e7e462e8123ee70861bc3fb58434a73712ee0d2cb',
 };
-await mkdir(folder, { recursive: true });
+const [action, port, ...extra] = process.argv.slice(2);
+if (
+  action !== undefined &&
+  (action !== '--verify-served' ||
+    !port ||
+    !/^[1-9]\d{0,4}$/.test(port) ||
+    Number(port) > 65535 ||
+    extra.length)
+)
+  throw Error('Expected --verify-served with a loopback port');
+if (!port) await mkdir(folder, { recursive: true });
 for (const [name, digest] of Object.entries(hashes)) {
   const file = new URL(name + '.onnx', folder);
-  let bytes = await readFile(file).catch((error) => {
-    if (error.code !== 'ENOENT') throw error;
-  });
+  let bytes = port
+    ? await servedModel(port, name)
+    : await readFile(file).catch((error) => {
+        if (error.code !== 'ENOENT') throw error;
+      });
   const missing = !bytes;
-  if (!bytes) {
+  if (!bytes && !port) {
     const response = await fetch(
       'https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/' +
         name +
@@ -31,4 +43,13 @@ for (const [name, digest] of Object.entries(hashes)) {
     throw Error('Unexpected artifact: ' + name);
   if (missing) await writeFile(file, bytes, { flag: 'wx' });
   console.log('Verified', name);
+}
+
+async function servedModel(port, name) {
+  const response = await fetch(
+    'http://127.0.0.1:' + port + '/wake/' + name + '.onnx',
+    { redirect: 'error', signal: AbortSignal.timeout(10000) },
+  );
+  if (!response.ok) throw Error('Missing served wake model');
+  return Buffer.from(await response.arrayBuffer());
 }

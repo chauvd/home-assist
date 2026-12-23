@@ -16,6 +16,10 @@ Plan a dedicated workstation client for audio capture, playback, local wake dete
 
 A browser-only client depends on page lifecycle and media permissions. Bundling inference into every speaker increases device requirements.
 
+## Docker deployment decision
+
+On 2026-12-23 the operator selected the Docker-served foreground browser as the deployment target for Phase 11. Skip dedicated OS selection, native adapters, unattended packaging and physical audio qualification until hardware is selected. The browser remains the audio endpoint. Keep the API on loopback.
+
 ## Consequences
 
 On 2026-12-22 the operator chose a browser-first Phase 9. Use the paired React client for push-to-talk on the workstation. Keep capture and playback in the client and authorization in the backend. The browser is required for this initial voice experience. Defer headless runtime, native audio adapters and packaging to Phase 11. Raspberry Pi is a candidate and may need a custom implementation. Keep the terminal and service contracts independent of the browser.

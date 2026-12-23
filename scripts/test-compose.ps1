@@ -1,3 +1,4 @@
+param([switch]$Satellite)
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
@@ -29,6 +30,14 @@ try {
     $spec = Invoke-RestMethod -Uri "$url/api/openapi.json" -TimeoutSec 10 -MaximumRedirection 0
     if (!$spec.openapi -or !$spec.paths.'/api/health'.get -or !$spec.paths.'/api/docs'.get) {
         throw 'Missing OpenAPI routes. Check whether the API image needs a rebuild.'
+    }
+    if ($Satellite) {
+        $satellitePage = Invoke-WebRequest -UseBasicParsing -Uri "$url/satellite" -TimeoutSec 10 -MaximumRedirection 0
+        if ($satellitePage.Content -notmatch 'id="root"') { throw 'Missing satellite page.' }
+        $worklet = Invoke-WebRequest -UseBasicParsing -Uri "$url/wake-frames.js" -TimeoutSec 10 -MaximumRedirection 0
+        if ($worklet.Content -notmatch 'registerProcessor') { throw 'Missing wake audio worklet.' }
+        node scripts/setup-wake.mjs --verify-served $ports[0].published
+        if ($LASTEXITCODE -ne 0) { throw 'Satellite model check failed.' }
     }
     Write-Output "Web, API proxy and OpenAPI discovery checks passed at $url."
 }
