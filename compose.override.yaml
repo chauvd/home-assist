@@ -9,3 +9,4 @@ services:
       CHOKIDAR_USEPOLLING: 'true'
     volumes:
       - ./apps/assistant-web/src:/workspace/apps/assistant-web/src:ro
+      - ./apps/assistant-web/public:/workspace/apps/assistant-web/public:ro

@@ -66,6 +66,7 @@ secrets.yaml
 /runtime/
 /backups/
 /recordings/
+/apps/assistant-web/public/wake/
 .storage/
 .cloud/
 .HA_VERSION

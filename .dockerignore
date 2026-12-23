@@ -24,6 +24,7 @@ config/local
 **/*.p12
 **/*.pfx
 **/secrets
+apps/assistant-web/public/wake
 **/private
 **/*.token
 **/secrets.yaml
