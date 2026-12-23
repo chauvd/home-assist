@@ -148,7 +148,7 @@ export function interpret(
   }
   if (result) return result;
   if (
-    /^(?:turn|set|dim|activate|switch|toggle|list)\b|\blights?\b|\blight\./.test(
+    /^(?:turn|set|dim|activate|switch|toggle|list)\b|\b(?:lights?|dimmers?)\b|\blight\./.test(
       message,
     )
   )

@@ -1,4 +1,20 @@
-# MCP walkthrough — read a simulated desk light
+# MCP walkthrough - read a simulated desk light
+
+## Phase 9.1 provider selection
+
+The [local provider decision](../adr/0019-local-mcp-providers.md) keeps the official Home Assistant server. The [catalog](../../apps/assistant-api/src/app/mcp/catalog.ts) accepts up to four independent provider sessions. A fresh listing creates provider-qualified handles. It rejects partial catalogs, duplicate names, schema drift, missing read-only hints and unreviewed output formats. An unavailable provider contributes no handles. Each catalog permits one execution. The host supplies the arguments and validates the result. A catalog grants no new privileges.
+
+The Ollama adapter uses [native tool calling](https://docs.ollama.com/capabilities/tool-calling) to choose between power and brightness for a single locally resolved question. These are two views of one filtered read. Brightness comes from the REST reference and MCP must agree on power. The model gets no service parameters or credential. The normal chat stream still rejects tool calls. Power and brightness changes remain deterministic REST operations.
+
+Enable selection in the [integrated Docker deployment](../deployment/README.md#integrated-household-api). The paired browser and terminal use the same API. A request such as "Is the study dimmer still lit?" needs one exact approved label in the question. The backend resolves that name, checks the caller, refreshes discovery and asks the local model only for a read type. The caller must still be authorized after selection. A rejected or unavailable selection cannot fall through to a write. The model cannot create an implicit target for a future command. Direct commands and exact aliases do not need the model.
+
+To validate after separate hardware approval, try `List lights` and ask a question using the approved name. Check for a `satellite.read_selection` event with the matching operation and request ID. The log contains no transcript. An off dimmer reports off because its current brightness may be absent. Use a paired session or the registered terminal key. Do not publish Ollama or send the Home Assistant token to the browser.
+
+Run the deterministic checks without devices or a model from the repository root.
+
+```powershell
+pnpm exec vitest run apps/assistant-api/src/app/mcp/catalog.spec.ts apps/assistant-api/tests/mcp/haos.spec.mts apps/assistant-api/src/app/inference/ollama.provider.spec.ts apps/assistant-api/src/app/agent/satellite.spec.ts
+```
 
 Run this exercise from the repository root after [workspace setup](README.md#setup). The [official TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) client and server packages are pinned to 2.6.0 with the client available to the API and the server used only for tests. Zod supplies runtime validation and JSON Schema. The exercise needs Node.js 26 and no other running services.
 

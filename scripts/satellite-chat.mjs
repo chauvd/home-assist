@@ -8,7 +8,10 @@ import { resolve } from 'node:path';
 const hostKey = resolve('private/satellite/credentials/workstation.key');
 const local = !process.env.ASSISTANT_SATELLITE_KEY_FILE && existsSync(hostKey);
 if (local) process.env.ASSISTANT_SATELLITE_KEY_FILE = hostKey;
-const port = process.env.PORT ?? (local ? '3100' : '3000');
+const integrated = existsSync(resolve('private/compose-haos.env'));
+const port =
+  process.env.PORT ??
+  (integrated ? (process.env.WEB_PORT ?? '4200') : local ? '3100' : '3000');
 if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535)
   throw Error('Invalid API port');
 const endpoint = 'http://127.0.0.1:' + port + '/api/satellite/turns';

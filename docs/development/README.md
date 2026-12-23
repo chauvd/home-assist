@@ -50,7 +50,7 @@ Follow the [MCP walkthrough](mcp.md) to create, discover and call a simulated li
 
 ## Browser satellite
 
-For “List lights” and “Is it on?”, enable the [paired browser integration](satellite.md#paired-browser-satellite) on the workstation. [Power and brightness](satellite.md#power-and-brightness) require separate authorization. Keep the host API running alongside the web and API containers.
+For “List lights” and “Is it on?”, enable the [paired browser integration](satellite.md#paired-browser-satellite) on the workstation. [Power and brightness](satellite.md#power-and-brightness) require separate authorization. Use the [integrated household API](../deployment/README.md#integrated-household-api) for one Docker deployment. Only the legacy split configuration needs a separate host API.
 
 Open [Overview](http://127.0.0.1:4200/). Run `docker compose exec api node scripts/pair-browser.mjs` from a private terminal and paste the one-time code into the pairing screen within five minutes. For a host-run API, use `node scripts/pair-browser.mjs` under the API user. Keep codes out of logs and transcripts. The browser receives an HttpOnly cookie valid for eight hours or until API restart. Use **Settings > Sign out** to end the session. Re-pair after expiry.
 
@@ -77,7 +77,7 @@ Run `pnpm nx e2e assistant-web-e2e` with Playwright browsers installed. Set `BAS
 
 ## Local chat
 
-Follow the [runtime setup](../deployment/README.md#ollama-runtime) and use `./scripts/ollama.ps1 List` to select an imported model. Set `OLLAMA_CHAT_MODEL` in the ignored root `.env` or the current shell before creating containers. For a host-run API, use `http://127.0.0.1:3000/api/inference` directly. The API listens on loopback by default. Compose sets `API_BIND_HOST=0.0.0.0` inside the unpublished API container for the web proxy.
+Follow the [runtime setup](../deployment/README.md#ollama-runtime) and use `./scripts/ollama.ps1 List` to select an imported model. Set `OLLAMA_CHAT_MODEL` in the ignored root `.env` or the current shell before creating containers. For a host-run API, use `http://127.0.0.1:3000/api/inference` directly. The API listens on loopback by default. Base Compose sets `API_BIND_HOST=0.0.0.0` inside the unpublished API container for the web proxy.
 
 ```powershell
 docker compose up -d --build --wait api ollama web

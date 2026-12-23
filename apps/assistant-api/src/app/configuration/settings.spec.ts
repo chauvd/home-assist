@@ -206,6 +206,12 @@ it('rejects missing or oversized files and invalid startup settings', () => {
   for (const env of [
     { PORT: '65536' },
     { API_BIND_HOST: 'invalid' },
+    { ASSISTANT_MCP_SELECTION: 'yes' },
+    {
+      ASSISTANT_MCP_SELECTION: 'true',
+      API_BIND_HOST: '0.0.0.0',
+      ASSISTANT_SATELLITE_MCP: 'true',
+    },
     { ASSISTANT_CONFIG_FILE: 'relative' },
   ])
     expect(() => new Settings(env)).toThrow();

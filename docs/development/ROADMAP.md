@@ -109,8 +109,8 @@ Completed phases should remain in the document to preserve implementation histor
 | Attribute                  | Value                                         |
 | -------------------------- | --------------------------------------------- |
 | Current phase              | Phase 10 — Wake word and hands-free operation |
-| Current milestone          | M5 - Hands-free dedicated speaker             |
-| Overall status             | Not Started                                   |
+| Current milestone          | M5 — Hands-free dedicated speaker             |
+| Overall status             | In Progress                                   |
 | Development environment    | Windows / Docker Desktop                      |
 | Production target          | Linux home lab                                |
 | Initial device integration | Leviton                                       |
@@ -128,7 +128,7 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 | M2        | Local AI and speech infrastructure     | 4–5             | Complete    |
 | M3        | Secure conversational agent            | 6–7             | Complete    |
 | M4        | Voice-controlled lighting MVP          | 8–9             | Complete    |
-| M5        | Hands-free dedicated speaker           | 10–11           | Not Started |
+| M5        | Hands-free dedicated speaker           | 9.1–11          | In Progress |
 | M6        | Room-aware satellites and memory       | 12–13           | Not Started |
 | M7        | Private datasets and model development | 14–15           | Not Started |
 | M8        | Optional local vision                  | 16              | Not Started |
@@ -154,6 +154,7 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 |   8.2 | Local Home Assistant MCP integration and tool discovery | Complete    |
 |   8.3 | Interactive satellite chat and shared agent commands    | Complete    |
 |     9 | Browser push-to-talk voice interaction                  | Complete    |
+|   9.1 | Local MCP discovery and tool selection                  | Complete    |
 |    10 | Wake word and hands-free operation                      | Not Started |
 |    11 | Dedicated device deployment and audio quality           | Not Started |
 |    12 | Multiple satellites and room awareness                  | Not Started |
@@ -169,7 +170,7 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 
 ### Planning decisions (2026-12-22)
 
-Phases 8 through 9 are complete. The isolated agent read passed against local Home Assistant. Phase 8.3 establishes the shared agent path with an interactive terminal client. Phase 9 added browser speech to that path. Phase 10 is next and remains opt-in. Dedicated satellites move from deferred work into Phases 9–12. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
+Phases 8 through 9.1 are complete. The isolated agent read passed against local Home Assistant. Phase 8.3 establishes the shared agent path with an interactive terminal client. Phase 9 added browser speech to that path. Phase 9.1 consolidated the Docker API and enabled scoped local model selection. Phase 10 is next and remains opt-in. Dedicated satellites move from deferred work into Phases 9–12. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
 
 - [Assistant and Home Assistant responsibilities](../adr/0011-assistant-independence.md)
 - [Headless satellite and optional clients](../adr/0012-headless-satellite.md)
@@ -1104,13 +1105,44 @@ Demonstrate the spoken MCP read, separately authorized lighting command and inde
 
 ---
 
+## Phase 9.1 — Local MCP discovery and tool selection
+
+**Status:** Complete
+
+**Milestone:** M5
+
+**Dependencies:** Phase 9
+
+### Deliverables
+
+- [x] Record the local-first provider policy and compare the official and community integrations.
+- [x] Refresh discovery for independent providers and filter by reviewed schemas, operations and caller grants.
+- [x] Use local Ollama tool calling for ambiguous lighting questions with deterministic shortcuts and verified execution.
+- [x] Test the failure paths, provider isolation, natural phrasing, revocation and offline operation. Remove duplicate implementations only after parity.
+
+### Validation on 2026-12-22
+
+[ADR-0019](../adr/0019-local-mcp-providers.md) records the provider decision. The [MCP walkthrough](mcp.md) describes the tested limits. The initial 311 Vitest tests, three API compiler checks and 11 uncached Nx tasks passed. Tests cover provider outages, refresh, cancellation, duplicate names, drift, unsupported tools, untrusted arguments and revocation before invocation. A local Ollama evaluation chose power and brightness for two synthetic questions and declined a command and an unrelated question. With a simulated Home Assistant catalog, two questions produced two scoped reads. An unknown light and a command produced none. Those simulations accessed no physical devices.
+
+The operator approved [one integrated Docker API](../deployment/README.md#integrated-household-api), the existing single-dimmer grants and local model selection for reads only. The separate selection endpoint was dropped. The Windows satellite API was retired. The API binds to the internal application interface and has a separate outbound bridge. Docker confirmed read-only credential and registry mounts, internal inference and speech networks and one loopback web port. Existing deterministic shortcuts and verified REST writes remain necessary. No live writes were requested or performed.
+
+After restart, all five application services passed health checks. An initial terminal inventory check reported unknown state during startup. A later terminal check and a temporary paired browser both returned the same off state for the approved dimmer. Natural questions selected power and brightness independently. A muted synthetic speech turn produced a verified state read and Piper playback after microphone release. GPU speech and platform command checks passed. The live browser checks blocked external browser traffic. The workstation stayed online. Simulated provider and inference checks ran without external services.
+
+Final validation passed all 317 Vitest tests, three API compiler checks, script lint and 11 uncached Nx tasks. Coverage includes separate registry revocation, rejected model arguments, extra prose, multiple tool calls and incomplete responses.
+
+### Acceptance criteria
+
+Essential operations require no external account, subscription or internet connection. Local identities are required. Unknown tools, drift, ambiguous targets and unsupported model calls fail closed. Model selection cannot initiate a write. Verify with simulated providers and separately approved live reads. Preserve independent chat, physical controls and the read-only MCP boundary.
+
+---
+
 ## Phase 10 — Wake word and hands-free operation
 
 **Status:** Not Started
 
 **Milestone:** M5
 
-**Dependencies:** Phase 9
+**Dependencies:** Phase 9.1
 
 ### Objective
 

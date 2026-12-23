@@ -27,6 +27,7 @@ These records capture established repository decisions. Acceptance describes the
 - [ADR-0016 — Connect the custom agent to local Home Assistant through MCP (isolated verification)](0016-local-home-assistant-mcp.md)
 - [ADR-0017 — Allow direct HTTP to Home Assistant on the trusted home LAN](0017-trusted-home-network.md)
 - [ADR-0018 — Share satellite turns and authorize workstation household access](0018-satellite-turns.md)
+- [ADR-0019 - Prefer local providers and review discovered MCP tools](0019-local-mcp-providers.md)
 
 ## Template
 

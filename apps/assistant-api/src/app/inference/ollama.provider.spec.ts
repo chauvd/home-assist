@@ -21,6 +21,82 @@ function mockFetch() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('local inference', () => {
+  it.each([
+    ['read_light_power', {}, 'power'],
+    ['read_light_brightness', {}, 'brightness'],
+    ['read_light_power', { entity_id: 'light.other' }, null],
+    ['turn_on', {}, null],
+  ] as const)(
+    'restricts tool selection to reviewed no-argument reads %s',
+    async (name, args, expected) => {
+      const request = mockFetch()
+        .mockResolvedValueOnce(
+          Response.json({ ...local, capabilities: ['completion', 'tools'] }),
+        )
+        .mockResolvedValueOnce(
+          Response.json({
+            done: true,
+            done_reason: 'stop',
+            message: {
+              role: 'assistant',
+              content: '',
+              tool_calls: [{ function: { name, arguments: args } }],
+            },
+          }),
+        );
+      expect(
+        await new OllamaProvider(config).selectLightRead(
+          'Is the lamp still lit?',
+          signal,
+        ),
+      ).toBe(expected);
+      expect(
+        JSON.parse(String(request.mock.calls[1][1]?.body)).tools,
+      ).toHaveLength(2);
+    },
+  );
+  it.each([
+    ['extra prose', 'I switched it on', 1, 'stop'],
+    ['multiple tools', '', 2, 'stop'],
+    ['truncated output', '', 1, 'length'],
+  ] as const)(
+    'declines %s in an otherwise valid model response',
+    async (_, content, count, done_reason) => {
+      mockFetch()
+        .mockResolvedValueOnce(
+          Response.json({ ...local, capabilities: ['completion', 'tools'] }),
+        )
+        .mockResolvedValueOnce(
+          Response.json({
+            done: true,
+            done_reason,
+            message: {
+              role: 'assistant',
+              content,
+              tool_calls: Array.from({ length: count }, () => ({
+                function: { name: 'read_light_power', arguments: {} },
+              })),
+            },
+          }),
+        );
+      expect(
+        await new OllamaProvider(config).selectLightRead(
+          'Is the desk light still lit?',
+          signal,
+        ),
+      ).toBeNull();
+    },
+  );
+  it('does not attempt a tool call for a chat-only model', async () => {
+    const request = mockFetch().mockResolvedValueOnce(Response.json(local));
+    expect(
+      await new OllamaProvider(config).selectLightRead(
+        'Is the lamp still lit?',
+        signal,
+      ),
+    ).toBeNull();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
   it('blocks incompatible generated script before the first delta', async () => {
     mockFetch()
       .mockResolvedValueOnce(Response.json(local))

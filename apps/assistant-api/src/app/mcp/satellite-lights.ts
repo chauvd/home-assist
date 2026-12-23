@@ -13,7 +13,11 @@ export const SATELLITE_LIGHTS = Symbol('satellite lights');
 export interface SatelliteLights {
   lookup(signal: AbortSignal): Promise<{
     lights: NamedLight[];
-    state: (id: string, signal: AbortSignal) => Promise<LightObservation>;
+    state: (
+      id: string,
+      signal: AbortSignal,
+      permit?: (signal: AbortSignal) => Promise<boolean>,
+    ) => Promise<LightObservation>;
   }>;
 }
 
@@ -52,13 +56,14 @@ export function satelliteLights(
     (writes === 'true' &&
       (enabled !== 'true' ||
         env.ASSISTANT_BROWSER_LIGHTS !== 'true' ||
-        env.API_BIND_HOST !== '127.0.0.1' ||
+        (env.API_BIND_HOST !== '127.0.0.1' &&
+          env.API_BIND_HOST !== 'assistant-ingress') ||
         !config?.writer ||
         config.writer.lights.size !== 1 ||
         config.writer.scenes.size !== 0))
   )
     throw new SettingsError(
-      'Browser writes require paired loopback lighting with one writable light and no scenes',
+      'Browser writes require paired local lighting with one writable light and no scenes',
     );
   if (enabled === undefined || enabled === 'false') return null;
   if (
@@ -103,13 +108,17 @@ export function satelliteLights(
         }).read(id, signal);
         return {
           lights: [{ id, name: reference.name, aliases }],
-          state: (target: string, stop: AbortSignal) =>
+          state: (
+            target: string,
+            stop: AbortSignal,
+            permit?: (signal: AbortSignal) => Promise<boolean>,
+          ) =>
             bounded(async () => {
               if (target !== id) return invalid();
               const reader = createMcpLightReader(
                 { endpoint: endpoint + '/api/mcp', bearer: token },
                 id,
-                haosRead(id, reference.name),
+                haosRead(id, reference.name, permit),
               );
               const result = await reader.readLight(id, stop);
               if (

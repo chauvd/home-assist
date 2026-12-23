@@ -1,5 +1,7 @@
 # Interactive workstation satellite
 
+For a single Docker API follow the [integrated setup](../deployment/README.md#integrated-household-api). With `private/compose-haos.env` present, the terminal uses the loopback web proxy and its original satellite key. Do not start a separate host API in this mode. The sections below describe provisioning and the legacy split deployment.
+
 Run from the repository root. No browser or microphone is required. The host API runs on loopback port 3100. Its credentials and grants are independent of Compose. Keep the ignored `private/` directory accessible only to the operator. Keep secrets out of terminal arguments and source control.
 
 ## First setup
@@ -50,7 +52,7 @@ The same parser handles terminal input, typed browser messages and voice transcr
 
 ## Paired browser satellite
 
-To share the approved light with paired browsers, set `ASSISTANT_BROWSER_LIGHTS=true` alongside `ASSISTANT_SATELLITE_MCP=true` in `private/satellite.env`. Start the built host API on port 3100. The Compose web service proxies only `/api/browser/lights` to that host listener through Docker Desktop. Set `ASSISTANT_BROWSER_PORT` to the actual local web port if you override 4200. A changed host API port also requires updating the web service's `DEV_LIGHTS_PROXY` target.
+To share the approved light with paired browsers, set `ASSISTANT_BROWSER_LIGHTS=true` alongside `ASSISTANT_SATELLITE_MCP=true` in `private/satellite.env`. Start the built host API on port 3100. The Compose web service proxies `/api/browser/lights` and `/api/browser/phrases` to that host listener through Docker Desktop. Set `ASSISTANT_BROWSER_PORT` to the actual local web port if you override 4200. A changed host API port also requires updating the web service's `DEV_LIGHTS_PROXY` target.
 
 Open [Satellite](http://127.0.0.1:4200/satellite) and [pair the browser](README.md#browser-satellite). Ask “List lights” and then “Is it on?”. **New chat** clears the reference. General conversation still uses the Docker model. If the host stops, lighting prompts report an error and never fall back to the model. After a workstation reboot, run `pnpm satellite:host` again. After changing backend code, rebuild the API first.
 

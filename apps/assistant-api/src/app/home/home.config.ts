@@ -44,8 +44,14 @@ export function homeConfig(env: NodeJS.ProcessEnv) {
     throw new SettingsError(
       'Set Home Assistant origin, absolute credential paths and approved lights together',
     );
-  if (env.API_BIND_HOST !== undefined && env.API_BIND_HOST !== '127.0.0.1')
-    throw new SettingsError('Home access requires loopback binding');
+  if (
+    env.API_BIND_HOST !== undefined &&
+    env.API_BIND_HOST !== '127.0.0.1' &&
+    env.API_BIND_HOST !== 'assistant-ingress'
+  )
+    throw new SettingsError(
+      'Home access requires loopback or isolated application binding',
+    );
   let origin: string;
   try {
     origin = homeOrigin(url);

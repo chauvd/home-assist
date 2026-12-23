@@ -57,6 +57,8 @@ Use a new UUIDv4 per conversation. Supply exactly one of `message` (1–4096 cha
 
 A `lights.list` reply includes a `lights` array sorted by friendly name. Each row has `name`, `state` (on or off) and optional integer `percent` (0 to 100) for an on light. The `text` fallback uses one line per light. Queries such as `How bright is it?` return `lights.state`. Both include a rounded percentage when on and reported.
 
+In integrated mode this endpoint uses the terminal registry mounted at `ASSISTANT_TURN_REGISTRY`. The Compose workstation key does not inherit household permissions. Browser lighting uses the paired session on `/api/browser/lights`. Optional local tool selection is internal to the existing endpoints.
+
 Chat requires `chat`. Listing or reading requires `home.read`. Power and brightness also require `home.write` and Phase 7 writer authorization. Sessions are isolated by identity, registry revision and UUID. The host allows 32 active conversations with a ten-minute idle timeout and one pending turn each. Invalid bodies return 400, invalid credentials 401, missing grants 403 and concurrent turns 429. Reset clears the current chat history and light reference.
 
 ## Read-only agent
@@ -123,7 +125,7 @@ Never automatically retry commands. Cancellation after dispatch cannot undo an a
 
 ## Optional HAOS verification on Windows
 
-Use a trusted workstation. The Docker API cannot reach the HAOS VM. Run the host API directly and leave Docker networking unchanged. No credential is required to run the offline tests.
+Use a trusted workstation. The following procedure applies to a separate host API. For Docker access to the HAOS VM, see the [household override](../deployment/README.md#integrated-household-api). No credential is required to run the offline tests.
 
 1. Set the VM origin directly on the trusted home LAN. [ADR-0017](../adr/0017-trusted-home-network.md) allows HTTP to loopback, private IPv4 or a single-label `.local` name resolving to private IPv4. HTTP exposes tokens and data to interception. REST and WebSocket also support a trusted HTTPS origin. Keep certificate validation enabled.
 2. Create a dedicated non-admin Home Assistant account with the required read access. Store its long-lived token as a single UTF-8 line in a private file outside the checkout. Restrict the directory to the API operator. Keep the token out of shell commands, chat, browser storage and Git.

@@ -5,19 +5,25 @@ import {
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-import { cookieValue, requireLocalBrowser } from './browser';
+import {
+  type BrowserSessions,
+  cookieValue,
+  requireLocalBrowser,
+} from './browser';
 
 // The web API owns pairing and sign-out. Verify the opaque session on the
 // configured loopback port without trusting a destination supplied by the caller.
 export async function browserLightIdentity(
   req: IncomingMessage,
   signal: AbortSignal,
+  sessions: BrowserSessions,
 ) {
   requireLocalBrowser(req);
+  const integrated = process.env.API_BIND_HOST === 'assistant-ingress';
   const port = process.env.ASSISTANT_BROWSER_PORT ?? '4200';
   if (
     process.env.ASSISTANT_BROWSER_LIGHTS !== 'true' ||
-    process.env.API_BIND_HOST !== '127.0.0.1' ||
+    (!integrated && process.env.API_BIND_HOST !== '127.0.0.1') ||
     !/^[1-9]\d{0,4}$/.test(port) ||
     Number(port) > 65535 ||
     !['localhost:' + port, '127.0.0.1:' + port].includes(
@@ -36,6 +42,7 @@ export async function browserLightIdentity(
       (writes && process.env.ASSISTANT_BROWSER_LIGHT_WRITES !== 'true')
     )
       return false;
+    if (integrated) return sessions.valid(req);
     try {
       const check = await fetch(
         'http://127.0.0.1:' + port + '/api/browser/session',

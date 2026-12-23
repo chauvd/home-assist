@@ -1,0 +1,48 @@
+# Optional integrated API. Only the application interface accepts HTTP.
+services:
+  api:
+    networks: !override
+      applications:
+        aliases: [assistant-ingress]
+      inference: {}
+      speech: {}
+      household: {}
+    env_file:
+      - path: ./private/compose-haos.env
+        format: raw
+    environment:
+      API_BIND_HOST: assistant-ingress
+      ASSISTANT_TURN_REGISTRY: /var/lib/assistant/turn-registry
+      ASSISTANT_BROWSER_PORT: ${WEB_PORT:-4200}
+      ASSISTANT_SATELLITE_MCP: 'true'
+      HOME_ASSISTANT_TOKEN_FILE: /run/secrets/ha_token
+      ASSISTANT_CLIENT_KEY_FILE: /run/secrets/ha_reader
+      ASSISTANT_WRITER_KEY_FILE: /run/secrets/ha_writer
+    volumes:
+      - type: bind
+        source: ./private/satellite/registry
+        target: /var/lib/assistant/turn-registry
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets: [ha_token, ha_reader, ha_writer]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'fetch("http://assistant-ingress:3000/api/health").then(r => process.exit(r.ok ? 0 : 1))'
+  web:
+    environment:
+      DEV_LIGHTS_PROXY: http://api:3000
+
+networks:
+  household:
+    driver: bridge
+secrets:
+  ha_token:
+    file: ./private/ha.token
+  ha_reader:
+    file: ./private/satellite/reader.key
+  ha_writer:
+    file: ./private/satellite/writer.key

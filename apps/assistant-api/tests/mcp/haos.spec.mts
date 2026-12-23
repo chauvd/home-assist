@@ -1,3 +1,4 @@
+import { chooseRead, readSubject } from '../../src/app/agent/read-selection';
 import { expect, it, vi } from 'vitest';
 import { haosRead, contextState } from '../../src/app/mcp/haos';
 
@@ -32,6 +33,42 @@ function fixture() {
   }));
   return { listTools, callTool, tool };
 }
+
+it('binds a natural question to one reviewed tool and rechecks authorization before dispatch', async () => {
+  const client = fixture();
+  const message = 'Is the desk light still lit?';
+  const lights = [{ id, name: 'Desk light', aliases: ['Desk'] }];
+  const subject = readSubject(message, lights);
+  expect(subject?.id).toBe(id);
+  expect(readSubject('Is the hall light still lit?', lights)).toBeUndefined();
+  expect(
+    readSubject('Is the desk light and hall lamp on?', lights),
+  ).toBeUndefined();
+  expect(
+    readSubject(message, [...lights, { ...lights[0], id: 'light.other' }]),
+  ).toBeUndefined();
+  const select = vi.fn(async () => 'power' as const);
+  const authorized = vi.fn(async () => true);
+  const read = haosRead(
+    id,
+    'Desk',
+    async (signal) =>
+      (await chooseRead(select, message, authorized, signal)) !== null,
+  );
+  const signal = AbortSignal.timeout(5000);
+  authorized.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  await expect(read(client, id, signal)).rejects.toThrow();
+  expect(client.callTool).not.toHaveBeenCalled();
+  await expect(read(client, id, signal)).resolves.toEqual({
+    entityId: id,
+    state: 'on',
+  });
+  expect(client.callTool).toHaveBeenCalledTimes(1);
+  client.tool.annotations.readOnlyHint = false;
+  await expect(read(client, id, signal)).rejects.toThrow();
+  expect(select).toHaveBeenCalledTimes(2);
+  expect(client.callTool).toHaveBeenCalledTimes(1);
+});
 
 it('sends only the reviewed light filters and projects normalized state', async () => {
   const client = fixture();

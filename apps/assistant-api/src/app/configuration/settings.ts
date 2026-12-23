@@ -184,6 +184,7 @@ export class Settings {
   readonly file?: string;
   readonly port: number;
   readonly host: string;
+  readonly selectReads: boolean;
   readonly inference: ReturnType<typeof ollamaConfig>;
   readonly speech: ReturnType<typeof speechConfig>;
   private readonly base: Timeouts;
@@ -199,8 +200,19 @@ export class Settings {
       throw new SettingsError('Invalid PORT');
     this.port = Number(port);
     this.host = env.API_BIND_HOST ?? '127.0.0.1';
-    if (!['127.0.0.1', '0.0.0.0'].includes(this.host))
+    if (!['127.0.0.1', '0.0.0.0', 'assistant-ingress'].includes(this.host))
       throw new SettingsError('Invalid API_BIND_HOST');
+    const selection = env.ASSISTANT_MCP_SELECTION ?? 'false';
+    if (
+      !['true', 'false'].includes(selection) ||
+      (selection === 'true' &&
+        (env.ASSISTANT_SATELLITE_MCP !== 'true' ||
+          this.host !== 'assistant-ingress'))
+    )
+      throw new SettingsError(
+        'Read selection requires the integrated MCP deployment',
+      );
+    this.selectReads = selection === 'true';
     if (env.ASSISTANT_CONFIG_FILE !== undefined) {
       if (!isAbsolute(env.ASSISTANT_CONFIG_FILE))
         throw new SettingsError('ASSISTANT_CONFIG_FILE must be absolute');

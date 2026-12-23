@@ -56,7 +56,12 @@ export class ClientIdentityGuard implements CanActivate {
     const key = /^Bearer (sat_[a-f0-9]{64})$/.exec(
       req.headers.authorization ?? '',
     )?.[1];
-    const directory = process.env.ASSISTANT_CLIENT_REGISTRY;
+    // Keep terminal grants separate from ordinary Compose client provisioning.
+    const directory =
+      operation === 'satelliteTurn' &&
+      process.env.API_BIND_HOST === 'assistant-ingress'
+        ? process.env.ASSISTANT_TURN_REGISTRY
+        : process.env.ASSISTANT_CLIENT_REGISTRY;
     if (!directory || !key) throw new UnauthorizedException();
     let identity;
     try {

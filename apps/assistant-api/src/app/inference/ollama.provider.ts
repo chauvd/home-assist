@@ -4,6 +4,7 @@ import type { InferenceHealth } from '@home-assist/contracts';
 import {
   InferenceError,
   type LanguageModel,
+  type LightRead,
   type ChatContext,
 } from './language-model';
 import type { ollamaConfig } from './ollama.config';
@@ -186,6 +187,114 @@ export class OllamaProvider implements LanguageModel {
         resolve();
       });
     });
+  }
+
+  // Only offer projections of an already scoped read. Free text, target IDs
+  // and service arguments never cross the tool-selection boundary.
+  async selectLightRead(
+    message: string,
+    client: AbortSignal,
+  ): Promise<LightRead | null> {
+    if (this.active >= this.config.concurrency)
+      throw new InferenceError('busy');
+    const signal = AbortSignal.any([
+      client,
+      this.shutdown.signal,
+      AbortSignal.timeout(Math.min(12000, this.config.timeoutMs)),
+    ]);
+    this.active++;
+    try {
+      signal.throwIfAborted();
+      await this.waitForWarmup(signal);
+      const model = this.config.model;
+      if (!model) return null;
+      const info = await this.json(
+        await this.request('/api/show', { model }, signal),
+        signal,
+      );
+      const thinking = this.capabilities(info);
+      if (
+        !Array.isArray(info.capabilities) ||
+        !info.capabilities.includes('tools')
+      )
+        return null;
+      const tools = [
+        [
+          'read_light_power',
+          'Read whether the selected light is currently on or off.',
+        ],
+        [
+          'read_light_brightness',
+          'Read the current brightness percentage of the selected light.',
+        ],
+      ].map(([name, description]) => ({
+        type: 'function',
+        function: {
+          name,
+          description,
+          parameters: {
+            type: 'object',
+            properties: {},
+            required: [],
+            additionalProperties: false,
+          },
+        },
+      }));
+      const result = await this.json(
+        await this.request(
+          '/api/chat',
+          {
+            model,
+            stream: false,
+            tools,
+            ...(thinking ? { think: false } : {}),
+            keep_alive: this.config.keepAliveSeconds,
+            options: { temperature: 0, num_predict: 96 },
+            messages: [
+              {
+                role: 'system',
+                content:
+                  'Select exactly one tool for a question about the current power or brightness of one light. For commands, unrelated or uncertain requests reply NONE without calling tools. Never answer the question yourself.',
+              },
+              { role: 'user', content: message },
+            ],
+          },
+          signal,
+        ),
+        signal,
+      );
+      signal.throwIfAborted();
+      const reply = result.message;
+      if (
+        result.done !== true ||
+        result.done_reason !== 'stop' ||
+        !record(reply) ||
+        reply.role !== 'assistant' ||
+        reply.content !== '' ||
+        !Array.isArray(reply.tool_calls) ||
+        reply.tool_calls.length !== 1
+      )
+        return null;
+      const call: unknown = reply.tool_calls[0];
+      if (
+        !record(call) ||
+        ('type' in call && call.type !== 'function') ||
+        !record(call.function) ||
+        !record(call.function.arguments) ||
+        Object.keys(call.function.arguments).length !== 0
+      )
+        return null;
+      switch (call.function.name) {
+        case 'read_light_power':
+          return 'power';
+        case 'read_light_brightness':
+          return 'brightness';
+        default:
+          return null;
+      }
+    } finally {
+      this.active--;
+    }
   }
 
   async *chat(message: string, client: AbortSignal, context?: ChatContext) {

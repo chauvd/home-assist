@@ -24,6 +24,9 @@ if (Test-Path -LiteralPath "$PSScriptRoot/../config/local" -PathType Container) 
 if (Test-Path -LiteralPath "$PSScriptRoot/speech-gpu.local" -PathType Leaf) {
     $apps += ' -f deployment/local/compose.speech-gpu.yaml'
 }
+if (Test-Path -LiteralPath "$PSScriptRoot/../private/compose-haos.env" -PathType Leaf) {
+    $apps += ' -f deployment/local/compose.household.yaml'
+}
 $checks = @("$automation config --quiet", "$apps config --quiet")
 $prepare = @("$apps build --pull --no-cache", "$automation pull")
 

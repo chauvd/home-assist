@@ -1,3 +1,8 @@
+import { BrowserSessions } from '../clients/browser';
+import {
+  LANGUAGE_MODEL,
+  type LanguageModel,
+} from '../inference/language-model';
 import { Settings } from '../configuration/settings';
 import {
   Body,
@@ -20,6 +25,8 @@ import { browserLightIdentity } from '../clients/browser-lights';
 @Controller()
 export class SatelliteController {
   constructor(
+    @Inject(BrowserSessions) private readonly sessions: BrowserSessions,
+    @Inject(LANGUAGE_MODEL) private readonly model: LanguageModel,
     @Inject(Settings) private readonly settings: Settings,
     @Inject(SatelliteService) private readonly satellite: SatelliteService,
   ) {}
@@ -40,17 +47,28 @@ export class SatelliteController {
     if (!identity || !revision || !stillAuthorized)
       throw new ForbiddenException();
     return this.dispatch(body, response, async () => ({
+      selectRead: this.selector(),
       ...identity,
       revision,
       stillAuthorized,
     }));
   }
 
+  private selector() {
+    return this.settings.selectReads
+      ? this.model.selectLightRead?.bind(this.model)
+      : undefined;
+  }
+
   @Get('browser/phrases')
   @Header('Cache-Control', 'no-store')
   @ApiOperation('browserPhrases')
   async phrases(@Req() request: ClientRequest) {
-    await browserLightIdentity(request, AbortSignal.timeout(3000));
+    await browserLightIdentity(
+      request,
+      AbortSignal.timeout(3000),
+      this.sessions,
+    );
     return {
       phrases: this.settings.phrases,
       revision: this.settings.status().revision,
@@ -65,14 +83,18 @@ export class SatelliteController {
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
     return this.dispatch(body, response, async (signal) => {
-      const identity = await browserLightIdentity(request, signal);
+      const identity = await browserLightIdentity(
+        request,
+        signal,
+        this.sessions,
+      );
       const revision = request.headers['x-phrase-revision'];
       if (
         revision !== undefined &&
         revision !== this.settings.status().revision
       )
         throw new ForbiddenException();
-      return identity;
+      return { ...identity, selectRead: this.selector() };
     });
   }
 

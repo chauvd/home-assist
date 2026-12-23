@@ -1,3 +1,4 @@
+import { discoverReads } from './catalog.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { parseDocument } from 'yaml';
 import { record, invalid } from '../home/home';
@@ -28,7 +29,7 @@ function matches(input: unknown) {
   return isDeepStrictEqual(copy, schema);
 }
 
-export function contextState(raw: string, expectedName: string) {
+export function contextState(raw: string, expectedName: string): 'on' | 'off' {
   if (raw.length > 8192 || !expectedName.trim()) return invalid();
   const envelope: unknown = JSON.parse(raw);
   if (
@@ -58,7 +59,11 @@ export function contextState(raw: string, expectedName: string) {
   return light.state;
 }
 
-export function haosRead(approved: string, expectedName: string): ReviewedRead {
+export function haosRead(
+  approved: string,
+  expectedName: string,
+  permit?: (signal: AbortSignal) => Promise<boolean>,
+): ReviewedRead {
   return async (client, entityId, signal) => {
     if (
       !lightId.test(approved) ||
@@ -66,32 +71,29 @@ export function haosRead(approved: string, expectedName: string): ReviewedRead {
       !expectedName.trim()
     )
       return invalid();
-    const options = { signal, timeout: 5000 };
-    const list = await client.listTools({}, options);
-    const candidates = list.tools.filter((tool) => tool.name === name);
-    const tool = candidates[0];
-    if (
-      list.nextCursor !== undefined ||
-      list.tools.length > 64 ||
-      candidates.length !== 1 ||
-      tool.annotations?.readOnlyHint !== true ||
-      tool.outputSchema !== undefined ||
-      !matches(tool.inputSchema)
-    )
-      return invalid();
-    signal.throwIfAborted();
-    const reply = await client.callTool(
-      { name, arguments: { name: approved, domain: 'light' } },
-      options,
+    const catalog = await discoverReads(
+      [
+        {
+          id: 'ha',
+          client,
+          policies: [
+            {
+              name,
+              accepts: matches,
+              arguments: { name: approved, domain: 'light' },
+              decode: (text: string) => ({
+                entityId,
+                state: contextState(text, expectedName),
+              }),
+            },
+          ],
+        },
+      ],
+      signal,
     );
-    const part = reply.content[0];
-    if (
-      reply.isError ||
-      reply.structuredContent !== undefined ||
-      reply.content.length !== 1 ||
-      part?.type !== 'text'
-    )
+    const key = 'ha:' + name;
+    if (!catalog.tools.includes(key) || (permit && !(await permit(signal))))
       return invalid();
-    return { entityId, state: contextState(part.text, expectedName) };
+    return catalog.execute(key);
   };
 }

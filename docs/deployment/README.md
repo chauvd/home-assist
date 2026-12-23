@@ -52,7 +52,7 @@ Run these operations individually as a trusted Docker operator. Check current st
 
 ## Local containers
 
-The API health check uses `GET /api/health` and stays independent of inference, speech and HAOS. To test read-only HAOS access use the [host API procedure](../development/api.md). The Compose deployment does not mount Home Assistant credentials or enable LAN access.
+The API health check uses `GET /api/health` and stays independent of inference, speech and HAOS. To test read-only HAOS access use the [host API procedure](../development/api.md). The base deployment has no Home Assistant credentials or API egress. The [household override](#integrated-household-api) changes both.
 
 Compose includes an unpublished [Ollama service](../infrastructure/README.md#ollama). Check [GPU requirements](#ollama-runtime) before startup. The stack starts without an installed model. For [local chat](../development/README.md#local-chat), configure an installed model before startup.
 
@@ -76,6 +76,29 @@ The automatic [local override](../../compose.override.yaml) mounts only the two 
 If `/api` responds but `/api/docs` returns 404, the running API may still be serving an older build. Shared contracts and TypeScript path mappings are copied into the image. Rebuild just the API with `docker compose up -d --build --no-deps --wait api`. If the settings overlay is active, use the [overlay command](../infrastructure/configuration.md#enable-docker-settings) to preserve it. Run `./scripts/test-compose.ps1` to verify both discovery URLs through the web proxy.
 
 Use `stop` to pause development. Ordinary `down` removes containers and networks but keeps named volumes. Avoid volume removal and pruning. The development volumes include Nx caches and persistent model data.
+
+### Integrated household API
+
+This optional deployment migrates a [provisioned single-light satellite](../development/satellite.md) with a separate reader and writer. It keeps HAOS independently managed. Use the official Home Assistant MCP main URL with read-only Device control and one exposed light. The browser and terminal reach the same API through the loopback web proxy. General chat and speech continue to use private Docker services.
+
+1. Verify the existing grants in `private/satellite.env`. The migration expects a matching approved and writable light, MCP and browser reads enabled, `private/ha.token`, and `reader.key`, `writer.key` and the terminal registry under `private/satellite/`. Browser writes retain their own flag and default to disabled. Protect this directory with local file permissions.
+2. Run `node scripts/prepare-household.mts --select-reads` once to pin the verified LAN address and copy only the selected settings into ignored `private/compose-haos.env`. Omit the flag for deterministic routing. The helper refuses to overwrite existing settings. It does not provision credentials. Check that the address belongs to your HAOS machine before enabling access. Use a DHCP reservation and recheck it after network changes. An outdated address could send the token to the wrong LAN device over HTTP.
+3. With the supporting services already running, recreate just the API and web services using these commands. The standard platform script also detects this file. Its normal Start skips existing containers, so use the targeted command when migrating.
+
+```powershell
+$base = @('compose', '-p', 'home-assist', '-f', 'compose.yaml', '-f', 'compose.override.yaml')
+if (Test-Path -LiteralPath config/local) { $base += @('-f', 'deployment/local/compose.settings.yaml') }
+if (Test-Path -LiteralPath scripts/speech-gpu.local) { $base += @('-f', 'deployment/local/compose.speech-gpu.yaml') }
+docker @base -f deployment/local/compose.household.yaml up -d --build --no-deps --wait api web
+```
+
+4. [Re-pair the browser](../development/README.md#browser-satellite). After operator approval for a read, verify the named light in the browser and terminal. Stop the separate satellite host after verification. Run the terminal with `pnpm satellite:chat` using the configured web port. If the web port is customized, set WEB_PORT in the terminal environment too.
+
+The override mounts the Home Assistant token, reader key, writer key and terminal hash registry read-only. It binds the API to the internal application interface. The API also joins an outbound bridge with general egress. No additional port is published. Inference and speech remain internal. See [ADR-0019](../adr/0019-local-mcp-providers.md).
+
+The generated file is a startup snapshot. Changes to the original satellite environment file do not propagate. Set `ASSISTANT_MCP_SELECTION=false` in the snapshot to disable model selection. Change browser grants there and recreate the API to apply changes. Terminal grants still use the original registry and are checked on each turn. Keep using the platform script for subsequent deployments. Plain Compose recreation without the overrides drops the integration.
+
+For rollback, move the generated file to a protected backup location under `private/`, then run `docker @base up -d --no-deps --wait api web` using the base arguments above. Start the legacy host only if household access is still wanted. Re-pair after replacing the API.
 
 ### Ollama runtime
 

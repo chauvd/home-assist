@@ -9,7 +9,12 @@ export interface ChatContext {
   }[];
 }
 
+export type LightRead = 'power' | 'brightness';
 export interface LanguageModel {
+  selectLightRead?(
+    message: string,
+    signal: AbortSignal,
+  ): Promise<LightRead | null>;
   health(): Promise<InferenceHealth>;
   chat(
     message: string,

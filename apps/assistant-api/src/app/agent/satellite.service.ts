@@ -1,3 +1,4 @@
+import { chooseRead, readSubject, type SelectRead } from './read-selection';
 import { Settings } from '../configuration/settings';
 import {
   ForbiddenException,
@@ -33,6 +34,7 @@ interface Session {
   chat?: string;
 }
 type Identity = {
+  selectRead?: SelectRead;
   id: string;
   scopes: readonly Scope[];
   revision: string;
@@ -174,7 +176,8 @@ export class SatelliteService {
       session.chat = reply.sessionId;
       return { kind: 'chat', text: reply.text };
     }
-    if (intent.kind === 'clarify') return clarify;
+    const selector = identity.selectRead;
+    if (intent.kind === 'clarify' && !selector) return clarify;
     if (!identity.scopes.includes('home.read') || !this.home)
       throw new ForbiddenException();
     const writing = intent.kind === 'power' || intent.kind === 'brightness';
@@ -188,6 +191,56 @@ export class SatelliteService {
       const view = await this.home.lookup(deadline);
       if (!(await identity.stillAuthorized())) throw new ForbiddenException();
       deadline.throwIfAborted();
+      const unresolvedQuestion =
+        (intent.kind === 'level' || intent.kind === 'state') &&
+        intent.target &&
+        intent.target !== 'it' &&
+        !/^(?:the )?dimmer$/.test(intent.target) &&
+        !resolveLight(view.lights, intent.target, previous);
+      if (selector && (intent.kind === 'clarify' || unresolvedQuestion)) {
+        const subject = readSubject(message, view.lights);
+        if (!subject) return clarify;
+        let level: boolean | undefined;
+        let declined = false;
+        try {
+          const reading = await view.state(
+            subject.id,
+            deadline,
+            async (stop) => {
+              const selected = await chooseRead(
+                selector,
+                message,
+                identity.stillAuthorized,
+                stop,
+              );
+              if (!selected) {
+                declined = true;
+                return false;
+              }
+              level = selected === 'brightness';
+              console.info(
+                JSON.stringify({
+                  event: 'satellite.read_selection',
+                  operation: selected,
+                  requestId,
+                }),
+              );
+              return true;
+            },
+          );
+          if (level === undefined) return clarify;
+          deadline.throwIfAborted();
+          if (!(await identity.stillAuthorized()))
+            throw new ForbiddenException();
+          return {
+            kind: 'lights.state',
+            text: subject.name + ' is ' + describe(reading, level) + '.',
+          };
+        } catch (error) {
+          if (declined && !deadline.aborted) return clarify;
+          throw error;
+        }
+      }
       if (intent.kind === 'list') {
         const rows: LightSummary[] = [];
         for (const item of view.lights) {

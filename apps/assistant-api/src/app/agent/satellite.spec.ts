@@ -1,3 +1,4 @@
+import { BrowserSessions } from '../clients/browser';
 import { Settings } from '../configuration/settings';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +12,11 @@ import { grantHousehold, keyName, provision } from '../clients/registry';
 import { configureHttp } from '../http';
 import { HOME_CONFIG } from '../home/home.config';
 import { WRITER, type LightingWriter } from '../home/home';
-import { SATELLITE_LIGHTS, satelliteLights } from '../mcp/satellite-lights';
+import {
+  SATELLITE_LIGHTS,
+  satelliteLights,
+  type SatelliteLights,
+} from '../mcp/satellite-lights';
 import { LANGUAGE_MODEL } from '../inference/language-model';
 import { interpret, resolveLight } from './satellite-intent';
 import { SatelliteService } from './satellite.service';
@@ -23,7 +28,10 @@ const state = vi.fn(
     state: 'off',
   }),
 );
-const lookup = vi.fn(async () => ({ lights: [light], state }));
+const lookup = vi.fn<SatelliteLights['lookup']>(async () => ({
+  lights: [light],
+  state,
+}));
 const execute = vi.fn<LightingWriter['execute']>();
 const chat = vi.fn(async function* () {
   yield 'Turn on the desk light';
@@ -383,6 +391,103 @@ it('rejects browser write configuration without a single scoped light and no sce
   expect(satelliteLights(config, env)).toBeTruthy();
   config.writer.scenes.add('scene.other');
   expect(() => satelliteLights(config, env)).toThrow();
+});
+
+it('does not inherit Compose workstation grants for integrated terminal turns', async () => {
+  const separate = mkdtempSync(join(dir, 'terminal-'));
+  provision(separate, separate, 'ensure');
+  const terminalKey = readFileSync(join(separate, keyName), 'utf8');
+  vi.stubEnv('API_BIND_HOST', 'assistant-ingress');
+  vi.stubEnv('ASSISTANT_TURN_REGISTRY', separate);
+  try {
+    const send = (token: string) => request(randomUUID(), 'List lights', token);
+    expect((await send(key)).status).toBe(401);
+    expect((await send(terminalKey)).status).toBe(403);
+    grantHousehold(separate, 'read');
+    expect((await send(terminalKey)).status).toBe(200);
+    provision(separate, separate, 'revoke');
+    expect((await send(terminalKey)).status).toBe(401);
+  } finally {
+    vi.stubEnv('ASSISTANT_TURN_REGISTRY', undefined);
+    vi.stubEnv('API_BIND_HOST', '127.0.0.1');
+  }
+});
+it('uses the paired session in-process for integrated lights and fails closed after sign-out', async () => {
+  const target = new URL(endpoint);
+  const url = endpoint.replace('/satellite/turns', '/browser/lights');
+  const sessions = api.get(BrowserSessions);
+  const verify = vi.spyOn(sessions, 'valid').mockReturnValue(true);
+  const headers = {
+    origin: target.origin,
+    'sec-fetch-site': 'same-origin',
+    'content-type': 'application/json',
+    cookie: 'assistant_session=' + 'a'.repeat(64),
+  };
+  const post = (message: string) =>
+    fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ message, sessionId: randomUUID() }),
+    });
+  const before = execute.mock.calls.length;
+  vi.stubEnv('API_BIND_HOST', 'assistant-ingress');
+  vi.stubEnv('ASSISTANT_BROWSER_PORT', target.port);
+  vi.stubEnv('ASSISTANT_BROWSER_LIGHTS', 'true');
+  vi.stubEnv('ASSISTANT_BROWSER_LIGHT_WRITES', 'false');
+  try {
+    expect((await post('List lights')).status).toBe(200);
+    expect((await post('Turn on the desk light')).status).toBe(403);
+    verify.mockReturnValue(false);
+    expect((await post('List lights')).status).toBe(401);
+    expect(execute).toHaveBeenCalledTimes(before);
+  } finally {
+    verify.mockRestore();
+    vi.stubEnv('API_BIND_HOST', '127.0.0.1');
+  }
+});
+it('routes natural dimmer questions to household policy rather than open chat', () => {
+  expect(interpret('Is the desk dimmer still lit?')).toEqual({
+    kind: 'clarify',
+  });
+});
+it('uses only a reviewed read for model selection and preserves deterministic shortcuts', async () => {
+  const service = api.get(SatelliteService);
+  const selectRead = vi.fn(async () => 'brightness' as const);
+  const actor = {
+    id: 'synthetic',
+    revision: 'r',
+    scopes: ['home.read'] as const,
+    stillAuthorized: async () => true,
+    selectRead,
+  };
+  const turn = (message: string) =>
+    service.turn(
+      { message, sessionId: randomUUID() },
+      actor,
+      AbortSignal.timeout(3000),
+      randomUUID(),
+    );
+  const writes = execute.mock.calls.length;
+  const checked = vi.fn(
+    async (
+      _id: string,
+      signal: AbortSignal,
+      permit?: (signal: AbortSignal) => Promise<boolean>,
+    ) => {
+      if (!permit || !(await permit(signal))) throw Error();
+      return { state: 'on' as const, brightness: 128 };
+    },
+  );
+  lookup.mockResolvedValueOnce({ lights: [light], state: checked });
+  expect(
+    await turn('What level is the study desk light running at?'),
+  ).toMatchObject({ kind: 'lights.state', text: 'Study Desk is on at 50%.' });
+  expect(await turn('Is the hall light still lit?')).toMatchObject({
+    kind: 'clarify',
+  });
+  expect(await turn('List lights')).toMatchObject({ kind: 'lights.list' });
+  expect(selectRead).toHaveBeenCalledTimes(1);
+  expect(execute).toHaveBeenCalledTimes(writes);
 });
 
 it('expires references and cancels before a delayed lookup can issue a write', async () => {
