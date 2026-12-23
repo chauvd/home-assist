@@ -6,7 +6,9 @@ afterEach(() => vi.useRealTimers());
 it('isolates histories, trims complete pairs, and expires idle sessions', async () => {
   vi.useFakeTimers();
   const sessions = new ChatSessions();
-  const generate = vi.fn(async (_ctx: ChatContext) => 'reply');
+  const generate = vi
+    .fn<(context: ChatContext) => Promise<string>>()
+    .mockResolvedValue('reply');
   const first = await sessions.turn('new', 'first', generate);
   for (let i = 0; i < 6; i++)
     await sessions.turn(first.sessionId, String(i), generate);

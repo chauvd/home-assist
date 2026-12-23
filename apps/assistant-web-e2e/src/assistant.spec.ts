@@ -33,19 +33,21 @@ test('opens a conversation, preserves it in satellite view and clears it', async
   await expect(page.getByText('Hello there')).toBeVisible();
   await page.getByRole('link', { name: 'Satellite' }).click();
   await expect(page.getByText('Hello there')).toBeVisible();
-  if (await page.evaluate(() => document.fullscreenEnabled)) {
-    await page.getByRole('button', { name: 'Enter fullscreen' }).click();
-    await page.getByRole('button', { name: 'Exit fullscreen' }).click();
-    await expect(
-      page.getByRole('button', { name: 'Enter fullscreen' }),
-    ).toBeVisible();
-  }
+
   await page.getByRole('link', { name: 'Leave satellite' }).click();
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Clear conversation' }).click();
   await page.getByRole('link', { name: 'Assistant', exact: true }).click();
   await expect(page.getByText('Hello there')).toHaveCount(0);
 });
+test('enters and exits satellite fullscreen', async ({ page }) => {
+  await page.goto('/satellite');
+  const enter = page.getByRole('button', { name: 'Enter fullscreen' });
+  await enter.click();
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click();
+  await expect(enter).toBeVisible();
+});
+
 test('recovers after loss of connectivity and shows diagnostics', async ({
   page,
 }) => {
