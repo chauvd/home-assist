@@ -25,3 +25,7 @@ Developers provision models before enabling the profile. Clients must convert co
 ## Security and Operational Considerations
 
 No microphone is activated. The API holds bounded audio in memory and returns generic provider errors. Docker log collection is disabled for the speech engines. Cancellation closes the socket, although the engine may finish work already in progress. Never use a transcript as authorization for an action.
+
+## Concurrent satellites
+
+Phase 12 allows two simultaneous requests per provider in each API process. Keep one socket per request, route each result back to its caller and cancel sockets independently. Further simultaneous requests fail busy. This bound does not guarantee parallel inference inside a speech engine.

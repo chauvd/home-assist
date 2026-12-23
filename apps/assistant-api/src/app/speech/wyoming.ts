@@ -95,7 +95,7 @@ export async function* decode(
 
 export abstract class WyomingClient {
   protected abstract readonly capability: 'asr' | 'tts';
-  private active = false;
+  private active = 0;
   private probing = false;
   private readonly shutdown = new AbortController();
   constructor(
@@ -133,7 +133,7 @@ export abstract class WyomingClient {
     receive: (event: WyomingEvent) => T | undefined,
     probe = false,
   ): Promise<T> {
-    if (this.active) throw new SpeechError('busy');
+    if (this.active >= 2) throw new SpeechError('busy');
     const timeout = AbortSignal.timeout(
       typeof this.timeoutMs === 'function' ? this.timeoutMs() : this.timeoutMs,
     );
@@ -141,7 +141,7 @@ export abstract class WyomingClient {
     if (signal.aborted) throw new SpeechError('cancelled');
     const socket = createConnection({ ...this.endpoint, signal });
     if (probe) this.probing = true;
-    else this.active = true;
+    else this.active++;
     try {
       socket.write(request);
       for await (const event of decode(socket, probe)) {
@@ -158,7 +158,7 @@ export abstract class WyomingClient {
     } finally {
       socket.destroy();
       if (probe) this.probing = false;
-      else this.active = false;
+      else this.active--;
     }
   }
 }

@@ -247,13 +247,61 @@ describe('Wyoming providers over loopback', () => {
       new PiperSynthesizer(endpoint, 2000).synthesize('hi', signal),
     ).rejects.toMatchObject({ code: 'invalid_response' });
   });
-  it('rejects a second request and cancels an active socket', async () => {
+  it('keeps two simultaneous transcripts and synthesized waveforms on their own sockets', async () => {
+    const other = Buffer.alloc(6400, 20);
+    const asr = await service((socket) => {
+      async function reply() {
+        for await (const event of decode(socket)) {
+          if (event.type === 'audio-chunk') {
+            socket.end(
+              encode('transcript', {
+                text: event.payload[0] === 10 ? 'Study' : 'Hall',
+              }),
+            );
+            return;
+          }
+        }
+      }
+      void reply().catch(() => socket.destroy());
+    });
+    const tts = await service((socket) => {
+      socket.once('data', (data) => {
+        const bytes = data.includes('Study') ? pcm : other;
+        socket.end(
+          Buffer.concat([
+            encode('audio-start', inputFormat),
+            encode('audio-chunk', inputFormat, bytes),
+            encode('audio-stop'),
+          ]),
+        );
+      });
+    });
+    const recognize = new WhisperRecognizer(asr, 2000),
+      synth = new PiperSynthesizer(tts, 2000);
+    const replies = await Promise.all(
+      [pcm, other].map(async (bytes) => {
+        const text = await recognize.transcribe(
+          writeWave(bytes, 16000),
+          signal,
+        );
+        return [text, readWave(await synth.synthesize(text, signal))];
+      }),
+    );
+    expect(replies).toEqual([
+      ['Study', pcm],
+      ['Hall', other],
+    ]);
+  });
+  it('rejects a third request and cancels active sockets', async () => {
     const abort = new AbortController();
     const endpoint = await service((socket) =>
       socket.once('data', () => abort.abort()),
     );
     const provider = new WhisperRecognizer(endpoint, 2000);
-    const pending = provider.transcribe(wav, abort.signal);
+    const pending = Promise.all([
+      provider.transcribe(wav, abort.signal),
+      provider.transcribe(wav, abort.signal),
+    ]);
     await expect(provider.transcribe(wav, signal)).rejects.toMatchObject({
       code: 'busy',
     });
