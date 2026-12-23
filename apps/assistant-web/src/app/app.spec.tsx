@@ -409,6 +409,9 @@ describe('browser assistant', () => {
       ([url]) => url === '/api/browser/lights',
     );
     expect(turns).toHaveLength(1);
+    const headers = new Headers(turns[0][1]?.headers);
+    expect(headers.get('x-voice-turn')).toBe('1');
+    expect(headers.get('x-turn-id')).toMatch(/^[a-f0-9-]{36}$/);
     expect(JSON.parse(String(turns[0][1]?.body)).message).toBe(
       'Turn on the desk light.',
     );
@@ -463,6 +466,7 @@ describe('browser assistant', () => {
     expect(
       await screen.findByText(/outside the configured language/),
     ).toBeTruthy();
+    expect(screen.queryByLabelText('Preparing reply')).toBeNull();
     expect(
       request.mock.calls.some(([url]) =>
         [
@@ -472,6 +476,116 @@ describe('browser assistant', () => {
         ].includes(String(url)),
       ),
     ).toBe(false);
+  });
+  it('does not retry a disconnected or duplicate browser write', async () => {
+    request
+      .mockRejectedValueOnce(Error('lost connection'))
+      .mockResolvedValueOnce(new Response(null, { status: 409 }));
+    const id = crypto.randomUUID(),
+      session = crypto.randomUUID();
+    const send = () =>
+      lightTurn(
+        'Turn on the desk light',
+        session,
+        new AbortController().signal,
+        true,
+        undefined,
+        id,
+      );
+    await expect(send()).rejects.toThrow(/outcome unknown/);
+    expect(request).toHaveBeenCalledTimes(1);
+    await expect(send()).rejects.toThrow(/Duplicate request ignored/);
+    expect(request).toHaveBeenCalledTimes(2);
+    for (const [, init] of request.mock.calls)
+      expect(new Headers(init?.headers).get('x-turn-id')).toBe(id);
+  });
+  it.each(['ready', 'failed', 'muted'])(
+    'reveals a complete reply when speech is %s',
+    async (mode) => {
+      localStorage.setItem('microphoneMuted', 'yes');
+      if (mode === 'muted') localStorage.setItem('spokenReplies', 'off');
+      let finish: (value: Response) => void = () => undefined;
+      const synthesis = new Promise<Response>((resolve) => {
+        finish = resolve;
+      });
+      const start = vi.fn();
+      vi.stubGlobal(
+        'AudioContext',
+        class {
+          destination = {};
+          resume = vi.fn().mockResolvedValue(undefined);
+          close = vi.fn().mockResolvedValue(undefined);
+          async decodeAudioData() {
+            return { duration: 1, numberOfChannels: 1 };
+          }
+          createBufferSource() {
+            return { connect: vi.fn(), start };
+          }
+        },
+      );
+      request.mockImplementation(async (url) => {
+        if (url === '/api/browser/session')
+          return Response.json({ status: 'paired', speech: true });
+        if (url === '/api/inference/chat')
+          return new Response(
+            '{"type":"delta","text":"Finished answer"}\n{"type":"done"}\n',
+            { headers: { 'Content-Type': 'application/x-ndjson' } },
+          );
+        if (url === '/api/speech/synthesize') return synthesis;
+        return Response.json(status);
+      });
+      view('/assistant');
+      await screen.findByLabelText('Resume listening');
+      fireEvent.change(screen.getByLabelText('Message'), {
+        target: { value: 'hello' },
+      });
+      fireEvent.click(screen.getByLabelText('Send message'));
+      const called = () =>
+        request.mock.calls.some(([url]) => url === '/api/speech/synthesize');
+      if (mode !== 'muted') {
+        await waitFor(() => expect(called()).toBe(true));
+        expect(screen.queryByText('Finished answer')).toBeNull();
+        expect(screen.getByLabelText('Preparing reply')).toBeTruthy();
+        finish(
+          mode === 'ready'
+            ? new Response(new ArrayBuffer(46), {
+                headers: {
+                  'content-length': '46',
+                  'content-type': 'audio/wav',
+                },
+              })
+            : new Response(null, { status: 503 }),
+        );
+      }
+      expect(await screen.findByText('Finished answer')).toBeTruthy();
+      expect(screen.queryByLabelText('Preparing reply')).toBeNull();
+      expect(screen.queryByText('Read aloud')).toBeNull();
+      expect(called()).toBe(mode !== 'muted');
+      expect(start).toHaveBeenCalledTimes(mode === 'ready' ? 1 : 0);
+    },
+  );
+  it('waits for the visible transcript before showing reply dots', async () => {
+    const activate = mockWakeTurn();
+    let complete: (value: Response) => void = () => undefined;
+    request.mockImplementation(async (url) => {
+      if (url === '/api/browser/session')
+        return Response.json({ speech: true });
+      if (url === '/api/speech/transcribe')
+        return new Promise((resolve) => {
+          complete = resolve;
+        });
+      if (url === '/api/browser/lights') return new Promise(() => undefined);
+      return Response.json(status);
+    });
+    view('/satellite');
+    await activate();
+    await screen.findByText('Cancel');
+    expect(screen.queryByLabelText('Preparing reply')).toBeNull();
+    complete(Response.json({ text: 'List lights' }));
+    const dots = await screen.findByLabelText('Preparing reply');
+    expect(
+      dots.closest('article')?.contains(screen.getByText('List lights')),
+    ).toBe(true);
   });
   it('discards late transcripts after cancellation', async () => {
     const activate = mockWakeTurn();
@@ -487,7 +601,9 @@ describe('browser assistant', () => {
     });
     view('/assistant');
     await activate();
-    await screen.findByText('Transcribing');
+    await screen.findByText('Cancel');
+    expect(screen.queryByLabelText('Preparing reply')).toBeNull();
+    expect(screen.queryByText('Transcribing')).toBeNull();
     fireEvent.click(screen.getByText('Cancel'));
     complete(Response.json({ text: 'Turn it on' }));
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -499,6 +615,43 @@ describe('browser assistant', () => {
     ).toBe(false);
   });
 
+  it('sends the light summary to speech and displays only the visualization', async () => {
+    localStorage.setItem('microphoneMuted', 'yes');
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        resume = vi.fn().mockResolvedValue(undefined);
+        close = vi.fn().mockResolvedValue(undefined);
+      },
+    );
+    const text = 'Desk is on at 50%.';
+    request.mockImplementation(async (url) => {
+      if (url === '/api/browser/session')
+        return Response.json({ status: 'paired', speech: true });
+      if (url === '/api/browser/lights')
+        return Response.json({
+          kind: 'lights.list',
+          text,
+          lights: [{ name: 'Desk', state: 'on', percent: 50 }],
+        });
+      if (url === '/api/speech/synthesize')
+        return new Response(null, { status: 503 });
+      return Response.json(status);
+    });
+    view('/assistant');
+    await screen.findByLabelText('Resume listening');
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'Show all lights' },
+    });
+    fireEvent.click(screen.getByLabelText('Send message'));
+    expect(await screen.findByText('Desk')).toBeTruthy();
+    expect(screen.getByText('50%')).toBeTruthy();
+    expect(screen.queryByText(text)).toBeNull();
+    expect(request).toHaveBeenCalledWith(
+      '/api/speech/synthesize',
+      expect.objectContaining({ body: JSON.stringify({ text }) }),
+    );
+  });
   it('displays and filters 60 readings locally without sending another turn', async () => {
     const lights = Array.from({ length: 60 }, (_, i) => ({
       name: 'Dimmer ' + (i + 1),
@@ -507,7 +660,11 @@ describe('browser assistant', () => {
     request.mockImplementation(async (url) =>
       Response.json(
         url === '/api/browser/lights'
-          ? { kind: 'lights.list', lights, text: 'fallback' }
+          ? {
+              kind: 'lights.list',
+              lights,
+              text: '30 of your 60 lights are on.',
+            }
           : status,
       ),
     );
@@ -517,7 +674,7 @@ describe('browser assistant', () => {
     });
     fireEvent.click(screen.getByLabelText('Send message'));
     expect(await screen.findByText('Dimmer 1')).toBeTruthy();
-    expect(screen.queryByText('fallback')).toBeNull();
+    expect(screen.queryByText('30 of your 60 lights are on.')).toBeNull();
     expect(screen.getAllByText('50%')).toHaveLength(30);
     expect(screen.getByText('Dimmer 60')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Find a light'), {
@@ -681,7 +838,8 @@ describe('browser assistant', () => {
       target: { value: 'hello' },
     });
     fireEvent.click(screen.getByLabelText('Send message'));
-    expect(await screen.findByText('Partial reply')).toBeTruthy();
+    await screen.findByLabelText('Preparing reply');
+    expect(screen.queryByText('Partial reply')).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('link', { name: 'Assistant' }));
     fireEvent.click(screen.getByText('Stop'));

@@ -181,17 +181,31 @@ function Services({
   );
 }
 
+function PendingReply() {
+  return (
+    <div className="answer">
+      <Icon name="wave" />
+      <span className="thinking" role="status" aria-label="Preparing reply">
+        <span />
+        <span />
+        <span />
+      </span>
+    </div>
+  );
+}
+
 function Composer({
   microphone,
-  locked = false,
+  cancelVoice,
   chat,
   onSend,
 }: {
   chat: Conversation;
-  locked?: boolean;
+  cancelVoice?: () => void;
   microphone?: ReactNode;
   onSend: () => void;
 }) {
+  const locked = !!cancelVoice;
   return (
     <form
       className="composer"
@@ -213,7 +227,16 @@ function Composer({
         maxLength={4096}
         onChange={(e) => chat.setDraft(e.target.value)}
       />
-      {chat.busy ? (
+      {cancelVoice ? (
+        <button
+          key="cancel"
+          type="button"
+          className="stop"
+          onClick={cancelVoice}
+        >
+          Cancel
+        </button>
+      ) : chat.busy ? (
         <button key="stop" type="button" className="stop" onClick={chat.stop}>
           Stop
         </button>
@@ -261,13 +284,14 @@ function Thread({
   satellite?: boolean;
   devices: Devices;
 }) {
-  const [locked, setLocked] = useState(false);
-  const voice = useVoice({ chat, devices, lock: setLocked });
+  const voice = useVoice({ chat, devices });
+  const locked = !!voice.cancel;
+  const pending = chat.busy || voice.preparing;
   const transcript = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = transcript.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [chat.turns]);
+  }, [chat.turns, pending]);
   return (
     <section className={'thread ' + (satellite ? '' : 'card')}>
       <header>
@@ -294,7 +318,7 @@ function Thread({
         className="messages"
         role="log"
         aria-label="Conversation"
-        aria-busy={chat.busy}
+        aria-busy={!!pending}
       >
         {!chat.turns.length && (
           <div className="empty">
@@ -314,35 +338,38 @@ function Thread({
               )}
               {turn.message}
             </div>
-            <div className={turn.lights ? 'answer lightAnswer' : 'answer'}>
-              <Icon name="wave" />
-              <div>
-                {turn.lights ? <LightList lights={turn.lights} /> : turn.reply}
-                {chat.busy && index === chat.turns.length - 1 && (
-                  <span className="thinking">
-                    {turn.reply ? ' ▍' : 'Thinking…'}
-                  </span>
-                )}
-                {turn.notice && (
-                  <div role="alert" className="notice">
-                    {turn.notice}{' '}
-                    <button
-                      className="plain"
-                      disabled={chat.busy}
-                      onClick={() => chat.setDraft(turn.message)}
-                    >
-                      Use message again
-                    </button>
-                  </div>
-                )}
+            {pending && index === chat.turns.length - 1 ? (
+              <PendingReply />
+            ) : (
+              <div className={turn.lights ? 'answer lightAnswer' : 'answer'}>
+                <Icon name="wave" />
+                <div>
+                  {turn.lights ? (
+                    <LightList lights={turn.lights} />
+                  ) : (
+                    turn.reply
+                  )}
+                  {turn.notice && (
+                    <div role="alert" className="notice">
+                      {turn.notice}{' '}
+                      <button
+                        className="plain"
+                        disabled={chat.busy}
+                        onClick={() => chat.setDraft(turn.message)}
+                      >
+                        Use message again
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </article>
         ))}
       </div>
       <Composer
         microphone={voice.microphone}
-        locked={locked}
+        cancelVoice={voice.cancel}
         chat={chat}
         onSend={() => undefined}
       />

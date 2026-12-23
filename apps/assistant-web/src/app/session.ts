@@ -50,6 +50,7 @@ interface Turn {
   transcript?: string;
   id: string;
   lights?: LightSummary[];
+  household?: boolean;
   message: string;
   reply: string;
   notice?: string;
@@ -90,11 +91,14 @@ export function useConversation() {
           control.signal,
           writing,
           revision,
+          turn.id,
+          transcript !== undefined,
         );
         setTurns([
           ...earlier,
           {
             ...turn,
+            household: true,
             ...(typeof result === 'string' ? { reply: result } : result),
           },
         ]);
@@ -106,9 +110,9 @@ export function useConversation() {
         AbortSignal.any([control.signal, AbortSignal.timeout(305000)]),
         (text) => {
           reply = text;
-          setTurns([...earlier, { ...turn, reply }]);
         },
       );
+      setTurns([...earlier, { ...turn, reply }]);
     } catch (error) {
       lightSession.current = null;
       const notice = control.signal.aborted

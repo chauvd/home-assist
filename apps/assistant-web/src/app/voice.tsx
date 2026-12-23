@@ -137,11 +137,9 @@ async function playReply(
 export function useVoice({
   chat,
   devices,
-  lock,
 }: {
   chat: Conversation;
   devices: Devices;
-  lock: (active: boolean) => void;
 }) {
   const [handsFree, setHandsFree] = useState(
     () => localStorage.getItem('microphoneMuted') !== 'yes',
@@ -159,7 +157,9 @@ export function useVoice({
   useEffect(() => {
     if (!sound && status && status !== 'Transcribing') active.current?.abort();
   }, [sound, status]);
-  const handled = useRef(chat.turns.at(-1)?.id);
+  const [handled, setHandled] = useState(
+    chat.busy ? undefined : chat.turns.at(-1)?.id,
+  );
   useEffect(() => {
     const controller = new AbortController();
     void fetch('/api/browser/session', {
@@ -215,7 +215,6 @@ export function useVoice({
       if (active.current !== control) return;
       active.current = null;
 
-      lock(false);
       setStatus('');
     };
     const timer = setTimeout(
@@ -234,11 +233,14 @@ export function useVoice({
       { once: true },
     );
     setNote('');
-    lock(true);
     try {
       if (mode === 'play') {
-        setStatus(reply.length >= 250 ? 'Summarizing' : 'Preparing audio');
-        const text = await spokenText(reply, signal);
+        setStatus(
+          !last?.household && reply.length >= 250
+            ? 'Summarizing'
+            : 'Preparing audio',
+        );
+        const text = last?.household ? reply : await spokenText(reply, signal);
         signal.throwIfAborted();
         setStatus('Preparing audio');
         await playReply(text, devices.selected.audiooutput, signal, () =>
@@ -279,11 +281,12 @@ export function useVoice({
       end();
     }
   }
+  const play = useEffectEvent(() => void run('play'));
   useEffect(() => {
-    if (chat.busy || !last || handled.current === last.id) return;
-    handled.current = last.id;
-    if (enabled && sound && reply && !document.hidden) void run('play');
-  });
+    if (chat.busy || !last || handled === last.id) return;
+    setHandled(last.id);
+    if (enabled && sound && reply && !document.hidden) play();
+  }, [chat.busy, last, handled, enabled, sound, reply]);
   const submitWake = useEffectEvent((audio: ArrayBuffer) => {
     if (!chat.draft && !document.hidden && handsFree) void run(audio);
     else new Uint8Array(audio).fill(0);
@@ -345,6 +348,12 @@ export function useVoice({
   const microphone = microphoneStatus(handsFree, canListen, phase, micError);
   const action = handsFree ? 'Stop listening' : 'Resume listening';
   return {
+    preparing:
+      !!sound &&
+      (status === 'Summarizing' ||
+        status === 'Preparing audio' ||
+        (!!reply && handled !== last?.id && visible)),
+    cancel: status ? () => active.current?.abort() : undefined,
     microphone: (
       <button
         type="button"
@@ -370,28 +379,6 @@ export function useVoice({
     ),
     controls: (
       <div className="voiceBar">
-        {status ? (
-          <>
-            <span role="status">{status}</span>
-            <button onClick={() => active.current?.abort()}>Cancel</button>
-          </>
-        ) : (
-          sound &&
-          reply && (
-            <button
-              title={
-                chat.busy
-                  ? 'Waiting for the reply'
-                  : 'Read the latest reply aloud'
-              }
-              disabled={chat.busy}
-              onClick={() => void run('play')}
-            >
-              <Icon name="speaker" size={17} />
-              Read aloud
-            </button>
-          )
-        )}
         <div className="wakeHint">
           <span id="mic-status" role="status" className="micStatus">
             {microphone.description}

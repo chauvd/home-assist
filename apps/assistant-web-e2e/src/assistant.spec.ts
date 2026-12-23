@@ -216,6 +216,9 @@ test('mobile navigation uses the menu and supports keyboard dismissal', async ({
 test('requires a one-time code and returns to pairing after logout', async ({
   page,
 }) => {
+  await page.route('**/api/browser/auth', (route) =>
+    route.fulfill({ json: { mode: 'local' } }),
+  );
   let paired = false;
   await page.route('**/api/health/dependencies', (route) =>
     paired ? route.fallback() : route.fulfill({ status: 401 }),
@@ -241,4 +244,41 @@ test('requires a one-time code and returns to pairing after logout', async ({
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(code).toBeVisible();
   expect(paired).toBe(false);
+});
+
+test('offers Home Assistant login without asking for a credential', async ({
+  page,
+}) => {
+  await page.route('**/api/health/dependencies', (r) =>
+    r.fulfill({ status: 401 }),
+  );
+  await page.route('**/api/browser/auth', (r) =>
+    r.fulfill({ json: { mode: 'home-assistant' } }),
+  );
+  await page.route('**/api/browser/login', (r) =>
+    r.fulfill({
+      json: { url: 'http://127.0.0.1:9812/auth/authorize?state=test' },
+    }),
+  );
+  await page.route('http://127.0.0.1:9812/auth/authorize**', (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: '<h1>Simulated Home Assistant</h1>',
+    }),
+  );
+  await page.goto('/satellite?satellite=office');
+  await expect(page.getByText('One-time code')).toHaveCount(0);
+  await page.getByLabel('Enable local voice for this session').check();
+  const sent = page.waitForRequest('**/api/browser/login');
+  await page
+    .getByRole('button', { name: 'Continue with Home Assistant' })
+    .click();
+  expect((await sent).postDataJSON()).toEqual({
+    id: 'office',
+    satellite: true,
+    speech: true,
+  });
+  await expect(
+    page.getByRole('heading', { name: 'Simulated Home Assistant' }),
+  ).toBeVisible();
 });

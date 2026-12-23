@@ -147,6 +147,8 @@ export async function lightTurn(
   signal: AbortSignal,
   writing = writes(interpret(message)),
   revision?: string,
+  turnId: string = crypto.randomUUID(),
+  voice = false,
 ) {
   const unavailable = writing
     ? 'Command outcome unknown. Check the light before trying again.'
@@ -155,6 +157,8 @@ export async function lightTurn(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      'X-Turn-Id': turnId,
+      ...(voice ? { 'X-Voice-Turn': '1' } : {}),
       ...(revision ? { 'X-Phrase-Revision': revision } : {}),
     },
     body: JSON.stringify({ message, sessionId }),
@@ -166,6 +170,10 @@ export async function lightTurn(
     window.dispatchEvent(new Event('assistant:unpaired'));
     throw new ChatFailure('Pair this browser to use lights.');
   }
+  if (response.status === 409)
+    throw new ChatFailure(
+      'Duplicate request ignored. Check the light before trying again.',
+    );
   if (response.status === 403)
     throw new ChatFailure(
       'Permission denied. Check the browser grant and approved light.',
