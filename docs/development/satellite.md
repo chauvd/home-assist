@@ -1,5 +1,7 @@
 # Interactive workstation satellite
 
+For Home Assistant authentication, start with [browser sign-in](#browser-sign-in) or [Docker terminal](#docker-terminal). The earlier workstation, code pairing and registry instructions apply to standalone mode only.
+
 For a single Docker API follow the [integrated setup](../deployment/README.md#integrated-household-api). With `private/compose-haos.env` present, the terminal uses the loopback web proxy and its original satellite key. Do not start a separate host API in this mode. The sections below describe provisioning and the legacy split deployment.
 
 Run from the repository root. No browser or microphone is required. The host API runs on loopback port 3100. Its credentials and grants are independent of Compose. Keep the ignored `private/` directory accessible only to the operator. Keep secrets out of terminal arguments and source control.
@@ -40,7 +42,7 @@ In a second terminal, start the client.
 pnpm satellite:chat
 ```
 
-Try `List lights`, `List all lights`, `Show all dimmers` or `Please show me my lights`, then `Is it on?`. The terminal prints one row per light, sorted by friendly name, with power and available brightness. The browser shows power badges and brightness bars. Multi-light results have local name search, power filtering and a scrollable list that fits the screen. Ask again for fresh readings. The live MCP grant still covers one light. Larger lists are simulated in tests. Ask `Get dimmer percentage`, `How bright is the desk light?` or `What percentage is it set to?` after selecting a light. Power must agree between REST and filtered MCP. Brightness comes from the REST snapshot, rounded to the nearest percent. An off light reports off even if a previous level is stored. These questions require only read access. Try `Is the desk light on?` with your configured alias. After `/reset`, asking `Is it on?` requires clarification. Use Ctrl+C to cancel an active turn and `/exit` to leave. Stop the host with Ctrl+C.
+Try `List lights`, `List all lights`, `Show all dimmers` or `Please show me my lights`, then `Is it on?`. The terminal and browser share a short summary. For one light it gives power and available brightness. Groups get a count. The browser speaks the summary and displays only the visualization with individual power badges and brightness bars sorted by friendly name. Multi-light results have local name search, power filtering and a scrollable list that fits the screen. Ask again for fresh readings. The live MCP grant still covers one light. Larger lists are simulated in tests. Ask `Get dimmer percentage`, `How bright is the desk light?` or `What percentage is it set to?` after selecting a light. Power must agree between REST and filtered MCP. Brightness comes from the REST snapshot, rounded to the nearest percent. An off light reports off even if a previous level is stored. These questions require only read access. Try `Is the desk light on?` with your configured alias. After `/reset`, asking `Is it on?` requires clarification. Use Ctrl+C to cancel an active turn and `/exit` to leave. Stop the host with Ctrl+C.
 
 The client automatically uses the host key when provisioned. To use another workstation key set `ASSISTANT_SATELLITE_KEY_FILE` and set `PORT` to the intended API port in the client shell. Confirm the API owns that port before connecting. Never point the terminal at a Home Assistant token.
 
@@ -87,3 +89,38 @@ To restore read-only access, run `pnpm satellite:host read` for the terminal and
 For authorized simulations, try `Turn it on` and `Dim it to 50 percent`. After sending a command once, the host reads Home Assistant immediately and checks again every 250 ms for up to five seconds by default, within the ten-second action deadline. Brightness may differ by two units on the 0–255 scale. See [verification settings](../infrastructure/configuration.md). Both clients show the last valid reading when verification fails, if available. A verified reply confirms Home Assistant reported the requested state after acknowledging the command. It cannot prove the light physically changed. If the result is uncertain, check Home Assistant before issuing any further command. No MCP writes are supported. For rollback, revoke the host identity, stop the host and remove the satellite settings. Compose and manual controls remain independent.
 
 For 401 check the key and revocation status. For 403 check both the workstation grant and backend configuration. For unknown state check exposure, exact names, token validity and [MCP discovery](mcp.md#11-inspect-the-catalog-over-the-trusted-home-lan). General chat uses the configured local model and never executes model responses as commands.
+
+## Browser sign-in
+
+Use the [integrated household API](../deployment/README.md#integrated-household-api). No new Home Assistant account is needed for an existing user. For a shared speaker prefer a dedicated non-administrator account. Anyone near a listening browser can issue commands under its signed-in user.
+
+1. Copy [the template](../../config/satellites.example.json) to the ignored `private/satellites.json`. Replace the example user ID with the 32-character Home Assistant user ID from Home Assistant. The ID identifies the account and is distinct from the display name, person entity or token.
+2. Use only `id`, `userId` and `control` for browser profiles. The ID must start with a lowercase letter and contain at most 48 lowercase letters, digits or hyphens. Up to 32 profiles are supported. Omitted or false `control` allows reads only. Enabling control still requires the API writer allowlist and browser write grant. All profiles share the API inventory, currently limited to one approved light. Remove obsolete `devices`, `area` and `speech` fields before activation. The API rejects them to prevent silent permission changes.
+3. Follow [activation](../deployment/README.md#home-assistant-satellite-sign-in). Visit [Satellite](http://127.0.0.1:4200/satellite) and select **Continue with Home Assistant**. With multiple browser profiles for one user, bookmark a specific profile such as [office](http://127.0.0.1:4200/satellite?satellite=office). The API verifies the account before accepting the selection. Without a selector exactly one browser assignment must match. Sign out to change profiles. Separate browser profiles isolate simultaneous clients.
+4. Select **Enable local voice for this session** if desired. Try **List lights**. Home Assistant manages devices and areas. There is no per-satellite room filter.
+
+Only Home Assistant receives your password. The API holds OAuth tokens in memory. The browser receives an HttpOnly session for eight hours or until API restart. Sign out in Settings to end the session and request remote revocation. To revoke a lost browser, delete its refresh token under your Home Assistant profile security settings. Subsequent protected requests must reauthenticate. If Home Assistant is offline, authenticated operations fail closed. Existing independent HA automations remain available.
+
+## Docker terminal
+
+Use this optional CLI for a separate, non-browser satellite on the workstation. It shares the web container's network namespace on loopback and publishes no ports. It does not capture audio. The browser alone needs no long-lived token.
+
+1. Generate a separate long-lived access token under the intended user's Home Assistant profile, then save it in `private/satellite.token` with access limited to the operator and container user. Do not use the household integration token. Never paste a token into a URL, chat or a shell argument.
+2. Compute its fingerprint locally. The helper prints only the digest and makes no network requests.
+
+```powershell
+$env:ASSISTANT_HA_TOKEN_FILE = (Resolve-Path private/satellite.token).Path
+node scripts/satellite-chat.mjs --fingerprint
+Remove-Item Env:ASSISTANT_HA_TOKEN_FILE
+```
+
+3. Add a second entry to `satellites` with a different ID, its owner and control flag. Add `tokenSha256` with that digest. This binds one credential to one satellite even when the same user owns several. Token entries cannot sign in through browser OAuth.
+4. Activate the configuration as above, then run from the repository root while web is running.
+
+```powershell
+docker compose -f compose.yaml -f deployment/local/compose.satellite.yaml run --rm --build --no-deps satellite
+```
+
+Use `/exit` to leave. For rotation, delete the old token in Home Assistant, replace the local file, update the digest, apply the assignments and recreate the client. Revoking the token blocks its next authenticated operation even if the file remains.
+
+Future tablet and headless deployments require a separate transport decision. Keep this configuration on loopback. One listening browser per room reduces echo. Duplicate suppression covers identical resolved voice writes, not all possible interpretations of the same sound.

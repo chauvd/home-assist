@@ -50,6 +50,8 @@ Follow the [MCP walkthrough](mcp.md) to create, discover and call a simulated li
 
 ## Browser satellite
 
+For [Home Assistant sign-in](satellite.md#browser-sign-in), use **Continue with Home Assistant**. The one-time code instructions below apply only to standalone mode.
+
 For “List lights” and “Is it on?”, enable the [paired browser integration](satellite.md#paired-browser-satellite) on the workstation. [Power and brightness](satellite.md#power-and-brightness) require separate authorization. Use the [integrated household API](../deployment/README.md#integrated-household-api) for one Docker deployment. Only the legacy split configuration needs a separate host API.
 
 Open [Overview](http://127.0.0.1:4200/). Run `docker compose exec api node scripts/pair-browser.mjs` from a private terminal and paste the one-time code into the pairing screen within five minutes. For a host-run API, use `node scripts/pair-browser.mjs` under the API user. Keep codes out of logs and transcripts. The browser receives an HttpOnly cookie valid for eight hours or until API restart. Use **Settings > Sign out** to end the session. Re-pair after expiry.
@@ -58,8 +60,8 @@ For voice, select **Enable local voice for this session** when pairing. If alrea
 
 1. Allow microphone access. When ready, say **Hey Jarvis** and wait for the short rising chime before speaking. When muted, watch for the violet microphone instead.
 2. Speak once and pause for two seconds. Speaking again resets the timer. After sustained sound, the browser stops the microphone on silence and sends the recording to local Whisper. A valid transcript is submitted immediately. Try “List all lights”. A recognition error can operate enabled lights. **Stop listening** discards a pending recording. Continuous noise or silence times out at 30 seconds. Stopping after submission cannot undo a command.
-3. The top-right speaker button toggles all app sounds, including both listening chimes, automatic replies, **Read aloud** and the speaker test. Sound starts enabled. The browser remembers this choice across reloads and honors a previous spoken-replies opt-out as mute. Muting does not stop the microphone.
-4. Replies shorter than 250 characters go directly to Piper. Longer replies use the local model to create a spoken summary. The full reply stays in chat. If summarization or playback fails, read the text in chat. **Cancel** stops playback.
+3. The top-right speaker button toggles all app sounds, including both listening chimes, automatic replies and the speaker test. Sound starts enabled. The browser remembers this choice across reloads and honors a previous spoken-replies opt-out as mute. Muting does not stop the microphone.
+4. The API prepares a short summary for lighting results. For light lists, chat shows the cards alone and Piper reads the summary. For general chat, replies shorter than 250 characters go directly to Piper. Longer replies use the local model to create a spoken summary. A three-dot bubble appears below the submitted message during response generation and speech preparation. Voice requests show the bubble only once the transcript is visible. The full reply appears when playback begins or as soon as it is complete if sound or voice is disabled. If summarization or playback fails, read the text in chat. **Cancel** stops playback.
 
 **Stop listening** cancels pending capture or transcription and blocks listening until you select **Resume listening**. This local browser preference leaves spoken replies and explicit device tests available. A disconnected or muted input discards an unfinished recording.
 

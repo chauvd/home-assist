@@ -97,7 +97,7 @@ See the [local chat workflow](../development/README.md#local-chat). Keep these d
 
 Set `WHISPER_LANGUAGE` to a lowercase language code such as `en` or `fr`. Automatic detection is disabled. Recreate both `api` and `whisper` after changing it. For the optional host API, use the same value in `private/satellite.env` and restart the host. The model and voice must support the language. This setting does not translate the UI, lighting grammar or deterministic tool replies.
 
-Compose connects to `whisper:10300` and `piper:10200`. Host processes default to loopback on those ports and require separate local engines. Use the Docker API for the isolated deployment. The API accepts one active request per engine per process. A disconnect closes the corresponding TCP socket. The engines use built-in image health checks. The [synthetic test](../development/README.md#local-speech) checks actual processing separately.
+Compose connects to `whisper:10300` and `piper:10200`. Host processes default to loopback on those ports and require separate local engines. Use the Docker API for the isolated deployment. The API accepts two active requests per engine per process on isolated sockets. Further concurrent requests return busy. A disconnect closes the corresponding TCP socket. The engines use built-in image health checks. The [synthetic test](../development/README.md#local-speech) checks actual processing separately.
 
 For English-only GPU recognition, set `WHISPER_MODEL=medium.en` and `WHISPER_LANGUAGE=en` in the ignored root `.env`. Provision that model before offline startup. Select a multilingual model when changing languages.
 

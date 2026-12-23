@@ -106,16 +106,16 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                                                    |
-| -------------------------- | -------------------------------------------------------- |
-| Current phase              | Phase 11 — Dedicated device deployment and audio quality |
-| Current milestone          | M5 — Hands-free dedicated speaker                        |
-| Overall status             | In Progress                                              |
-| Development environment    | Windows / Docker Desktop                                 |
-| Production target          | Linux home lab                                           |
-| Initial device integration | Leviton                                                  |
-| Initial satellite          | Paired workstation browser                               |
-| Last reviewed              | 2026-12-22                                               |
+| Attribute                  | Value                                                   |
+| -------------------------- | ------------------------------------------------------- |
+| Current phase              | Phase 13 — Conversation history, preferences and memory |
+| Current milestone          | M6 — Room-aware satellites and memory                   |
+| Overall status             | In Progress                                             |
+| Development environment    | Windows / Docker Desktop                                |
+| Production target          | Linux home lab                                          |
+| Initial device integration | Leviton                                                 |
+| Initial satellite          | Paired workstation browser                              |
+| Last reviewed              | 2026-12-23                                              |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
@@ -128,8 +128,8 @@ See the [local development guide](README.md) for setup and validation. Unchecked
 | M2        | Local AI and speech infrastructure     | 4–5             | Complete    |
 | M3        | Secure conversational agent            | 6–7             | Complete    |
 | M4        | Voice-controlled lighting MVP          | 8–9             | Complete    |
-| M5        | Hands-free dedicated speaker           | 9.1–11          | In Progress |
-| M6        | Room-aware satellites and memory       | 12–13           | Not Started |
+| M5        | Hands-free Docker browser satellite    | 9.1–11          | Complete    |
+| M6        | Room-aware satellites and memory       | 12–13           | In Progress |
 | M7        | Private datasets and model development | 14–15           | Not Started |
 | M8        | Optional local vision                  | 16              | Not Started |
 | M9        | Linux home lab readiness               | 17              | Not Started |
@@ -156,8 +156,8 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 |     9 | Browser push-to-talk voice interaction                  | Complete    |
 |   9.1 | Local MCP discovery and tool selection                  | Complete    |
 |    10 | Wake word and hands-free operation                      | Complete    |
-|    11 | Dedicated device deployment and audio quality           | Not Started |
-|    12 | Multiple satellites and room awareness                  | Not Started |
+|    11 | Docker browser satellite deployment                     | Complete    |
+|    12 | Multiple satellites and access control                  | Complete    |
 |    13 | Conversation history, preferences and memory            | Not Started |
 |    14 | Private recording and dataset management                | Not Started |
 |    15 | Model customization, training and evaluation            | Not Started |
@@ -168,9 +168,9 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 |    19 | UniFi integration                                       | Deferred    |
 |    20 | Advanced household intelligence                         | Deferred    |
 
-### Planning decisions (2026-12-22)
+### Planning decisions (2026-12-23)
 
-Phases 8 through 9.1 are complete. The isolated agent read passed against local Home Assistant. Phase 8.3 establishes the shared agent path with an interactive terminal client. Phase 9 added browser speech to that path. Phase 9.1 consolidated the Docker API and enabled scoped local model selection. Phase 10 verified foreground browser detection. Unattended operation remains Phase 11 work. Dedicated satellites move from deferred work into Phases 9–12. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
+Phases 8 through 9.1 are complete. The isolated agent read passed against local Home Assistant. Phase 8.3 establishes the shared agent path with an interactive terminal client. Phase 9 added browser speech to that path. Phase 9.1 consolidated the Docker API and enabled scoped local model selection. Phase 10 verified foreground browser detection. On 2026-12-23 the operator selected Docker browser deployment for Phase 11 and skipped hardware-specific work pending a device decision. Phase 12 verified concurrent authenticated clients. Phase 13 is next. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
 
 - [Assistant and Home Assistant responsibilities](../adr/0011-assistant-independence.md)
 - [Headless satellite and optional clients](../adr/0012-headless-satellite.md)
@@ -1169,13 +1169,15 @@ Startup requires a visible conversation page, a speech-enabled pairing, micropho
 
 ### Completion Gate
 
+The browser shows a three-dot reply bubble only after the query appears in chat. It stays visible through generation and synthesis. Manual replay was removed. Component tests cover transcript timing, cancellation, muted replies, playback start and synthesis failure. Light list visualizations replace the visible summary while retaining it for speech. All 353 Vitest tests passed, along with web lint and type checks.
+
 Demonstrate wake, request, response, timeout and mute in an active local client. Document background tab restrictions and defer unattended operation to Phase 11. Publish measured detection results and limitations.
 
 ---
 
-## Phase 11 — Dedicated device deployment and audio quality
+## Phase 11 — Docker browser satellite deployment
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M5
 
@@ -1183,30 +1185,29 @@ Demonstrate wake, request, response, timeout and mute in an active local client.
 
 ### Objective
 
-Run the satellite on a dedicated device while keeping inference on the local server.
-
-Compare a TypeScript host with native capture and playback adapters on candidate hardware, including Raspberry Pi. Prototype a custom client if needed. Record runtime, packaging and transport decisions before deployment.
+Use the Docker-served, paired workstation browser for now. On 2026-12-23 the operator approved this deployment target and skipped dedicated device tasks pending hardware selection. See [ADR-0012](../adr/0012-headless-satellite.md).
 
 ### Deliverables
 
-- [ ] Select a reference device and OS. Package the satellite for unattended startup, upgrades, rollback and graceful shutdown.
-- [ ] Provision an authenticated encrypted connection to the API with revocation and reconnect backoff before leaving loopback.
-- [ ] Verify microphone disconnect, physical mute and visible status indicators. Document hardware limitations and recovery from unplugged audio devices.
-- [ ] Evaluate noise suppression, echo cancellation, self-triggering, interruption and barge-in across distances and background noise. Measure latency and resource use.
+- [x] Document [startup, upgrades, rollback, shutdown and audio recovery](../deployment/README.md#docker-browser-satellite) with local inference and foreground browser audio.
+- [x] Verify the existing loopback container, API discovery, satellite entry point, audio worklet and model assets.
+- **Skipped**: Select tablet or Pi hardware, OS, native adapters, custom headless package, unattended startup and cold boot tests.
+- **Skipped**: Provision off-host encrypted transport and reconnect backoff. Remain on authenticated loopback until these safeguards exist.
+- **Skipped**: Physical microphone disconnect and mute qualification, room acoustics, noise suppression, echo, barge-in, self-trigger, latency and device resource measurements.
 
 ### Acceptance Criteria
 
-After an opt-in cold boot test, the device can complete an offline voice turn, recover from a server outage without replaying commands and remain silent when muted.
+The existing Docker deployment serves the local browser satellite with verified wake assets. The browser handles audio and keeps the Phase 10 foreground restrictions. No dedicated hardware is required.
 
 ### Completion Gate
 
-Publish a reproducible device setup and measured audio results. Verify the hardware mute independently of software.
+Docker reported web healthy. The read-only `./scripts/test-compose.ps1 -Satellite` passed on loopback, including all three pinned model digests. Phase 10 covers simulated foreground audio and mute. No physical cold boot or hardware qualification was performed.
 
 ---
 
-## Phase 12 — Multiple satellites and room awareness
+## Phase 12 — Multiple satellites and access control
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M6
 
@@ -1214,22 +1215,26 @@ Publish a reproducible device setup and measured audio results. Verify the hardw
 
 ### Objective
 
-Coordinate independently deployed clients without confusing users, sessions or targets.
+Coordinate authenticated browser profiles without sharing speech or action context. On 2026-12-23 the operator simplified satellite configuration to authentication and control. Device and area assignments stay in Home Assistant. Room routing is deferred.
 
 ### Deliverables
 
-- [ ] Establish enrollment, unique identities, rotation and revocation. Use validated configuration for room mappings until Phase 13.
-- [ ] Resolve rooms through Home Assistant areas. Require clarification for ambiguous targets and enforce entity policies independently of room hints.
-- [ ] Route replies to the originating device, isolate simultaneous sessions and suppress duplicate wake events and command replay.
-- [ ] Test two simulated rooms, concurrent speech, revoked clients, device loss and reconnects. Document optional tablet chat alongside a headless satellite.
+- [x] Implement [Home Assistant sign-in, Docker token access and revocation](satellite.md#browser-sign-in) with validated user identities and control flags under [ADR-0015](../adr/0015-client-provisioning.md).
+- [x] Use the authenticated Home Assistant inventory within existing API permissions. Default to read-only. Require clarification for missing or ambiguous targets. Retain the independent single-light writer policy.
+- [x] Route replies over isolated requests, bound speech concurrency to two sockets per engine, reserve turn IDs and suppress matching spoken writes within three seconds under [ADR-0018](../adr/0018-satellite-turns.md).
+- [x] Simulate two rooms, concurrent speech, lost and revoked clients, lookup cancellation and reconnects. Document optional future tablet and headless use.
 
 ### Acceptance Criteria
 
-Two clients can interact concurrently without leaking transcripts or playback across rooms. An ambiguous or revoked request causes no device action.
+Two paired clients operate concurrently without mixing transcripts, playback or target context. Ambiguous targets and revoked requests cause no device action.
 
 ### Completion Gate
 
-Demonstrate isolated rooms and one execution per approved request across reconnects.
+Simulated Study and Hall clients shared a conversation UUID and received distinct inventories. Mock Wyoming sockets returned the correct transcript and audio per caller. The writer ran once across reconnect, replay and a nearby duplicate wake. Empty inventories, ambiguous aliases, unapproved entities, rotation and revocation blocked further writes. Lost responses were not retried. Simulated Home Assistant authentication covered mismatched owners and revocation. All 340 Vitest tests, nine mocked Chromium checks and uncached Nx lint, type checks and builds across five projects passed. No live devices or household credentials were used. The standalone API E2E runner was skipped because its teardown can terminate unrelated processes. The HTTP simulations ran inside Vitest.
+
+The [spoken lighting summary](../adr/0018-satellite-turns.md#spoken-lighting-summaries) now uses separate generation instructions for verified actions and state reads. All 360 Vitest tests, lint and type checks passed. The restarted API returned HTTP 200 and its compiled bundle included the revised prompts. A local Ollama probe used five simulated results. Four drafts passed validation. The brightness read fell back to the correct state because its draft omitted the device placeholder. No physical commands or playback checks were performed.
+
+The deployed one-light limit remains. The default stack, satellite overlays and relocated Home Assistant project passed Compose configuration validation. Simulated platform lifecycle checks passed and the backup mount still resolves to the repository backup directory. The running API has [Home Assistant sign-in](../deployment/README.md#home-assistant-satellite-sign-in) enabled. After the authorized API restart, the loopback health check returned HTTP 200. Live sign-in remains unverified outside the simulation gate. Dedicated hardware remains skipped.
 
 ---
 
@@ -1258,6 +1263,7 @@ Persist approved state while keeping history and personal memory optional.
 - [ ] Implement authorized entity mapping persistence.
 - [ ] Implement audit event persistence.
 - [ ] Implement optional conversation history.
+- [ ] Add opt-in troubleshooting records linking each sanitized tool result before phrasing to the final agent response and spoken text by turn ID. Include verification outcome, fallback reason, timing and model and prompt versions. Restrict access by identity, exclude credentials and audio, and test expiry and deletion. Keep troubleshooting separate from training consent.
 - [ ] Define assistant memory semantics.
 - [ ] Implement explicitly retained contextual memory.
 - [ ] Establish retention policies.
@@ -1314,13 +1320,15 @@ Demonstrate collection through deletion and reproduce an approved dataset manife
 
 ### Objective
 
-Learn to adapt existing local models and deploy evaluated versions independently of live household services.
+Tailor the local agent to Home Assistant language, tool selection and consistent spoken responses. Deploy evaluated versions independently of live household services.
 
 ### Deliverables
 
 - [ ] Build an isolated experiment environment with versioned datasets, held-out evaluations, model licenses, configurations and hardware budgets.
 - [ ] Measure baseline wake word accuracy, Whisper word error rate, Piper pronunciation and latency, and Ollama tool selection and policy compliance.
 - [ ] Train a custom wake word. Evaluate vocabulary adaptation for Whisper and voice customization for Piper with authorized samples.
+- [ ] Build a Home Assistant evaluation set from synthetic cases and separately approved Phase 14 examples. Cover aliases, follow-ups, brightness, group counts, missing devices, denied writes and unverified results. Hold out households, device names and paraphrases.
+- [ ] Repeat each simulated turn and score consistency, exact state and number preservation, correct uncertainty, naturalness and response latency against the constrained Phase 12 baseline. Block promotion on any fabricated device action, false verification, changed reading or unauthorized call.
 - [ ] Compare prompts, retrieval, adapter fine-tuning and quantization for local language models. Record suitability and resource costs.
 - [ ] Register artifacts with provenance, compatibility and evaluation results. Require manual promotion, run simulated regressions and test rollback.
 

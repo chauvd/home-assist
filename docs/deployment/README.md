@@ -1,5 +1,7 @@
 # Deployment
 
+Run Compose commands from the repository root. Keep the default application stack and automatic development override at the root for Docker Compose discovery. Optional overlays and the independent Home Assistant project live in [deployment/local](../../deployment/local).
+
 ## Whole platform
 
 `Start` preserves running containers. `Refresh` rebuilds and recreates managed services and can interrupt them. The platform script adds the [settings overlay](../../deployment/local/compose.settings.yaml) when `config/local` exists. Follow the [configuration workflow](../infrastructure/configuration.md) to enable it on just the API and reload timeouts without rebuilding.
@@ -30,6 +32,24 @@ From the repository root, run one of these PowerShell commands. The [platform sc
 **Stop and Refresh interrupt household automation.** Use `docker compose stop api web` or `docker compose up -d --build api web` for application-only work. Start preserves existing containers even after configuration changes. Refresh applies those changes and retains named volumes. It needs registry access and does not upgrade version pins.
 
 Use `-WhatIf` to preview the action. Both configurations are checked before changes. A failed build or pull cancels refresh before recreation. A later error stops the script and can leave a partially running platform. Inspect each project with the commands below, correct the cause and retry. Run `./scripts/test-platform.ps1` to check command selection with simulated Docker calls.
+
+## Home Assistant satellite sign-in
+
+The integrated deployment can use Home Assistant as its satellite identity provider. [Configure assignments](../development/satellite.md#browser-sign-in) before starting. Keep the real file in `private/satellites.json`. Leave it absent to retain standalone workstation authentication. No token is needed in the assignments file.
+
+For an existing integrated deployment, the following maintenance action recreates only the API and web services. It interrupts active requests and invalidates current browser sessions. The platform Start action preserves existing containers and by itself cannot apply new mounts.
+
+```powershell
+$files = @('-f','compose.yaml','-f','compose.override.yaml')
+if (Test-Path config/local) { $files += @('-f','deployment/local/compose.settings.yaml') }
+if (Test-Path scripts/speech-gpu.local) { $files += @('-f','deployment/local/compose.speech-gpu.yaml') }
+$files += @('-f','deployment/local/compose.household.yaml','-f','deployment/local/compose.identity.yaml')
+docker compose @files up -d --build --force-recreate --no-deps --wait api web
+```
+
+The platform script includes the identity overlay on subsequent starts and refreshes when the file exists. The overlay skips the workstation provisioner and mounts assignments read-only. The API validates the file at startup and rechecks it when authorizing requests. Recreate the API after replacing the file to pick up a new bind-mounted inode. The API rejects standalone pairing codes and workstation bearer keys in this mode. Other operator, reader and writer endpoints retain their original policies.
+
+Keep the existing loopback browser address, including the configured port, throughout login. The browser and API must both reach the configured Home Assistant origin. Use only the approved trusted network for HTTP. Plain HTTP exposes authentication traffic to observers on that network. Prefer HTTPS before changing the network boundary. To roll back, remove the identity overlay and move the assignment file outside the automatic discovery path before recreating the services with the original overlays. Revoke outstanding Home Assistant grants separately.
 
 ## Workstation identity
 
@@ -170,12 +190,12 @@ The development server listens on host loopback only. Docker Desktop runs Linux 
 
 ## Home Assistant Container
 
-Run the [automation project](../../compose.home-assistant.yaml) separately from the development applications. Its project name, network and volume are independent. Keep the default project names and avoid overriding them with `-p` or `COMPOSE_PROJECT_NAME`. The first start needs registry access. No owner credentials are required to start the container.
+Run the [automation project](../../deployment/local/compose.home-assistant.yaml) separately from the development applications. Its project name, network and volume are independent. Keep the default project names and avoid overriding them with `-p` or `COMPOSE_PROJECT_NAME`. The first start needs registry access. No owner credentials are required to start the container.
 
 ```powershell
-docker compose -f compose.home-assistant.yaml config --quiet
-docker compose -f compose.home-assistant.yaml up -d --wait --wait-timeout 300
-docker compose -f compose.home-assistant.yaml ps
+docker compose -f deployment/local/compose.home-assistant.yaml config --quiet
+docker compose -f deployment/local/compose.home-assistant.yaml up -d --wait --wait-timeout 300
+docker compose -f deployment/local/compose.home-assistant.yaml ps
 ```
 
 Open [Home Assistant](http://127.0.0.1:8123/) on this workstation. Anyone who can access the unclaimed instance could register the owner, so complete [onboarding](https://www.home-assistant.io/getting-started/onboarding/) promptly on a trusted host.
@@ -184,13 +204,13 @@ Open [Home Assistant](http://127.0.0.1:8123/) on this workstation. Anyone who ca
 2. Confirm the location, units and time zone privately. The container defaults to `America/Toronto`. Set `TZ` before startup to override it. Check the application time zone separately in settings.
 3. Skip optional cloud services and device enrollment. Follow the [API checks](../infrastructure/README.md#home-assistant-access) after onboarding.
 
-Use `docker compose -f compose.home-assistant.yaml stop` for a planned outage and repeat the startup command to resume. Stopping the application stack with plain `docker compose down` leaves this project running. The [Docker Desktop discovery limitations](#network-limitations) apply to this bridge network. The container has no privileged mode, host network or hardware mounts.
+Use `docker compose -f deployment/local/compose.home-assistant.yaml stop` for a planned outage and repeat the startup command to resume. Stopping the application stack with plain `docker compose down` leaves this project running. The [Docker Desktop discovery limitations](#network-limitations) apply to this bridge network. The container has no privileged mode, host network or hardware mounts.
 
 ### Backup and recovery
 
 The named volume `home-assist-automation_config` holds live configuration, authentication and history under `/config`. Compose mounts the repository's `backups/home-assistant/` directory at `/config/backups` so local backup archives are accessible on the host. Git and Docker build contexts exclude `backups/`. Restrict access to this directory and keep an independent copy outside the checkout.
 
-Before applying this mount to an older installation, copy any existing archives out of the container first. The mount hides files previously stored at that path in the named volume. Apply the change with `docker compose -f compose.home-assistant.yaml up -d --wait --wait-timeout 300 home-assistant`. This briefly interrupts Home Assistant.
+Before applying this mount to an older installation, copy any existing archives out of the container first. The mount hides files previously stored at that path in the named volume. Apply the change with `docker compose -f deployment/local/compose.home-assistant.yaml up -d --wait --wait-timeout 300 home-assistant`. This briefly interrupts Home Assistant.
 
 1. In **Settings → System → Backups**, enable local storage, save the emergency kit separately and configure [automatic backups](https://www.home-assistant.io/common-tasks/general/backups/). Create a manual backup and confirm a `.tar` file appears in `backups/home-assistant/`. Keep an encrypted copy off the workstation. Treat downloads as sensitive even if the stored backup was encrypted.
 2. For a recovery rehearsal, start the pinned image with an empty volume on an isolated host with no access to household devices. Leave the original volume intact. Choose backup restoration on the welcome screen, upload the backup and supply the key if requested.
@@ -214,3 +234,15 @@ The intended environment includes:
 Docker Compose is the initial production orchestration platform.
 
 Kubernetes and distributed infrastructure are not initial requirements.
+
+## Docker browser satellite
+
+Use Docker Desktop on the workstation to serve the paired web satellite. The browser owns the microphone and speaker. Local containers provide the API, models and speech services. Keep the page visible. No USB passthrough, new ports or device OS are required.
+
+1. Follow [browser wake models](#browser-wake-models) and the existing speech setup. With an external HAOS VM keep the external provider marker described above.
+2. From the repository root run `./scripts/platform.ps1 Start`. This preserves running services and the configured overlays. Run `./scripts/test-compose.ps1 -Satellite` to check the loopback binding, API, OpenAPI, page, worklet and all three served model digests. This check uses no microphone, downloads no new models and issues no household requests.
+3. Open [Satellite](http://127.0.0.1:4200/satellite) using the configured web port. [Sign in each browser profile separately](../development/satellite.md#browser-sign-in). Enable voice if needed and allow microphone access. Use separate profiles for two simulated clients. Tabs within a profile share the pairing cookie.
+4. After losing the API connection, check connectivity and re-pair if the API restarted. Check device state before issuing another command. The client does not replay failed turns. If a microphone is unplugged, reconnect it, select the input in Settings and resume listening. A hidden tab releases audio.
+5. To stop just the UI, close the page and run `docker compose stop web`. To resume the same container use `docker compose start web`. For upgrades run the platform Refresh action during a maintenance window. It rebuilds the stack and invalidates pairings. For rollback use the previous reviewed release with its matching lockfile, sources, local overlays and verified model assets, then rebuild and rerun the satellite check. Preserve all named volumes. Development source bind mounts mean an older image alone is insufficient.
+
+Dedicated hardware, unattended boot and off-host clients remain skipped pending a device decision. Do not publish the browser or API on the LAN.
