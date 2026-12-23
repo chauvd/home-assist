@@ -56,12 +56,12 @@ Open [Overview](http://127.0.0.1:4200/). Run `docker compose exec api node scrip
 
 For voice, select **Enable local voice for this session** when pairing. If already paired, sign out first. Start the [local speech services](../deployment/README.md#speech-services). Open **Assistant** or **Satellite** with an empty draft. Select devices in **Settings > Media devices** if needed.
 
-1. Press **Talk** and allow microphone access. Wait for the short ready beep and **Listening** before speaking. The cue plays on the selected speaker even when spoken replies are off. Recording begins after the beep.
-2. Speak once and pause for about one second. After sustained sound, the browser stops the microphone on silence and sends the recording to local Whisper. A valid transcript is submitted immediately. Try “List all lights”. A recognition error can operate enabled lights. **Cancel** discards a pending recording. Continuous noise or silence times out at 30 seconds. Stopping after submission cannot undo a command.
-3. **Spoken replies** starts enabled for voice sessions. Clear it for text-only replies. The browser remembers the preference locally. **Read aloud** replays the most recent completed reply on demand.
+1. Allow microphone access. When ready, say **Hey Jarvis** and wait for the short rising chime before speaking. When muted, watch for the violet microphone instead.
+2. Speak once and pause for two seconds. Speaking again resets the timer. After sustained sound, the browser stops the microphone on silence and sends the recording to local Whisper. A valid transcript is submitted immediately. Try “List all lights”. A recognition error can operate enabled lights. **Stop listening** discards a pending recording. Continuous noise or silence times out at 30 seconds. Stopping after submission cannot undo a command.
+3. The top-right speaker button toggles all app sounds, including both listening chimes, automatic replies, **Read aloud** and the speaker test. Sound starts enabled. The browser remembers this choice across reloads and honors a previous spoken-replies opt-out as mute. Muting does not stop the microphone.
 4. Replies shorter than 250 characters go directly to Piper. Longer replies use the local model to create a spoken summary. The full reply stays in chat. If summarization or playback fails, read the text in chat. **Cancel** stops playback.
 
-**Mute microphone** cancels pending Talk capture or transcription and disables Talk until you unmute it. This local browser preference leaves spoken replies and explicit device tests available. A disconnected or muted input discards an unfinished recording.
+**Stop listening** cancels pending capture or transcription and blocks listening until you select **Resume listening**. This local browser preference leaves spoken replies and explicit device tests available. A disconnected or muted input discards an unfinished recording.
 
 Voice input recognizes eight exact inventory mishearings (`Let's light.`, `Last Lights`, `List, likes.`, `Showlights.`, `And show all lights.`, `Show all light.`, `To all lights.`, `List of lights.`) as `List lights`. A corrected turn shows the original transcript above the request. Typed input skips this correction. It never infers a write or changes a device name.
 
@@ -74,6 +74,15 @@ The browser uses same-origin `/api/inference/chat` and `/api/health/dependencies
 Use `/settings/media` on loopback or HTTPS. Browsers may hide device labels until permission is granted and may only support default speaker output. Selections last until reload. Explicit tests show a microphone meter, a muted camera preview or a local tone. Tests stop on cancellation, navigation away, hiding the tab or after 15 seconds. The page neither records nor uploads media.
 
 Run `pnpm nx e2e assistant-web-e2e` with Playwright browsers installed. Set `BASE_URL` to an existing local web server to skip starting Vite. Tests intercept the API and simulate media access.
+
+### Hands-free browser mode
+
+Use a speech-enabled pairing on the [satellite](http://127.0.0.1:4200/satellite) or Assistant page. [Prepare the wake models](../deployment/README.md#browser-wake-models) once. The microphone at the left of the message field initializes automatically. An amber dot means startup or permission is pending. Green means the detector is ready for Hey Jarvis. Violet means activated. Plain gray indicates a temporary pause, a gray slash means disabled, and a red slash means blocked or unavailable. Hover over the microphone, speaker or other status icons for the current state and available action. Allow microphone access when prompted. If the browser blocks audio, press **Resume listening**. After initialization, say **Hey Jarvis**, wait for the chime or the violet microphone, then ask one question. Pause for two seconds to send. A lower, falling chime marks the end of listening, including a timeout without speech. It does not confirm that a command succeeded.
+
+- The detector runs locally while the page is visible. It pauses for typed drafts, processing and playback, then resumes. Stop listening to release the microphone. Hidden pages release the microphone and resume on return. The microphone icon toggles between **Stop listening** and **Resume listening** and remembers your choice across reloads. After a device interruption, press **Resume listening**.
+- If there is no sustained speech within about five seconds of activation, the client discards the audio and returns to waiting. A continuous request reaching 30 seconds is discarded. A wake event carries no additional authorization. An active paired session still has its existing grants.
+- The English model can also trigger on "Jarvis" alone. Speech after an unintended activation can be transcribed and submitted. Disable listening when that would be inappropriate. No wake-word detection runs in the background. The browser requires AudioWorklet, a secure context, 16 kHz Web Audio and WebAssembly support. Use text chat if unavailable.
+- Run `node --env-file-if-exists=.env scripts/test-wake.mts` with the configured local workstation identity and 16 kHz Piper to compare synthetic clean and noisy examples. The workstation key authenticates only the synthesis request. The experiment uses no household credentials or microphone. Detection times are offsets from synthetic clip start in 80 ms steps. The results vary across Piper runs. See the [Phase 10 results](ROADMAP.md#phase-10--wake-word-and-hands-free-operation).
 
 ## Local chat
 

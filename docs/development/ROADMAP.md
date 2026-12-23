@@ -106,16 +106,16 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                                         |
-| -------------------------- | --------------------------------------------- |
-| Current phase              | Phase 10 — Wake word and hands-free operation |
-| Current milestone          | M5 — Hands-free dedicated speaker             |
-| Overall status             | In Progress                                   |
-| Development environment    | Windows / Docker Desktop                      |
-| Production target          | Linux home lab                                |
-| Initial device integration | Leviton                                       |
-| Initial satellite          | Paired workstation browser                    |
-| Last reviewed              | 2026-12-22                                    |
+| Attribute                  | Value                                                    |
+| -------------------------- | -------------------------------------------------------- |
+| Current phase              | Phase 11 — Dedicated device deployment and audio quality |
+| Current milestone          | M5 — Hands-free dedicated speaker                        |
+| Overall status             | In Progress                                              |
+| Development environment    | Windows / Docker Desktop                                 |
+| Production target          | Linux home lab                                           |
+| Initial device integration | Leviton                                                  |
+| Initial satellite          | Paired workstation browser                               |
+| Last reviewed              | 2026-12-22                                               |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
@@ -155,7 +155,7 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 |   8.3 | Interactive satellite chat and shared agent commands    | Complete    |
 |     9 | Browser push-to-talk voice interaction                  | Complete    |
 |   9.1 | Local MCP discovery and tool selection                  | Complete    |
-|    10 | Wake word and hands-free operation                      | Not Started |
+|    10 | Wake word and hands-free operation                      | Complete    |
 |    11 | Dedicated device deployment and audio quality           | Not Started |
 |    12 | Multiple satellites and room awareness                  | Not Started |
 |    13 | Conversation history, preferences and memory            | Not Started |
@@ -170,7 +170,7 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 
 ### Planning decisions (2026-12-22)
 
-Phases 8 through 9.1 are complete. The isolated agent read passed against local Home Assistant. Phase 8.3 establishes the shared agent path with an interactive terminal client. Phase 9 added browser speech to that path. Phase 9.1 consolidated the Docker API and enabled scoped local model selection. Phase 10 is next and remains opt-in. Dedicated satellites move from deferred work into Phases 9–12. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
+Phases 8 through 9.1 are complete. The isolated agent read passed against local Home Assistant. Phase 8.3 establishes the shared agent path with an interactive terminal client. Phase 9 added browser speech to that path. Phase 9.1 consolidated the Docker API and enabled scoped local model selection. Phase 10 verified foreground browser detection. Unattended operation remains Phase 11 work. Dedicated satellites move from deferred work into Phases 9–12. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
 
 - [Assistant and Home Assistant responsibilities](../adr/0011-assistant-independence.md)
 - [Headless satellite and optional clients](../adr/0012-headless-satellite.md)
@@ -1138,7 +1138,7 @@ Essential operations require no external account, subscription or internet conne
 
 ## Phase 10 — Wake word and hands-free operation
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M5
 
@@ -1146,18 +1146,26 @@ Essential operations require no external account, subscription or internet conne
 
 ### Objective
 
-Enable hands-free use on the workstation by explicit opt-in.
+Enable hands-free use on visible, speech-enabled workstation pages with browser microphone permission.
 
 ### Deliverables
 
-- [ ] Evaluate openWakeWord locally with synthetic positive, negative and noisy fixtures. Measure false accepts, missed activations and latency.
-- [ ] Implement local detection, voice activity detection, silence cutoff, bounded listening and a volatile pre-roll buffer. Keep push-to-talk available.
-- [ ] Indicate listening and activation, handle false triggers, and stop capture immediately on mute or disable. Test restarts and interruptions.
-- [ ] Verify with traffic and storage checks that idle audio stays on the satellite and is discarded.
+- [x] Evaluate openWakeWord locally with synthetic positive, negative and noisy fixtures. Measure false accepts, missed activations and latency.
+- [x] Implement local detection, voice activity detection, silence cutoff, bounded listening and a volatile pre-roll buffer. Provide a Stop listening / Resume listening toggle with text chat available while stopped.
+- [x] Indicate listening and activation, handle false triggers, and stop capture immediately on mute or disable. Test restarts and interruptions.
+- [x] Verify with traffic and storage checks that idle audio stays on the satellite and is discarded.
+
+### Browser validation on 2026-12-22
+
+[ADR-0013](../adr/0013-audio-privacy.md) records local detection and the user-requested replacement of Talk with a listening toggle. The microphone icon beside the message field replaces the separate mute control and preserves the browser mute preference across reloads. The header speaker toggle controls all app sounds independently of capture. The 160 ms rising chime follows wake detection when sound is enabled. Two seconds of continuous silence end a spoken turn. A lower falling chime marks the end of capture or a timeout. The initial five-second speech window is unchanged. All 331 Vitest tests and the web build, lint and type checks passed, including simulated chime and mute tests. Edge verified sound toggle placement and persistence on both layouts using mocked services. Static microphone indicators replaced the loader. Edge verified readiness on desktop and mobile layouts, pending permission and denied access using simulated media. Physical chime volume remains unverified. Edge with a simulated microphone and mocked API verified the 44 px toggle, keyboard operation and reload persistence at 1280 px on Assistant and 375 px on Satellite. The [setup guide](../deployment/README.md#browser-wake-models) covers pinned weights and licensing. The user approved synthetic evaluation and requested visible instructions. On 2026-12-22 the user approved automatic startup on visible paired Assistant and Satellite pages, including reloads.
+
+At threshold 0.5 the first synthetic run detected all six positives but also two noisy sound-alikes. At 0.97 a subsequent run detected 10/10 positive clips with zero misses and 2/18 false accepts. Both false accepts were the shortened "Jarvis" control. Five positive and nine negative Piper clips each ran clean and with seeded noise. Detection occurred 880 to 1,120 ms after clip start. The 95th percentile inference time was 7.27 ms per 80 ms frame. These small synthetic samples do not establish a household false-activation rate or real microphone accuracy.
+
+Muted Edge with a simulated microphone, local Whisper and Piper, mocked chat and blocked household routes verified wake, cue, request, response and rearming. Idle speech and the five-second timeout caused zero transcription uploads. One activated question produced one upload. Mute and stop released tracks. Restart, device interruption and reload checks passed. Browser storage contained only the mute setting, with no session storage, IndexedDB or Cache Storage entries. Tests covered discarded late turns and the 30-second cutoff. All 324 Vitest tests, browser test typecheck and 11 uncached Nx tasks passed. The physical microphone and speakers were not exercised in this phase. Follow-up checks passed 326 Vitest tests. Edge with a simulated microphone and mocked API verified automatic startup on both pages and muted reload. Bundled headless Chromium rejected the simulated microphone with NotSupportedError.
 
 ### Acceptance Criteria
 
-Default startup leaves hands-free capture off. When enabled, only activated utterances reach the API. Mute releases the microphone and clears buffers. A wake word grants no device privileges.
+Startup requires a visible conversation page, a speech-enabled pairing, microphone permission and an unmuted browser. When enabled, only activated utterances reach the API. Mute releases the microphone and clears buffers. A wake word grants no device privileges.
 
 ### Completion Gate
 

@@ -158,6 +158,12 @@ Create the ignored marker once after verification. The platform and speech setup
 
 The first request can take several seconds after startup. The verification script sends synthetic inputs and checks loaded CUDA libraries in both engines. Run it again for warm timings. If resources are constrained, remove the marker and run `docker compose --profile speech up -d --no-deps --wait whisper piper` to restore CPU speech with existing volumes.
 
+### Browser wake models
+
+Run `node scripts/setup-wake.mjs` on the workstation before first use. The script downloads and verifies the mel, embedding and Hey Jarvis ONNX files from [openWakeWord v0.5.1](https://github.com/dscripka/openWakeWord/releases/tag/v0.5.1). Repeating the command verifies existing digests without downloading again. If verification fails, review and move the mismatched artifact aside before rerunning. The [upstream project](https://github.com/dscripka/openWakeWord#license) licenses its code under Apache 2.0 and the pretrained weights under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Review the noncommercial and redistribution terms before distributing a build.
+
+The models stay in the ignored `apps/assistant-web/public/wake/` folder. The development override mounts the web public directory read-only. Use the same Compose overrides as your current deployment to rebuild only web with `up -d --no-deps --build web`. Keep the household override when enabled. With a static web deployment, run setup before building the web app so Vite copies the assets. Serve the ONNX files, worklet and WASM bundle from the same origin. Normal operation requires no internet. Visible speech-enabled Assistant and Satellite pages start listening automatically with microphone permission. Select the microphone beside the message field to stop listening. Select the slashed microphone to resume. This choice persists across reloads. Remove the locally installed model directory from web hosting to disable detection across clients.
+
 ### Network limitations
 
 The development server listens on host loopback only. Docker Desktop runs Linux containers inside a VM. Reaching a device by IP does not establish multicast or mDNS discovery. Check IPv6 routing, multicast and firewall rules separately before testing Matter or local device discovery. Do not expose the development server to the LAN to work around discovery failures.

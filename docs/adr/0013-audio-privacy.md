@@ -10,7 +10,13 @@ Hands-free use requires temporary microphone access. Training examples require s
 
 ## Decision
 
-Start with push-to-talk. Enable local wake detection only by explicit opt-in. Limit pre-roll to volatile memory and send only activated utterances to the local API. Discard audio after processing. Require separate choices for recording, transcript history and training.
+Start with push-to-talk. Require a speech-enabled pairing and browser microphone permission for local wake detection. Limit pre-roll to volatile memory and send only activated utterances to the local API. Discard audio after processing. Require separate choices for recording, transcript history and training.
+
+### Foreground browser implementation
+
+On 2026-12-22 the operator chose a visible Hey Jarvis prompt and subsequently replaced the Talk bypass with a Stop listening / Resume listening toggle. Text chat remains available when voice is off. The operator approved automatic startup on visible Assistant and Satellite pages, including reloads, for speech-enabled pairings with microphone permission. Show microphone status on the input icon with static indicators, a tooltip and an accessible description. Keep wake instructions below chat. The listening toggle replaces the separate mute control and retains the existing mute preference across reloads. Stop listening, visibility loss and page exit release capture. The header speaker toggle controls all app audio independently of microphone capture. When muted, the visual activation indicator replaces the wake chime. Browser suspension makes unattended operation unsuitable. Dedicated hardware remains Phase 11 work.
+
+The openWakeWord pipeline runs locally on 80 ms frames using ONNX Runtime Web. Only bounded recent features and a limited frame queue remain in memory during idle detection. Clear features on activation. Exclude idle and cue frames from the utterance. Keep up to 320 ms of volatile post-cue onset audio, require sustained input and discard silence timeouts. Use the existing speech endpoint and grants. Do not archive audio or send background samples to the server. See [model provisioning and license](../deployment/README.md#browser-wake-models).
 
 ## Alternatives Considered
 
