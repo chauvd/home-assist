@@ -65,9 +65,10 @@ export function PairBrowser({ onSuccess }: { onSuccess: () => void }) {
           session
         </label>
         <small>
-          Talk starts the microphone. After you pause, the transcript sends
-          automatically and can operate enabled lights. Replies are spoken
-          unless you turn off spoken replies.
+          Assistant and Satellite listen locally for Hey Jarvis when visible.
+          After you pause, your request sends automatically and can operate
+          enabled lights. The speaker button mutes all sounds. Use the
+          microphone button to stop listening.
         </small>
         <small>Valid for five minutes. Never enter an API key.</small>
         {error && <p role="alert">{error}</p>}

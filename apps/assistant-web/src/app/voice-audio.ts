@@ -1,4 +1,6 @@
 const rate = 16000;
+export const silenceSeconds = 2;
+const sampleIntervalMs = 40;
 export const maxSeconds = 30;
 export function encodeVoice(samples: Float32Array) {
   if (!samples.length || samples.length > rate * maxSeconds)
@@ -45,28 +47,43 @@ export function pauseDetector() {
       loud = 0;
       if (started) quiet++;
     }
-    return quiet >= 25;
+    return quiet * sampleIntervalMs >= silenceSeconds * 1000;
   };
 }
 
-async function readyTone(context: AudioContext, signal: AbortSignal) {
+export async function playCue(
+  kind: 'ready' | 'inactive',
+  context: AudioContext,
+  signal: AbortSignal,
+  sound?: AbortSignal,
+) {
+  signal.throwIfAborted();
+  if (sound?.aborted) return;
   const tone = context.createOscillator();
   const volume = context.createGain();
   tone.connect(volume).connect(context.destination);
   const start = context.currentTime;
-  tone.frequency.value = 740;
+  const ready = kind === 'ready';
+  tone.frequency.setValueAtTime(ready ? 660 : 520, start);
+  tone.frequency.linearRampToValueAtTime(ready ? 880 : 330, start + 0.09);
   volume.gain.setValueAtTime(0, start);
   volume.gain.linearRampToValueAtTime(0.065, start + 0.01);
-  volume.gain.linearRampToValueAtTime(0, start + 0.11);
+  volume.gain.linearRampToValueAtTime(0, start + 0.16);
   await new Promise<void>((resolve, reject) => {
-    const cancel = () => reject(signal.reason);
+    const silence = () => tone.stop();
+    const cancel = () => {
+      sound?.removeEventListener('abort', silence);
+      reject(signal.reason);
+    };
+    sound?.addEventListener('abort', silence, { once: true });
     tone.onended = () => {
+      sound?.removeEventListener('abort', silence);
       signal.removeEventListener('abort', cancel);
       resolve();
     };
     signal.addEventListener('abort', cancel, { once: true });
     tone.start(start);
-    tone.stop(start + 0.11);
+    tone.stop(start + 0.16);
   });
 }
 
@@ -106,7 +123,7 @@ export async function captureVoice(
     if (!track || track.readyState !== 'live' || track.muted)
       throw Error('Microphone unavailable');
     // Complete the cue before recording or starting pause detection.
-    await readyTone(context, signal);
+    await playCue('ready', context, signal);
     signal.throwIfAborted();
     if (track.readyState !== 'live' || track.muted)
       throw Error('Microphone unavailable');
@@ -167,7 +184,7 @@ export async function captureVoice(
           let sum = 0;
           for (const sample of samples) sum += sample * sample;
           if (paused(Math.sqrt(sum / samples.length))) finish();
-        }, 40);
+        }, sampleIntervalMs);
         ready();
       } catch (error) {
         clean();

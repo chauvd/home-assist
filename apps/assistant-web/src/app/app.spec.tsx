@@ -1,6 +1,8 @@
 import { spokenText, voiceRequest } from './voice';
+import * as wake from './wake-listener';
 import * as audio from './voice-audio';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -14,11 +16,30 @@ import { streamChat, lightTurn, routeMessage } from './client';
 
 const status = { inference: 'ready', recognition: 'ready', synthesis: 'busy' };
 const request = vi.fn<typeof fetch>();
-function view(path = '/') {
+function mockWakeTurn(audio = new ArrayBuffer(46)) {
+  let submit: () => void = () => {
+    throw Error('Missing wake turn');
+  };
+  const clip = new Promise<ArrayBuffer>((resolve) => {
+    submit = () => resolve(audio);
+  });
+  vi.spyOn(wake, 'listenForWake')
+    .mockReturnValueOnce(clip)
+    .mockReturnValue(new Promise(() => undefined));
+  return async () => {
+    await screen.findByLabelText('Stop listening');
+    submit();
+  };
+}
+function view(path = '/', reactStrictMode = false) {
   render(
-    <MemoryRouter initialEntries={[path]}>
+    <MemoryRouter
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      initialEntries={[path]}
+    >
       <App />
     </MemoryRouter>,
+    { reactStrictMode },
   );
 }
 beforeEach(() => {
@@ -27,6 +48,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  localStorage.removeItem('microphoneMuted');
+  localStorage.removeItem('spokenReplies');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -85,9 +108,9 @@ describe('browser assistant', () => {
     expect(pause(0.4)).toBe(false);
     for (let i = 0; i < 30; i++) expect(pause(0)).toBe(false);
     for (let i = 0; i < 5; i++) expect(pause(0.2)).toBe(false);
-    for (let i = 0; i < 24; i++) expect(pause(0)).toBe(false);
+    for (let i = 0; i < 49; i++) expect(pause(0)).toBe(false);
     expect(pause(0.3)).toBe(false);
-    for (let i = 0; i < 24; i++) expect(pause(0)).toBe(false);
+    for (let i = 0; i < 49; i++) expect(pause(0)).toBe(false);
     expect(pause(0)).toBe(true);
   });
   it('uses local inference only at 250 characters and keeps summary text out of tools', async () => {
@@ -117,7 +140,7 @@ describe('browser assistant', () => {
   ])(
     'routes spoken %s through one inventory read with text-only replies',
     async (transcript) => {
-      vi.spyOn(audio, 'captureVoice').mockResolvedValue(new ArrayBuffer(46));
+      const activate = mockWakeTurn();
       request.mockImplementation(async (url) => {
         if (url === '/api/browser/session')
           return Response.json({ speech: true });
@@ -128,8 +151,8 @@ describe('browser assistant', () => {
         return Response.json(status);
       });
       view('/satellite');
-      fireEvent.click(await screen.findByLabelText('Spoken replies'));
-      fireEvent.click(screen.getByText('Talk'));
+      fireEvent.click(await screen.findByLabelText('Mute all sounds'));
+      await activate();
       expect(await screen.findByText('Desk is off.')).toBeTruthy();
       const call = request.mock.calls.find(
         ([url]) => url === '/api/browser/lights',
@@ -161,7 +184,7 @@ describe('browser assistant', () => {
   ])('does not rewrite %s', (text) => {
     expect(voiceRequest(text)).toBe(text);
   });
-  it('mutes a pending microphone request and blocks further capture until unmuted', async () => {
+  it('stops a pending microphone request and blocks capture until resumed', async () => {
     request.mockImplementation(async (url) =>
       Response.json(
         url === '/api/browser/session'
@@ -170,27 +193,201 @@ describe('browser assistant', () => {
       ),
     );
     const capture = vi
-      .spyOn(audio, 'captureVoice')
+      .spyOn(wake, 'listenForWake')
       .mockImplementation(
-        (_, signal) =>
+        (_, __, signal) =>
           new Promise((_, reject) =>
             signal.addEventListener('abort', () => reject(Error())),
           ),
       );
     view('/satellite');
-    fireEvent.click(await screen.findByText('Talk'));
-    fireEvent.click(screen.getByLabelText('Mute microphone'));
-    expect(capture.mock.calls[0][1].aborted).toBe(true);
-    fireEvent.click(await screen.findByText('Talk'));
+    fireEvent.click(await screen.findByLabelText('Stop listening'));
+    expect(capture.mock.calls[0][2].aborted).toBe(true);
     expect(capture).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByLabelText('Mute microphone'));
+    fireEvent.click(screen.getByLabelText('Resume listening'));
     expect(
       request.mock.calls.some(([url]) => url === '/api/speech/transcribe'),
     ).toBe(false);
   });
+  it.each(['stop', 'hide'])(
+    'discards late wake turns after %s',
+    async (action) => {
+      request.mockImplementation(async (url) =>
+        Response.json(
+          url === '/api/browser/session'
+            ? { status: 'paired', speech: true }
+            : status,
+        ),
+      );
+      let resolveClip: (clip: ArrayBuffer) => void = () => {
+        throw Error();
+      };
+      const pending = new Promise<ArrayBuffer>((resolve) => {
+        resolveClip = resolve;
+      });
+      const listen = vi.spyOn(wake, 'listenForWake').mockReturnValue(pending);
+      view('/satellite');
+      expect(await screen.findByText('Hey Jarvis')).toBeTruthy();
+
+      await waitFor(() => expect(listen).toHaveBeenCalledTimes(1));
+      if (action === 'stop')
+        fireEvent.click(screen.getByLabelText('Stop listening'));
+      else fireEvent(window, new Event('pagehide'));
+      expect(listen.mock.calls[0][2].aborted).toBe(true);
+      const clip = new Uint8Array([1, 2]);
+      resolveClip(clip.buffer);
+      await waitFor(() => expect(clip[0]).toBe(0));
+      expect(listen).toHaveBeenCalledTimes(1);
+      expect(
+        request.mock.calls.some(([url]) => url === '/api/speech/transcribe'),
+      ).toBe(false);
+    },
+  );
+  it('silences wake cues without restarting detection and restores sound on demand', async () => {
+    request.mockImplementation(async (url) =>
+      Response.json(url === '/api/browser/session' ? { speech: true } : status),
+    );
+    const listen = vi
+      .spyOn(wake, 'listenForWake')
+      .mockReturnValue(new Promise(() => undefined));
+    view('/satellite');
+    await screen.findByLabelText('Stop listening');
+    const [, , mic, , currentSound] = listen.mock.calls[0];
+    const first = currentSound();
+    expect(first?.aborted).toBe(false);
+    expect(screen.getByLabelText('Mute all sounds').title).toContain(
+      'Sound on',
+    );
+    fireEvent.click(screen.getByLabelText('Mute all sounds'));
+    expect(first?.aborted).toBe(true);
+    expect(screen.getByLabelText('Unmute all sounds').title).toContain(
+      'Sound muted',
+    );
+    expect(currentSound()).toBeNull();
+    expect(screen.getByText(/the violet microphone/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Unmute all sounds'));
+    expect(currentSound()?.aborted).toBe(false);
+    expect(mic.aborted).toBe(false);
+    expect(listen).toHaveBeenCalledTimes(1);
+  });
+  it('honors saved sound mute for the speaker test', async () => {
+    localStorage.setItem('spokenReplies', 'off');
+    view('/settings/media');
+    const testTone = await screen.findByRole('button', {
+      name: 'Play test tone',
+    });
+    expect(testTone.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByLabelText('Unmute all sounds'));
+    expect(testTone.hasAttribute('disabled')).toBe(false);
+  });
+  it('toggles listening off and back on without submitting a request', async () => {
+    request.mockImplementation(async (url) =>
+      Response.json(url === '/api/browser/session' ? { speech: true } : status),
+    );
+    const listen = vi
+      .spyOn(wake, 'listenForWake')
+      .mockReturnValue(new Promise(() => undefined));
+    view('/satellite');
+    const toggle = await screen.findByRole('button', {
+      name: 'Stop listening',
+      pressed: true,
+    });
+    expect(screen.queryByRole('button', { name: 'Talk' })).toBeNull();
+    expect(screen.queryByLabelText('Mute microphone')).toBeNull();
+    expect(toggle.nextElementSibling).toBe(
+      screen.getByRole('textbox', { name: 'Message' }),
+    );
+    const update = listen.mock.calls[0][3];
+    act(() => update('Waiting for Hey Jarvis'));
+    expect(toggle.dataset.state).toBe('idle');
+    act(() => update('Wake detected'));
+    expect(toggle.dataset.state).toBe('active');
+    expect(toggle.title).toContain('Wake detected');
+    act(() => update('Listening for request'));
+    expect(toggle.title).toContain('Listening for request');
+    expect(toggle.dataset.state).toBe('active');
+    fireEvent.click(toggle);
+    expect(toggle.dataset.state).toBe('off');
+    expect(toggle.title).toContain('Microphone disabled');
+    expect(localStorage.getItem('microphoneMuted')).toBe('yes');
+    expect(listen.mock.calls[0][2].aborted).toBe(true);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Resume listening', pressed: false }),
+    );
+    expect(listen).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText('Stop listening')).toBe(toggle);
+    expect(localStorage.getItem('microphoneMuted')).toBe('no');
+    expect(
+      request.mock.calls.some(([url]) => url === '/api/speech/transcribe'),
+    ).toBe(false);
+  });
+  it('starts under StrictMode and releases on hide', async () => {
+    request.mockImplementation(async (url) =>
+      Response.json(
+        url === '/api/browser/session'
+          ? { status: 'paired', speech: true }
+          : status,
+      ),
+    );
+    const listen = vi
+      .spyOn(wake, 'listenForWake')
+      .mockReturnValue(new Promise(() => undefined));
+    view('/assistant', true);
+    await waitFor(() => expect(listen).toHaveBeenCalledTimes(1));
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    fireEvent(document, new Event('visibilitychange'));
+    expect(listen.mock.calls[0][2].aborted).toBe(true);
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(listen).toHaveBeenCalledTimes(2));
+  });
+  it('honors a previously saved mute on Assistant load until resumed', async () => {
+    localStorage.setItem('microphoneMuted', 'yes');
+    request.mockImplementation(async (url) =>
+      Response.json(
+        url === '/api/browser/session'
+          ? { status: 'paired', speech: true }
+          : status,
+      ),
+    );
+    const listen = vi
+      .spyOn(wake, 'listenForWake')
+      .mockReturnValue(new Promise(() => undefined));
+    view('/assistant');
+    const resume = await screen.findByLabelText('Resume listening');
+    expect(listen).not.toHaveBeenCalled();
+    fireEvent.click(resume);
+    await waitFor(() => expect(listen).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    act(() => listen.mock.calls[0][3]('Allow microphone access to continue'));
+    expect(resume.dataset.state).toBe('pending');
+    expect(resume.title).toContain('Allow microphone access');
+    act(() => listen.mock.calls[0][3]('Waiting for Hey Jarvis'));
+    expect(resume.dataset.state).toBe('idle');
+    expect(resume.title).toContain('Microphone ready');
+  });
+  it('offers retry after a wake detector failure', async () => {
+    request.mockImplementation(async (url) =>
+      Response.json(
+        url === '/api/browser/session'
+          ? { status: 'paired', speech: true }
+          : status,
+      ),
+    );
+    vi.spyOn(wake, 'listenForWake').mockRejectedValue(Error());
+    view('/satellite');
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Hands-free stopped',
+    );
+    expect(screen.queryByRole('button', { name: 'Talk' })).toBeNull();
+    expect(screen.getByLabelText('Resume listening').dataset.state).toBe(
+      'error',
+    );
+  });
   it('sends a completed transcript exactly once through the existing light route', async () => {
     const wave = audio.encodeVoice(new Float32Array(1600));
-    vi.spyOn(audio, 'captureVoice').mockResolvedValue(wave);
+    const activate = mockWakeTurn(wave);
     request.mockImplementation(async (url) => {
       if (url === '/api/browser/session')
         return Response.json({ status: 'paired', speech: true });
@@ -205,7 +402,7 @@ describe('browser assistant', () => {
       return Response.json(status);
     });
     view('/satellite');
-    fireEvent.click(await screen.findByText('Talk'));
+    await activate();
 
     expect(await screen.findByText('Desk is on. Verified.')).toBeTruthy();
     const turns = request.mock.calls.filter(
@@ -222,7 +419,7 @@ describe('browser assistant', () => {
   it.each([403, 503])(
     'fails closed when a spoken lighting request returns %i',
     async (statusCode) => {
-      vi.spyOn(audio, 'captureVoice').mockResolvedValue(new ArrayBuffer(46));
+      const activate = mockWakeTurn();
       request.mockImplementation(async (url) => {
         if (url === '/api/browser/session')
           return Response.json({ status: 'paired', speech: true });
@@ -235,7 +432,7 @@ describe('browser assistant', () => {
         return Response.json(status);
       });
       view('/satellite');
-      fireEvent.click(await screen.findByText('Talk'));
+      await activate();
       expect(
         await screen.findByText(
           statusCode === 403 ? /Permission denied/ : /outcome unknown/,
@@ -253,7 +450,7 @@ describe('browser assistant', () => {
     },
   );
   it('never submits or speaks a rejected language mismatch', async () => {
-    vi.spyOn(audio, 'captureVoice').mockResolvedValue(new ArrayBuffer(46));
+    const activate = mockWakeTurn();
     request.mockImplementation(async (url) => {
       if (url === '/api/browser/session')
         return Response.json({ speech: true });
@@ -262,7 +459,7 @@ describe('browser assistant', () => {
       return Response.json(status);
     });
     view('/satellite');
-    fireEvent.click(await screen.findByText('Talk'));
+    await activate();
     expect(
       await screen.findByText(/outside the configured language/),
     ).toBeTruthy();
@@ -277,7 +474,7 @@ describe('browser assistant', () => {
     ).toBe(false);
   });
   it('discards late transcripts after cancellation', async () => {
-    vi.spyOn(audio, 'captureVoice').mockResolvedValue(new ArrayBuffer(46));
+    const activate = mockWakeTurn();
     let complete: (value: Response) => void = () => undefined;
     request.mockImplementation(async (url) => {
       if (url === '/api/browser/session')
@@ -289,7 +486,7 @@ describe('browser assistant', () => {
       return Response.json(status);
     });
     view('/assistant');
-    fireEvent.click(await screen.findByText('Talk'));
+    await activate();
     await screen.findByText('Transcribing');
     fireEvent.click(screen.getByText('Cancel'));
     complete(Response.json({ text: 'Turn it on' }));
@@ -439,7 +636,9 @@ describe('browser assistant', () => {
     view();
     expect(await screen.findByText('API offline')).toBeTruthy();
     fireEvent.click(screen.getByText('Retry now'));
-    expect(await screen.findByText('API connected')).toBeTruthy();
+    expect((await screen.findByText('API connected')).title).toContain(
+      'Connected',
+    );
     expect(screen.getByText('busy')).toBeTruthy();
     expect(request.mock.calls.every(([, init]) => !init?.headers)).toBe(true);
   });
@@ -449,7 +648,7 @@ describe('browser assistant', () => {
     );
     view('/admin/diagnostics');
     expect(await screen.findByText('Model available')).toBeTruthy();
-    expect(screen.getByText('cold')).toBeTruthy();
+    expect(screen.getByText('cold').title).toBe('Ollama - cold');
     request.mockResolvedValueOnce(
       Response.json({ ...status, inferenceReadiness: 'warming' }),
     );

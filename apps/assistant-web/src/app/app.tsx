@@ -1,7 +1,8 @@
-import { Voice } from './voice';
+import { SoundProvider, SoundToggle } from './sound';
+import { useVoice } from './voice';
 import type { Devices } from './media';
 import { LightList } from './light-list';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   Link,
   NavLink,
@@ -42,14 +43,14 @@ function Sidebar({ close, open }: { close: () => void; open: boolean }) {
         {navigation.map(([url, label, icon], index) => (
           <div key={url}>
             {index === 3 && <small>System</small>}
-            <NavLink end to={url} onClick={close}>
+            <NavLink end title={label} to={url} onClick={close}>
               <Icon name={icon} />
               {label}
             </NavLink>
           </div>
         ))}
       </nav>
-      <div className="privacy">
+      <div className="privacy" title="Local processing on your network">
         <Icon name="shield" />
         <div>
           Local processing<span>On your network</span>
@@ -90,6 +91,13 @@ function Status({ connection }: { connection: Connection }) {
   return (
     <span
       role="status"
+      title={
+        health
+          ? 'Connected to the local assistant API'
+          : health === null
+            ? 'Local assistant API unavailable'
+            : 'Connecting to the local assistant API'
+      }
       className={
         'badge ' + (health ? 'ready' : health === null ? 'unavailable' : '')
       }
@@ -118,6 +126,9 @@ function Services({
         {diagnostic ? (
           <button
             className="plain"
+            title={
+              checking ? 'Checking local services' : 'Refresh service status'
+            }
             disabled={checking}
             onClick={() => void check()}
           >
@@ -125,7 +136,7 @@ function Services({
             {checking ? 'Checking…' : 'Check now'}
           </button>
         ) : (
-          <Link to="/admin/diagnostics">
+          <Link title="Open diagnostics" to="/admin/diagnostics">
             Diagnostics <Icon name="arrow" size={16} />
           </Link>
         )}
@@ -142,16 +153,17 @@ function Services({
         const state = modelAvailable
           ? health.inferenceReadiness
           : (health?.[id] ?? (health === null ? 'unknown' : 'checking'));
+        const tooltip = provider + ' - ' + (state ?? 'unknown');
         return (
           <div key={id} className="row">
-            <span className="tile">
+            <span className="tile" title={tooltip}>
               <Icon name={icon} />
             </span>
             <span>
               {label}
               <small>{modelAvailable ? 'Model available' : provider}</small>
             </span>
-            <span className={'badge ' + state}>
+            <span className={'badge ' + state} title={tooltip}>
               <i />
               {state}
             </span>
@@ -170,12 +182,14 @@ function Services({
 }
 
 function Composer({
+  microphone,
   locked = false,
   chat,
   onSend,
 }: {
   chat: Conversation;
   locked?: boolean;
+  microphone?: ReactNode;
   onSend: () => void;
 }) {
   return (
@@ -189,6 +203,7 @@ function Composer({
         }
       }}
     >
+      {microphone}
       <input
         aria-label="Message"
         disabled={locked}
@@ -206,6 +221,13 @@ function Composer({
         <button
           key="send"
           aria-label="Send message"
+          title={
+            locked
+              ? 'Voice request in progress'
+              : chat.draft.trim()
+                ? 'Send message'
+                : 'Type a message to send'
+          }
           disabled={locked || !chat.draft.trim()}
         >
           <Icon name="send" size={22} />
@@ -240,6 +262,7 @@ function Thread({
   devices: Devices;
 }) {
   const [locked, setLocked] = useState(false);
+  const voice = useVoice({ chat, devices, lock: setLocked });
   const transcript = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = transcript.current;
@@ -253,6 +276,13 @@ function Thread({
         </span>
         <button
           className="plain"
+          title={
+            locked || chat.busy
+              ? 'Wait for the current request to finish'
+              : chat.turns.length
+                ? 'Start a new chat'
+                : 'Chat is already empty'
+          }
           disabled={locked || chat.busy || !chat.turns.length}
           onClick={chat.clear}
         >
@@ -310,12 +340,13 @@ function Thread({
           </article>
         ))}
       </div>
-      <Voice chat={chat} devices={devices} lock={setLocked} />
-      <Composer locked={locked} chat={chat} onSend={() => undefined} />
-      <small>
-        Try “List lights” or “How bright is it?”. Changing a light requires
-        write access.
-      </small>
+      <Composer
+        microphone={voice.microphone}
+        locked={locked}
+        chat={chat}
+        onSend={() => undefined}
+      />
+      {voice.controls}
     </section>
   );
 }
@@ -331,7 +362,7 @@ function Shortcut({
   to: string;
 }) {
   return (
-    <Link className="card row shortcut" to={to}>
+    <Link className="card row shortcut" title={title} to={to}>
       <span className="tile">
         <Icon name={icon} />
       </span>
@@ -378,16 +409,22 @@ function Satellite({
         <Brand />
         <Status connection={connection} />
         <div>
+          <SoundToggle />
           {document.fullscreenEnabled && (
             <button
               className="plain"
+              title={
+                full
+                  ? 'Fullscreen active - Exit fullscreen'
+                  : 'Enter fullscreen'
+              }
               aria-label={full ? 'Exit fullscreen' : 'Enter fullscreen'}
               onClick={() => void toggle()}
             >
               <Icon name="expand" />
             </button>
           )}
-          <Link aria-label="Leave satellite" to="/">
+          <Link title="Leave satellite" aria-label="Leave satellite" to="/">
             <Icon name="close" />
           </Link>
         </div>
@@ -414,7 +451,9 @@ export function App() {
   return locked ? (
     <PairBrowser onSuccess={() => setLocked(false)} />
   ) : (
-    <Workspace />
+    <SoundProvider>
+      <Workspace />
+    </SoundProvider>
   );
 }
 function Workspace() {
@@ -454,6 +493,7 @@ function Workspace() {
           <button
             className="plain mobile"
             aria-label="Menu"
+            title={open ? 'Close menu' : 'Open menu'}
             aria-expanded={open}
             ref={menu}
             onClick={() => setOpen(!open)}
@@ -463,6 +503,7 @@ function Workspace() {
           <h1>{title}</h1>
           <Clock />
           <Status connection={connection} />
+          <SoundToggle />
         </header>
         {connection.health === null && (
           <div className="offline" role="alert">
@@ -544,6 +585,7 @@ function Workspace() {
                 <a
                   className="card row shortcut"
                   href="/api/docs"
+                  title="Open API reference in a new tab"
                   target="_blank"
                   rel="noreferrer"
                 >

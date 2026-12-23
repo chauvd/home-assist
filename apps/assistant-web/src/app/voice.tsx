@@ -1,8 +1,9 @@
+import { useSound } from './sound';
 import { streamChat } from './client';
-import { useEffect, useRef, useState } from 'react';
+import { listenForWake, type WakePhase } from './wake-listener';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Conversation } from './session';
 import type { Devices } from './media';
-import { captureVoice } from './voice-audio';
 import { Icon } from './visuals';
 
 // Exact, observed recognition errors only. Never infer a device write.
@@ -133,7 +134,7 @@ async function playReply(
   }
 }
 
-export function Voice({
+export function useVoice({
   chat,
   devices,
   lock,
@@ -142,16 +143,22 @@ export function Voice({
   devices: Devices;
   lock: (active: boolean) => void;
 }) {
-  const [enabled, setEnabled] = useState(false);
-  const [muted, setMuted] = useState(
-    () => localStorage.getItem('microphoneMuted') === 'yes',
+  const [handsFree, setHandsFree] = useState(
+    () => localStorage.getItem('microphoneMuted') !== 'yes',
   );
+  const [visible, setVisible] = useState(() => !document.hidden);
+  const [phase, setPhase] = useState<WakePhase>('Preparing voice controls');
+  const waiting = useRef<AbortController | null>(null);
+  const [enabled, setEnabled] = useState(false);
   const [status, setStatus] = useState('');
+  const [micError, setMicError] = useState('');
   const [note, setNote] = useState('');
   const active = useRef<AbortController | null>(null);
-  const [spoken, setSpoken] = useState(
-    () => localStorage.getItem('spokenReplies') !== 'off',
-  );
+  const { signal: sound } = useSound();
+  const currentSound = useEffectEvent(() => sound);
+  useEffect(() => {
+    if (!sound && status && status !== 'Transcribing') active.current?.abort();
+  }, [sound, status]);
   const handled = useRef(chat.turns.at(-1)?.id);
   useEffect(() => {
     const controller = new AbortController();
@@ -172,24 +179,35 @@ export function Voice({
         )
           setEnabled(true);
       })
-      .catch(() => setEnabled(false));
-    const stop = () => active.current?.abort();
+      .catch(() => {
+        if (!controller.signal.aborted) setEnabled(false);
+      });
+    const stop = () => {
+      waiting.current?.abort();
+      setVisible(false);
+      active.current?.abort();
+    };
     const hide = () => {
       if (document.hidden) stop();
+      else setVisible(true);
     };
+    hide();
     document.addEventListener('visibilitychange', hide);
     window.addEventListener('pagehide', stop);
+    window.addEventListener('pageshow', hide);
     return () => {
       controller.abort();
       stop();
       document.removeEventListener('visibilitychange', hide);
       window.removeEventListener('pagehide', stop);
+      window.removeEventListener('pageshow', hide);
     };
   }, []);
   const last = chat.turns.at(-1);
   const reply = last && !last.notice ? last.reply : '';
-  async function run(mode: 'talk' | 'play') {
-    if (active.current || chat.busy || (mode === 'talk' && muted)) return;
+  async function run(mode: 'play' | ArrayBuffer) {
+    if (active.current || chat.busy || (mode !== 'play' && !handsFree)) return;
+    waiting.current?.abort();
     const control = new AbortController();
     active.current = control;
     const { signal } = control;
@@ -205,7 +223,7 @@ export function Voice({
         control.abort();
         setNote('Voice timed out. Try again.');
       },
-      mode === 'talk' ? 85000 : 305000,
+      mode !== 'play' ? 85000 : 305000,
     );
     signal.addEventListener(
       'abort',
@@ -227,16 +245,11 @@ export function Voice({
           setStatus('Speaking'),
         );
       } else {
-        setStatus('Requesting microphone');
-        const audio = await captureVoice(
-          devices.selected.audioinput,
-          signal,
-          () => setStatus('Listening'),
-          devices.selected.audiooutput,
-        );
-        signal.throwIfAborted();
+        const audio = mode;
         setStatus('Transcribing');
-        const result = await speech('transcribe', audio, signal);
+        const result = await speech('transcribe', audio, signal).finally(() =>
+          new Uint8Array(audio).fill(0),
+        );
         const data: unknown = await result.json();
         signal.throwIfAborted();
         if (
@@ -257,7 +270,7 @@ export function Voice({
         setNote(
           error instanceof UnclearSpeech
             ? 'Speech was unclear or outside the configured language. Nothing was sent. Please try again.'
-            : mode === 'talk'
+            : mode !== 'play'
               ? 'Could not transcribe. Check microphone access and local speech services.'
               : 'Could not play the reply. Check the speaker and local speech services.',
         );
@@ -269,74 +282,154 @@ export function Voice({
   useEffect(() => {
     if (chat.busy || !last || handled.current === last.id) return;
     handled.current = last.id;
-    if (enabled && spoken && reply && !document.hidden) void run('play');
+    if (enabled && sound && reply && !document.hidden) void run('play');
   });
-  if (!enabled) return null;
-  return (
-    <div className="voiceBar">
-      <label>
-        <input
-          type="checkbox"
-          checked={muted}
-          onChange={(event) => {
-            const value = event.target.checked;
-            setMuted(value);
-            if (
-              value &&
-              ['Requesting microphone', 'Listening', 'Transcribing'].includes(
-                status,
-              )
-            )
-              active.current?.abort();
-            localStorage.setItem('microphoneMuted', value ? 'yes' : 'no');
-          }}
-        />{' '}
-        Mute microphone
-      </label>
-      <label>
-        <input
-          type="checkbox"
-          checked={spoken}
-          onChange={(event) => {
-            const value = event.target.checked;
-            setSpoken(value);
-            if (
-              !value &&
-              status !== 'Listening' &&
-              status !== 'Requesting microphone' &&
-              status !== 'Transcribing'
-            )
-              active.current?.abort();
-            localStorage.setItem('spokenReplies', value ? 'on' : 'off');
-          }}
-        />{' '}
-        Spoken replies
-      </label>
-      {status ? (
-        <>
-          <span role="status">{status}</span>
-          <button onClick={() => active.current?.abort()}>Cancel</button>
-        </>
-      ) : (
-        <>
-          <button
-            disabled={muted || chat.busy || !!chat.draft}
-            onClick={() => void run('talk')}
-          >
-            <Icon name="mic" size={17} />
-            Talk
-          </button>
-          {reply && (
-            <button disabled={chat.busy} onClick={() => void run('play')}>
+  const submitWake = useEffectEvent((audio: ArrayBuffer) => {
+    if (!chat.draft && !document.hidden && handsFree) void run(audio);
+    else new Uint8Array(audio).fill(0);
+  });
+  const input = devices.selected.audioinput,
+    output = devices.selected.audiooutput;
+  const canListen =
+    enabled && visible && handsFree && !status && !chat.busy && !chat.draft;
+  useEffect(() => {
+    if (!canListen || document.hidden || active.current) return;
+    const controller = new AbortController();
+    waiting.current = controller;
+    const { signal } = controller;
+    setPhase('Preparing voice controls');
+    void listenForWake(
+      input,
+      output,
+      signal,
+      (value) => {
+        if (!signal.aborted) setPhase(value);
+      },
+      currentSound,
+    )
+      .then((bytes) => {
+        if (!signal.aborted) submitWake(bytes);
+        else new Uint8Array(bytes).fill(0);
+      })
+      .catch((error: unknown) => {
+        if (signal.aborted) return;
+        setHandsFree(false);
+        setMicError(
+          error instanceof DOMException && error.name === 'NotAllowedError'
+            ? 'Microphone blocked. Allow access in browser settings, then retry.'
+            : error instanceof Error && error.message === 'Audio blocked'
+              ? 'Your browser needs a click to enable audio.'
+              : 'Hands-free stopped. Check the microphone and local wake models.',
+        );
+      });
+    return () => {
+      controller.abort();
+      if (waiting.current === controller) waiting.current = null;
+    };
+  }, [canListen, input, output]);
+  const disableWake = () => {
+    waiting.current?.abort();
+    setHandsFree(false);
+    if (status === 'Transcribing') active.current?.abort();
+  };
+  if (!enabled)
+    return {
+      microphone: null,
+      controls: (
+        <small>
+          Try &ldquo;List lights&rdquo; or &ldquo;How bright is it?&rdquo;.
+          Changing a light requires write access.
+        </small>
+      ),
+    };
+  const microphone = microphoneStatus(handsFree, canListen, phase, micError);
+  const action = handsFree ? 'Stop listening' : 'Resume listening';
+  return {
+    microphone: (
+      <button
+        type="button"
+        className="micToggle"
+        data-state={microphone.state}
+        aria-label={action}
+        aria-describedby="mic-status"
+        title={microphone.description + ' - ' + action}
+        aria-pressed={handsFree}
+        onClick={() => {
+          if (handsFree) disableWake();
+          else {
+            setNote('');
+            setMicError('');
+            setPhase('Preparing voice controls');
+            setHandsFree(true);
+          }
+          localStorage.setItem('microphoneMuted', handsFree ? 'yes' : 'no');
+        }}
+      >
+        <Icon name={handsFree ? 'mic' : 'micOff'} size={22} />
+      </button>
+    ),
+    controls: (
+      <div className="voiceBar">
+        {status ? (
+          <>
+            <span role="status">{status}</span>
+            <button onClick={() => active.current?.abort()}>Cancel</button>
+          </>
+        ) : (
+          sound &&
+          reply && (
+            <button
+              title={
+                chat.busy
+                  ? 'Waiting for the reply'
+                  : 'Read the latest reply aloud'
+              }
+              disabled={chat.busy}
+              onClick={() => void run('play')}
+            >
               <Icon name="speaker" size={17} />
               Read aloud
             </button>
+          )
+        )}
+        <div className="wakeHint">
+          <span id="mic-status" role="status" className="micStatus">
+            {microphone.description}
+          </span>
+          {micError ? (
+            <div role="alert">{micError}</div>
+          ) : (
+            handsFree && (
+              <>
+                Say <strong>Hey Jarvis</strong>, wait for{' '}
+                {sound ? 'the chime' : 'the violet microphone'}, then ask your
+                question.
+              </>
+            )
           )}
-          <small role="status">
-            {note || (muted ? 'Microphone muted' : 'Pause to send')}
-          </small>
-        </>
-      )}
-    </div>
-  );
+          {!status && note && <div role="status">{note}</div>}
+        </div>
+      </div>
+    ),
+  };
+}
+
+function microphoneStatus(
+  enabled: boolean,
+  listening: boolean,
+  phase: WakePhase,
+  error: string,
+) {
+  if (error) return { state: 'error', description: error };
+  if (!enabled) return { state: 'off', description: 'Microphone disabled' };
+  if (!listening || phase === 'Listening ended')
+    return { state: 'paused', description: 'Listening paused' };
+  if (phase === 'Waiting for Hey Jarvis')
+    return {
+      state: 'idle',
+      description: 'Microphone ready. Waiting for Hey Jarvis',
+    };
+  if (phase === 'Wake detected' || phase === 'Listening for request')
+    return { state: 'active', description: phase };
+  return { state: 'pending', description: phase };
 }

@@ -1,3 +1,4 @@
+import { useSound } from './sound';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from './visuals';
@@ -66,13 +67,13 @@ export function DeviceList({ devices }: { devices: Devices }) {
     <section className="card">
       <header>
         <h2>Media devices</h2>
-        <Link to="/settings/media">
+        <Link title="Manage media devices" to="/settings/media">
           Manage <Icon name="arrow" size={16} />
         </Link>
       </header>
       {kinds.map((kind) => (
         <div className="row" key={kind}>
-          <span className="tile">
+          <span className="tile" title={details[kind].name}>
             <Icon name={details[kind].icon} />
           </span>
           <span>{details[kind].name}</span>
@@ -91,6 +92,7 @@ type OutputContext = AudioContext & {
   setSinkId?: (id: string) => Promise<void>;
 };
 export function MediaPanel({ devices }: { devices: Devices }) {
+  const { signal: sound } = useSound();
   const [active, setActive] = useState<Kind>();
   const [pending, setPending] = useState<Kind>();
   const [failure, setFailure] = useState('');
@@ -120,6 +122,11 @@ export function MediaPanel({ devices }: { devices: Devices }) {
       release.current = null;
     };
   }, [stop]);
+
+  useEffect(() => {
+    if (!sound && (active === 'audiooutput' || pending === 'audiooutput'))
+      stop();
+  }, [sound, active, pending, stop]);
 
   async function test(kind: Kind) {
     stop();
@@ -210,7 +217,11 @@ export function MediaPanel({ devices }: { devices: Devices }) {
     <section className="card media">
       <header>
         <h2>Test your devices</h2>
-        <button className="plain" onClick={() => void devices.refresh()}>
+        <button
+          className="plain"
+          title="Refresh media devices"
+          onClick={() => void devices.refresh()}
+        >
           <Icon name="refresh" size={16} /> Refresh
         </button>
       </header>
@@ -221,9 +232,14 @@ export function MediaPanel({ devices }: { devices: Devices }) {
       {kinds.map((kind) => {
         const info = details[kind],
           testing = active === kind || pending === kind;
+        const description = testing
+          ? info.name + (pending === kind ? ' test starting' : ' test active')
+          : kind === 'audiooutput' && !sound
+            ? 'Speaker muted'
+            : info.name;
         return (
           <div key={kind} className="device">
-            <label htmlFor={kind}>
+            <label htmlFor={kind} title={description}>
               <Icon name={info.icon} />
               {info.name}
             </label>
@@ -244,6 +260,12 @@ export function MediaPanel({ devices }: { devices: Devices }) {
               ))}
             </select>
             <button
+              disabled={kind === 'audiooutput' && !sound}
+              title={
+                kind === 'audiooutput' && !sound
+                  ? 'Unmute all sounds to test the speaker'
+                  : undefined
+              }
               className={testing ? 'danger' : 'secondary'}
               onClick={() => (testing ? stop() : void test(kind))}
             >
@@ -255,13 +277,14 @@ export function MediaPanel({ devices }: { devices: Devices }) {
               </small>
             )}
             {testing && (
-              <strong role="status" className="live">
+              <strong role="status" className="live" title={description}>
                 {info.name} {pending ? 'starting…' : 'active'}
               </strong>
             )}
             {kind === 'audioinput' && active === kind && (
               <meter
                 aria-label="Microphone level"
+                title="Live microphone level"
                 ref={meter}
                 min="0"
                 max="1"

@@ -178,6 +178,21 @@ header {
   gap: 24px;
   margin: 0 0 31px;
 }
+header .soundToggle {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--violet);
+}
+header .soundToggle:hover:not(:disabled) {
+  background: #efedff;
+  color: #3926ae;
+}
+.satellite header > div {
+  align-items: center;
+}
 .pageHead h1 {
   margin-right: auto;
 }
@@ -625,7 +640,7 @@ meter {
     display: flex;
   }
   .pageHead {
-    gap: 12px;
+    gap: 8px;
     margin-bottom: 21px;
   }
   aside {
@@ -868,11 +883,26 @@ main.pairing {
 
 .voiceBar {
   display: flex;
+  justify-content: center;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
   margin: 8px 0;
   font-size: 14px;
+}
+.wakeHint {
+  font-size: 13px;
+  flex-basis: 100%;
+  text-align: center;
+  line-height: 1.5;
+}
+.micStatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .voiceBar button {
   display: inline-flex;
@@ -884,10 +914,50 @@ main.pairing {
   font-weight: 600;
   padding: 9px 14px;
 }
+.composer:has(.micToggle) {
+  padding-left: 8px;
+}
+.composer .micToggle {
+  position: relative;
+  transition: none;
+  flex: none;
+  color: #687187;
+  background: transparent;
+  border-radius: 50%;
+}
+.composer .micToggle:hover:not(:disabled) {
+  color: #4934bc;
+  background: #efedff;
+}
+.micToggle:is([data-state='pending'], [data-state='idle'])::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b76b00;
+  box-shadow: 0 0 0 2px white;
+}
+.micToggle[data-state='idle']::after {
+  background: #138355;
+}
+.composer .micToggle[data-state='error'],
+.composer .micToggle[data-state='error']:hover:not(:disabled) {
+  color: #c12b40;
+  background: #fff0f2;
+}
+.composer .micToggle[data-state='active'],
+.composer .micToggle[data-state='active']:hover:not(:disabled) {
+  background: var(--violet);
+  color: white;
+  box-shadow: 0 0 0 4px #ede9ff;
+}
+.composer .micToggle:focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 2px;
+}
 .voiceBar span {
   font-weight: 650;
-}
-.voiceBar small {
-  flex: 1;
-  min-width: 90px;
 }

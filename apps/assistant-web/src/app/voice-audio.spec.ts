@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { captureVoice } from './voice-audio';
+import { captureVoice, playCue } from './voice-audio';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -13,7 +13,7 @@ function fakeAudio() {
   const tone = {
     start,
     stop: vi.fn(),
-    frequency: { value: 0 },
+    frequency: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() },
     connect: (node: unknown) => node,
     onended: () => undefined,
   };
@@ -129,4 +129,42 @@ it('cancels the cue without starting the recorder', async () => {
   await expect(pending).rejects.toThrow();
   expect(audio.record).not.toHaveBeenCalled();
   expect(audio.close).toHaveBeenCalled();
+});
+
+it('plays a short rising wake cue and lets mute end it without canceling capture', async () => {
+  const { tone } = fakeAudio();
+  const mic = new AbortController(),
+    sound = new AbortController();
+  const context = new AudioContext();
+  const cue = playCue('ready', context, mic.signal, sound.signal);
+  expect(tone.frequency.linearRampToValueAtTime).toHaveBeenCalledWith(
+    880,
+    2.09,
+  );
+  expect(tone.stop).toHaveBeenCalledWith(2.16);
+  sound.abort();
+  expect(tone.stop).toHaveBeenLastCalledWith();
+  tone.onended();
+  await cue;
+  await playCue('ready', context, mic.signal, sound.signal);
+  expect(tone.start).toHaveBeenCalledTimes(1);
+  expect(mic.signal.aborted).toBe(false);
+});
+
+it('ends listening with a lower falling cue and respects sound mute', async () => {
+  const { tone } = fakeAudio();
+  const mic = new AbortController(),
+    sound = new AbortController();
+  const context = new AudioContext();
+  const cue = playCue('inactive', context, mic.signal, sound.signal);
+  expect(tone.frequency.setValueAtTime).toHaveBeenCalledWith(520, 2);
+  expect(tone.frequency.linearRampToValueAtTime).toHaveBeenCalledWith(
+    330,
+    2.09,
+  );
+  tone.onended();
+  await cue;
+  sound.abort();
+  await playCue('inactive', context, mic.signal, sound.signal);
+  expect(tone.start).toHaveBeenCalledTimes(1);
 });

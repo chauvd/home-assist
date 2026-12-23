@@ -54,14 +54,20 @@ export function LightList({ lights }: { lights: LightSummary[] }) {
           <li key={i}>
             <strong>{light.name}</strong>
             {light.percent !== undefined && (
-              <span className="lightMeter">
+              <span
+                className="lightMeter"
+                title={light.name + ' brightness ' + light.percent + '%'}
+              >
                 <span aria-hidden="true">
                   <i style={{ width: light.percent + '%' }} />
                 </span>
                 {light.percent}%
               </span>
             )}
-            <span className={'lightPower ' + light.state}>
+            <span
+              className={'lightPower ' + light.state}
+              title={light.name + ' is ' + light.state}
+            >
               {light.state === 'on' ? 'On' : 'Off'}
             </span>
           </li>
