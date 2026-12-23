@@ -5,7 +5,11 @@ import type {
 } from '@home-assist/contracts';
 export type WriteResult = Pick<ActionResult, 'outcome' | 'observed'>;
 export interface LightingWriter {
-  execute(action: LightingAction, signal: AbortSignal): Promise<WriteResult>;
+  execute(
+    action: LightingAction,
+    signal: AbortSignal,
+    actorToken?: string,
+  ): Promise<WriteResult>;
 }
 export const WRITER = Symbol('WRITER');
 export class DeniedTarget extends Error {}

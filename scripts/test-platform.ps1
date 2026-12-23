@@ -16,7 +16,7 @@ function Assert-PlatformCalls([string[]]$Expected) {
     $calls.Clear()
 }
 
-$automation = 'compose -p home-assist-automation -f compose.home-assistant.yaml'
+$automation = 'compose -p home-assist-automation -f deployment/local/compose.home-assistant.yaml'
 $apps = 'compose -p home-assist -f compose.yaml -f compose.override.yaml'
 if (Test-Path -LiteralPath "$PSScriptRoot/../config/local" -PathType Container) {
     $apps += ' -f deployment/local/compose.settings.yaml'
@@ -26,6 +26,9 @@ if (Test-Path -LiteralPath "$PSScriptRoot/speech-gpu.local" -PathType Leaf) {
 }
 if (Test-Path -LiteralPath "$PSScriptRoot/../private/compose-haos.env" -PathType Leaf) {
     $apps += ' -f deployment/local/compose.household.yaml'
+}
+if (Test-Path -LiteralPath "$PSScriptRoot/../private/satellites.json" -PathType Leaf) {
+    $apps += ' -f deployment/local/compose.identity.yaml'
 }
 $checks = @("$automation config --quiet", "$apps config --quiet")
 $prepare = @("$apps build --pull --no-cache", "$automation pull")

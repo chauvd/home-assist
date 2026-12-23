@@ -56,6 +56,7 @@ export class ActionService {
     input: unknown,
     client: AbortSignal,
     requestId: string,
+    actorToken?: string,
   ): Promise<ActionResult> {
     let operation: LightingAction['tool'] | 'unrecognized' = 'unrecognized';
     let outcome: ActionResult['outcome'] | 'rejected' = 'rejected';
@@ -79,7 +80,11 @@ export class ActionService {
       try {
         if (signal.aborted) outcome = 'not_executed';
         else
-          ({ outcome, observed } = await this.writer.execute(action, signal));
+          ({ outcome, observed } = await this.writer.execute(
+            action,
+            signal,
+            actorToken,
+          ));
       } catch (error) {
         if (error instanceof DeniedTarget) throw new ForbiddenException();
         outcome = 'unknown';

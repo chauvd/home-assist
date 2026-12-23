@@ -1,3 +1,4 @@
+import { HomeAuth } from './clients/home-auth';
 import { APP_GUARD } from '@nestjs/core';
 import { BrowserController, BrowserSessions } from './clients/browser';
 import {
@@ -39,6 +40,7 @@ import { SpeechModule } from './speech/speech.module';
   ],
   providers: [
     BrowserSessions,
+    HomeAuth,
     { provide: APP_GUARD, useClass: ClientIdentityGuard },
     AgentService,
     SatelliteService,

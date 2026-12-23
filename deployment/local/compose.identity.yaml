@@ -1,0 +1,12 @@
+# Loaded only with the integrated API and a local assignments file.
+services:
+  provision:
+    profiles: [legacy-pairing]
+  api:
+    depends_on: !reset {}
+    environment:
+      ASSISTANT_SATELLITES_FILE: /run/secrets/satellite_assignments
+    secrets: [satellite_assignments]
+secrets:
+  satellite_assignments:
+    file: ./private/satellites.json

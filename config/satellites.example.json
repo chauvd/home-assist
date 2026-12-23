@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "satellites": [
+    {
+      "id": "office",
+      "userId": "00000000000000000000000000000000",
+      "control": false
+    }
+  ]
+}

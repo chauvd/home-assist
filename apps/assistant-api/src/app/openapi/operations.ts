@@ -69,7 +69,62 @@ const lightSchema = object({
   brightness: { type: 'integer', minimum: 0, maximum: 255, nullable: true },
   area: { ...string, nullable: true },
 });
+const turnHeaders = [
+  {
+    in: 'header',
+    name: 'X-Turn-Id',
+    schema: { type: 'string', format: 'uuid' },
+    description:
+      'Unique UUID v4 per user request. Required in Home Assistant identity mode. Preserve across reconnects.',
+  },
+  {
+    in: 'header',
+    name: 'X-Voice-Turn',
+    schema: { type: 'string', enum: ['1'] },
+    description:
+      'Marks a spoken request for duplicate wake suppression. Grants no permissions.',
+  },
+];
 export const operations = {
+  browserAuth: {
+    tag: 'Clients',
+    summary: 'Discover browser sign-in mode',
+    description: 'Same-origin loopback only.',
+    output: json(object({ mode: choice('local', 'home-assistant') })),
+    errors: [403],
+  },
+  browserLogin: {
+    tag: 'Clients',
+    summary: 'Start Home Assistant sign-in',
+    description:
+      'Start a five-minute authorization code flow with PKCE. The optional satellite ID must belong to the signed-in user.',
+    input: json(
+      object(
+        {
+          id: string,
+          speech: { type: 'boolean' },
+          satellite: { type: 'boolean' },
+        },
+        ['speech', 'satellite'],
+      ),
+    ),
+    output: json(object({ url: string })),
+    errors: [400, 403, 503],
+  },
+  browserCallback: {
+    tag: 'Clients',
+    summary: 'Complete Home Assistant login',
+    description:
+      'Exchanges the one-time code on the API and redirects to the local UI. Requires the login cookie and matching state.',
+    output: json(object({})),
+    parameters: ['code', 'state'].map((name) => ({
+      name,
+      in: 'query',
+      required: true,
+      schema: string,
+    })),
+    errors: [403],
+  },
   browserSession: {
     tag: 'Clients',
     summary: 'Check a paired local browser session',
@@ -77,7 +132,14 @@ export const operations = {
       'Validates the same-origin browser cookie without returning credentials.',
     browser: true,
     output: json(
-      object({ status: choice('paired'), speech: { type: 'boolean' } }),
+      object(
+        {
+          status: choice('paired'),
+          speech: { type: 'boolean' },
+          homeAuthenticated: { type: 'boolean' },
+        },
+        ['status', 'speech'],
+      ),
     ),
     errors: [401, 403],
   },
@@ -100,6 +162,7 @@ export const operations = {
     errors: [401, 403, 503],
   },
   browserLights: {
+    parameters: turnHeaders,
     tag: 'Satellite',
     summary: 'List, inspect or operate the approved light',
     description:
@@ -130,13 +193,14 @@ export const operations = {
         ['kind', 'text'],
       ),
     ),
-    errors: [400, 401, 403, 429, 503, 504],
+    errors: [400, 401, 403, 409, 429, 503, 504],
   },
   satelliteTurn: {
+    parameters: turnHeaders,
     tag: 'Satellite',
     summary: 'Submit one typed or transcribed turn',
     description:
-      'Workstation identity required. Chat and household operations require separate permissions. Use a fresh UUID per conversation. Reset clears chat history and the last light reference.',
+      'A registered Home Assistant token or standalone workstation identity is required. Chat and household operations require separate permissions. Use a fresh UUID per conversation. Reset clears chat history and the last light reference.',
     input: json({
       oneOf: [
         object({
@@ -169,13 +233,13 @@ export const operations = {
         ['kind', 'text'],
       ),
     ),
-    errors: [400, 404, 429, 502, 504],
+    errors: [400, 404, 409, 429, 502, 504],
   },
   pairBrowser: {
     tag: 'Clients',
     summary: 'Pair a local browser',
     description:
-      'Exchange a single-use code within five minutes from the same loopback origin. Sets an HttpOnly session cookie for eight hours.',
+      'Standalone mode only. Exchange a single-use code within five minutes from the same loopback origin. Sets an HttpOnly session cookie for eight hours.',
     input: json(
       object(
         {
@@ -192,7 +256,7 @@ export const operations = {
     tag: 'Clients',
     summary: 'Sign out of this browser',
     description:
-      'Same-origin loopback only. Invalidates and clears the session cookie.',
+      'Same-origin loopback only. Invalidates the local cookie and requests Home Assistant refresh token revocation.',
     output: status('signed_out'),
     errors: [403],
   },
@@ -473,6 +537,9 @@ export const operations = {
 export type OperationId = keyof typeof operations;
 // Every operation must explicitly select a client scope or its own access policy.
 export const clientScopes: Record<OperationId, Scope | null> = {
+  browserAuth: null,
+  browserLogin: null,
+  browserCallback: null,
   browserSession: null,
   browserPhrases: null,
   browserLights: null,
@@ -502,6 +569,7 @@ const failures: Record<number, string> = {
   401: 'Authentication required or operation disabled',
   403: 'Entity or operation not approved',
   404: 'Session not found or expired',
+  409: 'Duplicate turn suppressed',
   413: 'Payload too large',
   422: 'No speech detected or configured language mismatch',
   429: 'Provider busy',
@@ -528,7 +596,8 @@ export const components = {
     satellite: {
       type: 'http',
       scheme: 'bearer',
-      description: 'Local satellite key only. Keep it outside browser clients.',
+      description:
+        'Use a registered Home Assistant token in identity mode or a local satellite key in standalone mode. Never put bearer credentials in browser code.',
     },
     writer: {
       type: 'http',
@@ -593,7 +662,9 @@ export function operation(id: OperationId) {
       ? { requestBody: { required: true, content: spec.input } }
       : {}),
     responses: {
-      200: { description: 'Success', headers, content: spec.output },
+      ...(id === 'browserCallback'
+        ? { 303: { description: 'Return to the local assistant', headers } }
+        : { 200: { description: 'Success', headers, content: spec.output } }),
       ...Object.fromEntries(
         [...(spec.errors ?? []), ...(scope ? [401, 403, 503] : []), 500].map(
           (code) => [code, { $ref: '#/components/responses/Error' + code }],

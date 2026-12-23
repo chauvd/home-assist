@@ -21,6 +21,34 @@ function mockFetch() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('local inference', () => {
+  it.each(['[light] is on.', '[light] is off.'])(
+    'requests a tool-free draft for validation: %s',
+    async (answer) => {
+      const request = mockFetch()
+        .mockResolvedValueOnce(Response.json(local))
+        .mockResolvedValueOnce(
+          Response.json({
+            done: true,
+            done_reason: 'stop',
+            message: { role: 'assistant', content: answer },
+          }),
+        );
+      const result = await new OllamaProvider(config).summarizeLight(
+        { kind: 'lights.state', result: 'on' },
+        signal,
+      );
+      expect(result).toBe(answer);
+      expect(
+        JSON.parse(String(request.mock.calls[1][1]?.body)).format,
+      ).toBeUndefined();
+      const body = JSON.parse(String(request.mock.calls[1][1]?.body));
+      expect(body).toMatchObject({
+        options: { temperature: 0 },
+        stream: false,
+      });
+      expect(body.tools).toBeUndefined();
+    },
+  );
   it.each([
     ['read_light_power', {}, 'power'],
     ['read_light_brightness', {}, 'brightness'],

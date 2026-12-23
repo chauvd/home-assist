@@ -29,3 +29,13 @@ The terminal can exercise the command path without audio or a language model. Ge
 ## Security and Operational Considerations
 
 The API binds to loopback. Browser sessions cannot call the terminal endpoint. Registry changes invalidate terminal conversation references and key rotation clears terminal household grants. Sign-out revokes the browser session. A denied or uncertain action is never replayed. Disconnection cannot undo an already dispatched command. See [provisioning and rollback](../development/satellite.md) and the [trusted LAN decision](0017-trusted-home-network.md).
+
+## Room isolation and delivery
+
+Accepted on 2026-12-23 for integrated loopback clients. In Home Assistant identity mode, use the verified user credential for reads and writes. Keep device and area management in Home Assistant. Apply the existing API read and write policies to every satellite. Control defaults to read-only. Satellite-specific room routing is deferred. Keep the single-light deployment limit. Standalone terminals retain the local registry. Recheck authorization after lookup and before dispatch. Room membership grants no new entity or operation. Suppress duplicate turn IDs per session or terminal credential and matching spoken writes within three seconds. Keep bounded metadata in memory and never replay an uncertain command. See [authenticated turns](../development/api.md#authenticated-turns). API restart invalidates browser sessions and clears in-memory replay tracking.
+
+## Spoken lighting summaries
+
+Accepted on 2026-12-23. Keep wording separate from execution and verification. Local Ollama drafts one short sentence at temperature zero using normalized lighting facts. It receives no candidate sentences, tools or conversation history. The API validates the whole sentence against supported English phrasing, including the exact power state, percentage or group counts and a single light placeholder for individual readings. Only verified actions can use first-person execution claims. The API substitutes the device name after validation. The model receives no credentials, entity identifiers, device names or original user request in this step.
+
+The API uses a deterministic description if generation exceeds 2.5 seconds, fails validation or is unavailable. This initial phrasing set is English only. Other configured languages skip model generation and retain English lighting text. Keep errors, clarification, unknown outcomes and unverified commands deterministic. Never retry an action because phrasing or playback failed. Detailed rows remain available in chat. Do not persist household replies or send them to telemetry. Phase 13 covers optional troubleshooting history.

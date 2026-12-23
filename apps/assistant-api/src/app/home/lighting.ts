@@ -37,11 +37,11 @@ export function approved(policy: Policy, action: LightingAction) {
 
 export class HomeLighting extends HomeRest implements LightingWriter {
   constructor(
-    connection: Pick<HomeConfig, 'origin' | 'token'>,
+    private readonly endpoint: Pick<HomeConfig, 'origin' | 'token'>,
     private readonly policy: Policy,
     private readonly verification: () => LightingVerification,
   ) {
-    super(connection);
+    super(endpoint);
   }
   private async inspectLight(
     id: string,
@@ -138,7 +138,16 @@ export class HomeLighting extends HomeRest implements LightingWriter {
   async execute(
     action: LightingAction,
     signal: AbortSignal,
+    actorToken?: string,
   ): Promise<WriteResult> {
+    if (actorToken !== undefined) {
+      if (!actorToken) throw new DeniedTarget();
+      return new HomeLighting(
+        { origin: this.endpoint.origin, token: actorToken },
+        this.policy,
+        this.verification,
+      ).execute(action, signal);
+    }
     if (!approved(this.policy, action)) throw new DeniedTarget();
     const settings = this.verification();
     const id = action.arguments.entityId;

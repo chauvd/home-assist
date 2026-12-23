@@ -27,3 +27,9 @@ Each file is replaced atomically. The pair spans two volumes, so an interrupted 
 ## Security and Operational Considerations
 
 Docker administrators and host administrators are trusted. Restrict Docker access and protect both volumes and backups. A hash cannot recover a missing key. Restoring an old registry can reverse revocation, so reconcile current access decisions before resuming service. Use encrypted authenticated transport before deployment beyond the workstation. See [operator procedures](../deployment/README.md#workstation-identity).
+
+## Home Assistant identity extension
+
+Accepted on 2026-12-23. In integrated deployments with [satellite assignments](../development/satellite.md#browser-sign-in), replace workstation pairing with the [Home Assistant authorization flow](https://contributors.home-assistant.io/core/internals/auth-api/). Standalone provisioning remains available only when this mode is disabled.
+
+Use authorization codes with S256 PKCE and a state cookie. The API holds tokens in memory and issues an opaque HttpOnly browser session lasting up to eight hours or until restart. Logout requests remote revocation. Docker terminals use dedicated long-lived Home Assistant tokens pinned by SHA-256 fingerprint. Verify the current Home Assistant user and local assignment on each protected request. Deny access when verification fails. A profile selector only disambiguates assignments owned by the signed-in user. Separate browser profiles isolate sessions.

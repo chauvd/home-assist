@@ -42,7 +42,7 @@ export async function browserLightIdentity(
       (writes && process.env.ASSISTANT_BROWSER_LIGHT_WRITES !== 'true')
     )
       return false;
-    if (integrated) return sessions.valid(req);
+    if (integrated) return sessions.authorized(req);
     try {
       const check = await fetch(
         'http://127.0.0.1:' + port + '/api/browser/session',
@@ -66,22 +66,28 @@ export async function browserLightIdentity(
         !!result &&
         typeof result === 'object' &&
         'status' in result &&
-        result.status === 'paired'
+        result.status === 'paired' &&
+        !('roomBound' in result) &&
+        !('homeAuthenticated' in result)
       );
     } catch {
       throw new ServiceUnavailableException();
     }
   }
   if (!(await stillAuthorized())) throw new UnauthorizedException();
+  const grant = integrated ? sessions.grant(req) : undefined;
+  const device = grant?.assignment;
   return {
-    id: 'browser',
+    id: device ? 'browser-' + device.id : 'browser',
+    homeToken: grant?.token,
     revision: createHash('sha256')
       .update(cookie)
       .update(writes ? 'write' : 'read')
       .digest('hex'),
-    scopes: writes
-      ? (['home.read', 'home.write'] as const)
-      : (['home.read'] as const),
+    scopes:
+      writes && (!device || device.control)
+        ? (['home.read', 'home.write'] as const)
+        : (['home.read'] as const),
     stillAuthorized,
   };
 }

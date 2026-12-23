@@ -22,19 +22,22 @@ export function renderReference(doc: ApiDocument) {
   for (const [path, methods] of Object.entries(doc.paths)) {
     for (const [verb, op] of Object.entries(methods)) {
       const tag = op.tags[0];
-      const success = op.responses[200].content;
+      const success =
+        200 in op.responses
+          ? block('200 - Response', op.responses[200].content)
+          : block('303 - Redirect', op.responses[303].description);
       const failures = Object.keys(op.responses)
-        .filter((code) => code !== '200')
+        .filter((code) => Number(code) >= 400)
         .map(
           (code) =>
             code + ' ' + doc.components.responses['Error' + code].description,
         );
       const row = `<details id="${op.operationId}"><summary><b class="${verb}">${verb.toUpperCase()}</b> <code>${escape(path)}</code> <span>${escape(op.summary)}</span></summary>
  <article><p>${escape(op.description)}</p>
- ${op.security ? '<p><strong>Bearer authentication</strong> · ' + escape(doc.components.securitySchemes['satellite' in op.security[0] ? 'satellite' : 'writer' in op.security[0] ? 'writer' : 'reader'].description) + (op.security.length > 1 ? ' A paired browser session is also accepted.' : '') + '</p>' : ''}
- ${op.parameters ? block('Path parameters', op.parameters) : ''}
+ ${op.security && 'browser' in op.security[0] ? '<p>Same-origin browser session required.</p>' : op.security ? '<p><strong>Bearer authentication</strong> · ' + escape(doc.components.securitySchemes['satellite' in op.security[0] ? 'satellite' : 'writer' in op.security[0] ? 'writer' : 'reader'].description) + (op.security.length > 1 ? ' A paired browser session is also accepted.' : '') + '</p>' : ''}
+ ${op.parameters ? block('Parameters', op.parameters) : ''}
  ${op.requestBody ? block('Request body', op.requestBody.content) : ''}
- ${block('200 · Response', success)}
+ ${success}
  <h3>Errors</h3><p>${escape(failures.join(' · '))}</p></article></details>`;
       if (!groups.has(tag)) groups.set(tag, []);
       groups.get(tag)?.push(row);

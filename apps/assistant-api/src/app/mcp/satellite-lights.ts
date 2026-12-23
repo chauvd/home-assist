@@ -11,7 +11,11 @@ import { createMcpLightReader } from './http';
 
 export const SATELLITE_LIGHTS = Symbol('satellite lights');
 export interface SatelliteLights {
-  lookup(signal: AbortSignal): Promise<{
+  lookup(
+    signal: AbortSignal,
+
+    actorToken?: string,
+  ): Promise<{
     lights: NamedLight[];
     state: (
       id: string,
@@ -85,7 +89,7 @@ export function satelliteLights(
     aliases.some((s) => s.length > 80 || /\p{Cc}/u.test(s))
   )
     throw new SettingsError('Invalid satellite light aliases');
-  const { origin, token } = config;
+  const { origin, token: defaultToken } = config;
   let active = 0;
   async function bounded<T>(work: () => Promise<T>) {
     if (active >= 4) throw new HttpException('busy', 429);
@@ -99,7 +103,7 @@ export function satelliteLights(
     }
   }
   return {
-    lookup(signal) {
+    lookup(signal, token = defaultToken) {
       return bounded(async () => {
         const endpoint = await connectionOrigin(origin, signal);
         const reference = await new LightReference({
@@ -107,7 +111,13 @@ export function satelliteLights(
           token,
         }).read(id, signal);
         return {
-          lights: [{ id, name: reference.name, aliases }],
+          lights: [
+            {
+              id,
+              name: reference.name,
+              aliases,
+            },
+          ],
           state: (
             target: string,
             stop: AbortSignal,

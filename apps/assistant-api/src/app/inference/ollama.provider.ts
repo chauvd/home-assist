@@ -6,6 +6,7 @@ import {
   type LanguageModel,
   type LightRead,
   type ChatContext,
+  type SummaryFacts,
 } from './language-model';
 import type { ollamaConfig } from './ollama.config';
 import { readLines, parseRecord, readChat, record } from './ollama-response';
@@ -187,6 +188,65 @@ export class OllamaProvider implements LanguageModel {
         resolve();
       });
     });
+  }
+
+  async summarizeLight(facts: SummaryFacts, client: AbortSignal) {
+    if (
+      !this.config.model ||
+      this.active >= this.config.concurrency ||
+      this.warming ||
+      this.language.code !== 'en'
+    )
+      return null;
+    const signal = AbortSignal.any([
+      client,
+      this.shutdown.signal,
+      AbortSignal.timeout(this.config.timeoutMs),
+    ]);
+    this.active++;
+    try {
+      const thinking = await this.checkModel(signal);
+      const result = await this.json(
+        await this.request(
+          '/api/chat',
+          {
+            model: this.config.model,
+            stream: false,
+            keep_alive: this.config.keepAliveSeconds,
+            ...(thinking ? { think: false } : {}),
+            options: { temperature: 0, num_predict: 96 },
+            messages: [
+              {
+                role: 'system',
+                content:
+                  'Write one short, conversational English sentence for a home speaker. Keep the exact state and percentage. No extra facts, quotes, markdown or explanations. ' +
+                  (facts.outcome === 'verified'
+                    ? "Confirm the completed command in first person and past tense. Use the literal placeholder [light] once, for example I've turned on the [light] light for you."
+                    : facts.kind === 'lights.list' && /^\d/.test(facts.result)
+                      ? 'Report both counts in digits with their on and off labels. Do not include a device name.'
+                      : 'Report the current reading in present tense. Use the literal placeholder [light] once as the subject. No command was issued. Do not use first person. Omit brightness when no percentage is provided.'),
+              },
+              { role: 'user', content: JSON.stringify(facts) },
+            ],
+          },
+          signal,
+        ),
+        signal,
+      );
+      const message = result.message;
+      if (
+        result.done !== true ||
+        result.done_reason !== 'stop' ||
+        !record(message) ||
+        message.role !== 'assistant' ||
+        message.tool_calls !== undefined ||
+        typeof message.content !== 'string'
+      )
+        return null;
+      return message.content.trim();
+    } finally {
+      this.active--;
+    }
   }
 
   // Only offer projections of an already scoped read. Free text, target IDs

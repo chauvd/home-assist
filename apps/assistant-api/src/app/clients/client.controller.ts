@@ -1,4 +1,7 @@
+import { HomeAuth, type HomeGrant } from './home-auth';
+import type { Scope } from './registry';
 import {
+  BadRequestException,
   Controller,
   Get,
   Injectable,
@@ -24,14 +27,16 @@ import {
 import { authenticate, registryName } from './registry';
 
 export type ClientRequest = IncomingMessage & {
-  clientIdentity?: NonNullable<ReturnType<typeof authenticate>>;
+  clientIdentity?: { id: string; scopes: Scope[] };
   registryRevision?: string;
+  homeGrant?: HomeGrant;
   stillAuthorized?: () => Promise<boolean>;
 };
 
 @Injectable()
 export class ClientIdentityGuard implements CanActivate {
   constructor(
+    @Inject(HomeAuth) private readonly auth: HomeAuth,
     @Inject(BrowserSessions) private readonly sessions: BrowserSessions,
   ) {}
   async canActivate(context: ExecutionContext) {
@@ -43,7 +48,10 @@ export class ClientIdentityGuard implements CanActivate {
     const scope = clientScopes[operation];
     if (scope === null) return true;
     if (!scope) throw new ForbiddenException();
-    if (req.headers.authorization === undefined && this.sessions.valid(req)) {
+    if (
+      req.headers.authorization === undefined &&
+      (await this.sessions.authorized(req))
+    ) {
       requireLocalBrowser(req);
       if (scope === 'diagnostics' || scope === 'chat') return true;
       if (
@@ -52,6 +60,40 @@ export class ClientIdentityGuard implements CanActivate {
       )
         return true;
       throw new ForbiddenException();
+    }
+    if (this.auth.enabled) {
+      if (!req.headers.authorization) throw new UnauthorizedException();
+      if (
+        req.headers.origin ||
+        req.headers['sec-fetch-site'] ||
+        req.headers.cookie
+      )
+        throw new ForbiddenException();
+      const grant = await this.auth.machine(req.headers.authorization);
+      const p = grant.assignment;
+      const scopes: Scope[] = ['identity', 'diagnostics', 'chat', 'home.read'];
+      if (p.control) scopes.push('home.write');
+      if (!scopes.includes(scope)) throw new ForbiddenException();
+      if (operation === 'satelliteTurn') {
+        const voice = req.headers['x-voice-turn'];
+        if (voice !== undefined && voice !== '1')
+          throw new BadRequestException();
+        const turn = req.headers['x-turn-id'];
+        this.auth.claimMachine(
+          grant,
+          typeof turn === 'string' ? turn : undefined,
+        );
+        req.homeGrant = grant;
+        req.registryRevision = createHash('sha256')
+          .update(JSON.stringify(p))
+          .digest('hex');
+        req.stillAuthorized = async () => {
+          await this.auth.verify(grant);
+          return true;
+        };
+      }
+      req.clientIdentity = { id: p.id, scopes };
+      return true;
     }
     const key = /^Bearer (sat_[a-f0-9]{64})$/.exec(
       req.headers.authorization ?? '',

@@ -1,3 +1,8 @@
+import {
+  LANGUAGE_MODEL,
+  type LanguageModel,
+} from '../inference/language-model';
+import { presentResult, type LightResult } from './light-summary';
 import { chooseRead, readSubject, type SelectRead } from './read-selection';
 import { Settings } from '../configuration/settings';
 import {
@@ -34,6 +39,8 @@ interface Session {
   chat?: string;
 }
 type Identity = {
+  homeToken?: string;
+  voice?: boolean;
   selectRead?: SelectRead;
   id: string;
   scopes: readonly Scope[];
@@ -63,7 +70,7 @@ function outcome(result: ActionResult, description: string): SatelliteReply {
         '.'
       : '';
   const messages = {
-    verified: description + ' Verified.',
+    verified: description,
     executed: 'Command sent, but the new state could not be verified.',
     unknown:
       'The command outcome is unknown. Check the light before trying again.',
@@ -79,9 +86,11 @@ function outcome(result: ActionResult, description: string): SatelliteReply {
 
 @Injectable()
 export class SatelliteService {
+  private readonly recentVoiceWrites = new Map<string, number>();
   private readonly sessions = new Map<string, Session>();
   private readonly shutdown = new AbortController();
   constructor(
+    @Inject(LANGUAGE_MODEL) private readonly model: LanguageModel,
     @Inject(Settings) private readonly settings: Settings,
     @Inject(AgentService) private readonly agent: AgentService,
     @Inject(ActionService) private readonly actions: ActionService,
@@ -130,7 +139,7 @@ export class SatelliteService {
         requestId,
       );
       result = reply.outcome ?? reply.kind;
-      return reply;
+      return await presentResult(reply, this.model, signal);
     } catch (error) {
       session.last = undefined;
       if (error instanceof ForbiddenException) result = 'denied';
@@ -162,7 +171,7 @@ export class SatelliteService {
     session: Session,
     signal: AbortSignal,
     requestId: string,
-  ): Promise<SatelliteReply> {
+  ): Promise<LightResult> {
     const previous = session.last;
     session.last = undefined;
     if (intent.kind === 'chat') {
@@ -188,7 +197,8 @@ export class SatelliteService {
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
     let light;
     try {
-      const view = await this.home.lookup(deadline);
+      const view = await this.home.lookup(deadline, identity.homeToken);
+      if (!view.lights.length) return clarify;
       if (!(await identity.stillAuthorized())) throw new ForbiddenException();
       deadline.throwIfAborted();
       const unresolvedQuestion =
@@ -234,6 +244,7 @@ export class SatelliteService {
             throw new ForbiddenException();
           return {
             kind: 'lights.state',
+            fact: { name: subject.name, value: describe(reading, level) },
             text: subject.name + ' is ' + describe(reading, level) + '.',
           };
         } catch (error) {
@@ -288,6 +299,10 @@ export class SatelliteService {
         session.last = light.id;
         return {
           kind: 'lights.state',
+          fact: {
+            name: light.name,
+            value: describe(state, intent.kind === 'level'),
+          },
           text:
             light.name +
             ' is ' +
@@ -320,19 +335,39 @@ export class SatelliteService {
             tool: intent.on ? 'lights.on' : 'lights.off',
             arguments: { entityId: light.id },
           };
-    const executed = await this.actions.execute(action, signal, requestId);
+    if (identity.homeToken && !(await identity.stillAuthorized()))
+      throw new ForbiddenException();
+    signal.throwIfAborted();
+    if (identity.voice && identity.homeToken) {
+      // Coalesce the same deterministic action heard by two microphones.
+      const now = Date.now();
+      for (const [key, until] of this.recentVoiceWrites)
+        if (until <= now) this.recentVoiceWrites.delete(key);
+      const key = JSON.stringify(action);
+      if (this.recentVoiceWrites.has(key))
+        throw new HttpException('duplicate', 409);
+      this.recentVoiceWrites.set(key, now + 3000);
+    }
+    const executed = await this.actions.execute(
+      action,
+      signal,
+      requestId,
+      identity.homeToken,
+    );
     const actual = executed.observed?.brightness;
-    const description =
+    const value =
       intent.kind === 'brightness'
-        ? light.name +
-          ' is set to ' +
+        ? 'set to ' +
           (actual === undefined
             ? intent.percent
             : Math.round((actual * 100) / 255)) +
-          '%.'
-        : light.name + ' is ' + (intent.on ? 'on.' : 'off.');
-
-    if (executed.outcome === 'verified') session.last = light.id;
-    return outcome(executed, description);
+          '%'
+        : intent.on
+          ? 'on'
+          : 'off';
+    const reply = outcome(executed, light.name + ' is ' + value + '.');
+    if (executed.outcome !== 'verified') return reply;
+    session.last = light.id;
+    return { ...reply, fact: { name: light.name, value } };
   }
 }

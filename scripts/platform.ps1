@@ -18,7 +18,7 @@ if (!$HomeAssistantProvider) {
 }
 $manageAutomation = $HomeAssistantProvider -eq 'Docker'
 $target = if ($manageAutomation) { 'Home Assistant and development applications' } else { 'Development applications only' }
-$automation = @('-p', 'home-assist-automation', '-f', 'compose.home-assistant.yaml')
+$automation = @('-p', 'home-assist-automation', '-f', 'deployment/local/compose.home-assistant.yaml')
 $apps = @('-p', 'home-assist', '-f', 'compose.yaml', '-f', 'compose.override.yaml')
 
 if (Test-Path -LiteralPath "$PSScriptRoot/../config/local" -PathType Container) {
@@ -31,6 +31,13 @@ if (Test-Path -LiteralPath "$PSScriptRoot/speech-gpu.local" -PathType Leaf) {
 
 if (Test-Path -LiteralPath "$PSScriptRoot/../private/compose-haos.env" -PathType Leaf) {
     $apps += @('-f', 'deployment/local/compose.household.yaml')
+}
+if (Test-Path -LiteralPath "$PSScriptRoot/../private/satellites.json" -PathType Leaf) {
+    if (!(Test-Path -LiteralPath "$PSScriptRoot/../private/compose-haos.env" -PathType Leaf)) {
+        throw 'Home Assistant satellite authentication requires the integrated household overlay.'
+    }
+    if ($ProvisionWorkstation) { throw 'Home Assistant sign-in replaces workstation provisioning.' }
+    $apps += @('-f', 'deployment/local/compose.identity.yaml')
 }
 function Invoke-PlatformCompose {
     param([string[]]$Project, [string[]]$Command)

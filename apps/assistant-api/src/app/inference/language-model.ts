@@ -10,7 +10,16 @@ export interface ChatContext {
 }
 
 export type LightRead = 'power' | 'brightness';
+export interface SummaryFacts {
+  readonly kind: 'lights.list' | 'lights.state' | 'action';
+  readonly outcome?: 'verified';
+  readonly result: string;
+}
 export interface LanguageModel {
+  summarizeLight?(
+    result: SummaryFacts,
+    signal: AbortSignal,
+  ): Promise<string | null>;
   selectLightRead?(
     message: string,
     signal: AbortSignal,

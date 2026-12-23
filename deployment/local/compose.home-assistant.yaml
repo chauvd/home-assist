@@ -11,7 +11,7 @@ services:
       - '127.0.0.1:8123:8123'
     volumes:
       - config:/config
-      - ./backups/home-assistant:/config/backups
+      - ../../backups/home-assistant:/config/backups
     healthcheck:
       test:
         - CMD

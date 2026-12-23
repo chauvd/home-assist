@@ -15,6 +15,7 @@ const codes: Record<number, string> = {
   401: 'unauthorized',
   403: 'forbidden',
   404: 'not_found',
+  409: 'duplicate_turn',
   413: 'too_large',
   415: 'unsupported_media',
   429: 'busy',

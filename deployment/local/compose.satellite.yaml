@@ -1,0 +1,21 @@
+# Optional terminal satellite. Run alongside the existing web container.
+services:
+  satellite:
+    build:
+      context: .
+      dockerfile: deployment/local/Dockerfile
+      target: satellite
+    profiles: [satellite]
+    network_mode: service:web
+    init: true
+    stdin_open: true
+    tty: true
+    read_only: true
+    environment:
+      PORT: '4200'
+      ASSISTANT_HA_TOKEN_FILE: /run/secrets/satellite_token
+    secrets: [satellite_token]
+    command: ['node', 'scripts/satellite-chat.mjs']
+secrets:
+  satellite_token:
+    file: ./private/satellite.token

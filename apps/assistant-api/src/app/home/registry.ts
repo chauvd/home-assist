@@ -14,6 +14,18 @@ function lookup(rows: unknown, key: string, id: string) {
   return row;
 }
 
+export class InvalidHomeSession extends Error {}
+const currentUser = Symbol('current user');
+export async function homeUser(
+  origin: string,
+  token: string,
+  signal: AbortSignal,
+) {
+  const id = await registry(origin, token, signal, currentUser);
+  if (!id) return invalid();
+  return id;
+}
+
 // One authenticated exchange per read. Only issue the next command after
 // validating the response to the previous one.
 export function registry(
@@ -26,13 +38,13 @@ export function registry(
   origin: string,
   token: string,
   signal: AbortSignal,
-  entity?: string,
+  entity?: string | typeof currentUser,
 ): Promise<string | null>;
 export async function registry(
   origin: string,
   token: string,
   signal: AbortSignal,
-  entity?: string | readonly string[],
+  entity?: string | readonly string[] | typeof currentUser,
 ): Promise<string | string[] | null> {
   const destination = await connectionOrigin(origin, signal);
   signal.throwIfAborted();
@@ -41,8 +53,13 @@ export async function registry(
       destination.replace(/^http/, 'ws') + '/api/websocket',
     );
     let phase:
-      'connect' | 'authentication' | 'ping' | 'entity' | 'device' | 'area' =
-      'connect';
+      | 'user'
+      | 'connect'
+      | 'authentication'
+      | 'ping'
+      | 'entity'
+      | 'device'
+      | 'area' = 'connect';
     let id = 0;
     const areas = new Set<string>();
     const devices = new Set<string>();
@@ -89,7 +106,16 @@ export async function registry(
         return;
       }
       if (phase === 'authentication') {
+        if (frame.type === 'auth_invalid' && entity === currentUser) {
+          reject(new InvalidHomeSession());
+          return fail();
+        }
         if (frame.type !== 'auth_ok') return fail();
+        if (entity === currentUser) {
+          phase = 'user';
+          command('auth/current_user');
+          return;
+        }
         if (entity) {
           phase = 'entity';
           if (typeof entity === 'string')
@@ -109,8 +135,18 @@ export async function registry(
         return frame.type === 'pong' ? finish(null) : fail();
       if (frame.type !== 'result' || frame.success !== true) return fail();
       const row = frame.result;
+      if (phase === 'user') {
+        if (
+          !record(row) ||
+          typeof row.id !== 'string' ||
+          !/^[a-f0-9]{32}$/.test(row.id) ||
+          row.is_active === false
+        )
+          return fail();
+        return finish(row.id);
+      }
       if (phase === 'entity') {
-        if (!entity || !record(row)) return fail();
+        if (!entity || entity === currentUser || !record(row)) return fail();
         if (typeof entity === 'string') collect(row, entity);
         else
           for (const id of entity) {
@@ -129,6 +165,13 @@ export async function registry(
         const names = [...areas].map(
           (id) => label(lookup(row, 'area_id', id).name) ?? invalid(),
         );
+        if (
+          !batch &&
+          (!Array.isArray(row) ||
+            row.filter((item) => record(item) && item.name === names[0])
+              .length !== 1)
+        )
+          return invalid();
         finish(batch ? [...new Set(names)].sort() : names[0]);
       }
     }

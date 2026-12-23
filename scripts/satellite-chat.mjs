@@ -1,9 +1,17 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { stripVTControlCharacters } from 'node:util';
 import { workstationHeaders } from './workstation.mjs';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+
+if (process.argv[2] === '--fingerprint') {
+  if (!process.env.ASSISTANT_HA_TOKEN_FILE)
+    throw Error('Set ASSISTANT_HA_TOKEN_FILE to the dedicated token file.');
+  const token = workstationHeaders().Authorization.slice('Bearer '.length);
+  console.log(createHash('sha256').update(token).digest('hex'));
+  process.exit(0);
+}
 
 const hostKey = resolve('private/satellite/credentials/workstation.key');
 const local = !process.env.ASSISTANT_SATELLITE_KEY_FILE && existsSync(hostKey);
@@ -32,7 +40,7 @@ async function turn(message) {
   const reset = message === '/reset';
   const body = reset ? { sessionId, reset: true } : { sessionId, message };
   if (reset) sessionId = randomUUID();
-  const headers = workstationHeaders();
+  const headers = { ...workstationHeaders(), 'X-Turn-Id': randomUUID() };
   pending = new AbortController();
   try {
     const response = await fetch(endpoint, {
@@ -48,6 +56,7 @@ async function turn(message) {
         401: 'Check your workstation credential.',
         403: 'Permission denied.',
         404: 'Satellite endpoint unavailable. Check the API version and port.',
+        409: 'Duplicate turn ignored.',
         429: 'Assistant busy.',
       }[response.status];
       throw Error(reason ?? 'Assistant unavailable. Action outcome unknown.');

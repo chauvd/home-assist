@@ -49,6 +49,8 @@ export class SatelliteController {
     return this.dispatch(body, response, async () => ({
       selectRead: this.selector(),
       ...identity,
+      homeToken: request.homeGrant?.token,
+      voice: request.headers['x-voice-turn'] === '1',
       revision,
       stillAuthorized,
     }));
@@ -94,7 +96,12 @@ export class SatelliteController {
         revision !== this.settings.status().revision
       )
         throw new ForbiddenException();
-      return { ...identity, selectRead: this.selector() };
+      this.sessions.claim(request);
+      return {
+        ...identity,
+        selectRead: this.selector(),
+        voice: request.headers['x-voice-turn'] === '1',
+      };
     });
   }
 

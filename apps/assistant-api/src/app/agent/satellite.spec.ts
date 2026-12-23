@@ -1,3 +1,5 @@
+import { HomeAuth } from '../clients/home-auth';
+import { UnauthorizedException } from '@nestjs/common';
 import { BrowserSessions } from '../clients/browser';
 import { Settings } from '../configuration/settings';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -109,7 +111,7 @@ it('keeps chat, scoped reads and writes separate across grants and conversations
   state.mockResolvedValueOnce({ state: 'on', brightness: 128 });
   expect(await send(id, 'What lights do I have?')).toMatchObject({
     kind: 'lights.list',
-    text: 'Study Desk  |  on  50%',
+    text: 'Study Desk is on at 50%.',
     lights: [{ name: 'Study Desk', state: 'on', percent: 50 }],
   });
   expect(await send(randomUUID(), 'Is it on?')).toMatchObject({
@@ -564,4 +566,123 @@ it('normalizes read and power synonyms and clarifies overlapping matches', () =>
     ]),
   ).toEqual({ kind: 'clarify' });
   expect(interpret('Turn on the desk light off')).toEqual({ kind: 'clarify' });
+});
+
+it('isolates two authenticated sessions, rotates and revokes grants and rejects replay after reconnect', async () => {
+  const sessions = api.get(BrowserSessions);
+  const auth = api.get(HomeAuth);
+  const enabled = vi.spyOn(auth, 'enabled', 'get').mockReturnValue(true);
+  const revoked = new Set<string>();
+  const verify = vi.spyOn(auth, 'verify').mockImplementation(async (grant) => {
+    if (revoked.has(grant.token)) throw new UnauthorizedException();
+  });
+  const register = (id: string, token: string) =>
+    sessions.issue(true, {
+      token,
+      expires: Infinity,
+      assignment: {
+        id,
+        userId: 'a'.repeat(32),
+        control: true,
+      },
+    });
+  const origin = new URL(endpoint).origin;
+  const url = endpoint.replace('/satellite/turns', '/browser/lights');
+  const sessionId = randomUUID();
+  const send = (
+    token: string,
+    message: string,
+    turn: string = randomUUID(),
+    voice = false,
+  ) =>
+    fetch(url, {
+      method: 'POST',
+      headers: {
+        origin,
+        'sec-fetch-site': 'same-origin',
+        'content-type': 'application/json',
+        cookie: 'assistant_session=' + token,
+        ...(turn ? { 'x-turn-id': turn } : {}),
+        ...(voice ? { 'x-voice-turn': '1' } : {}),
+        connection: 'close',
+      },
+      body: JSON.stringify({ message, sessionId }),
+    });
+  const before = execute.mock.calls.length;
+  const study = light;
+  const hall = {
+    id: 'light.hall',
+    name: 'Hall lamp',
+    aliases: ['Lamp'],
+  };
+  lookup.mockImplementation(async (_, token) => ({
+    lights: token === 'south-1' ? [hall] : [study],
+    state,
+  }));
+  vi.stubEnv('API_BIND_HOST', 'assistant-ingress');
+  vi.stubEnv('ASSISTANT_BROWSER_PORT', new URL(endpoint).port);
+  vi.stubEnv('ASSISTANT_BROWSER_LIGHTS', 'true');
+  vi.stubEnv('ASSISTANT_BROWSER_LIGHT_WRITES', 'true');
+  try {
+    const a = register('north', 'north-1');
+    const b = register('south', 'south-1');
+    const lists = await Promise.all(
+      [a, b].map(async (token) => (await send(token, 'List lights')).json()),
+    );
+    expect(lists[0].lights.map((l: { name: string }) => l.name)).toEqual([
+      'Study Desk',
+    ]);
+    expect(lists[1].lights.map((l: { name: string }) => l.name)).toEqual([
+      'Hall lamp',
+    ]);
+    expect(
+      await (await send(b, 'Turn on the desk light')).json(),
+    ).toMatchObject({ kind: 'clarify' });
+    expect((await send(b, 'Turn on the hall lamp')).status).toBe(403);
+    lookup.mockResolvedValueOnce({ lights: [], state });
+    expect(
+      await (await send(a, 'Turn on the desk light')).json(),
+    ).toMatchObject({ kind: 'clarify' });
+    expect((await send(a, 'Turn on the desk light', '')).status).toBe(400);
+    lookup.mockResolvedValueOnce({
+      lights: [study, { ...study, id: 'light.other' }],
+      state,
+    });
+    expect(
+      await (await send(a, 'Turn on the desk light')).json(),
+    ).toMatchObject({ kind: 'clarify' });
+    expect(execute).toHaveBeenCalledTimes(before);
+    const id = randomUUID();
+    execute.mockResolvedValueOnce({ outcome: 'verified' });
+    expect(
+      await (await send(a, 'Turn on the desk light', id, true)).json(),
+    ).toMatchObject({ outcome: 'verified' });
+    expect((await send(a, 'Turn on the desk light', id)).status).toBe(409);
+    const nearby = register('nearby', 'third');
+    expect(
+      (await send(nearby, 'Turn on the desk light', randomUUID(), true)).status,
+    ).toBe(409);
+    revoked.add('north-1');
+    expect((await send(a, 'Turn on the desk light')).status).toBe(401);
+    const replacement = register('north', 'north-2');
+    expect((await send(replacement, 'List lights')).status).toBe(200);
+    lookup.mockImplementationOnce(async () => {
+      revoked.add('north-2');
+      return { lights: [study], state };
+    });
+    expect((await send(replacement, 'Turn on the desk light')).status).toBe(
+      403,
+    );
+    expect((await send(replacement, 'Turn on the desk light')).status).toBe(
+      401,
+    );
+    expect((await send(b, 'List lights')).status).toBe(200);
+    expect(execute).toHaveBeenCalledTimes(before + 1);
+  } finally {
+    enabled.mockRestore();
+    verify.mockRestore();
+    lookup.mockImplementation(async () => ({ lights: [light], state }));
+    vi.stubEnv('API_BIND_HOST', '127.0.0.1');
+    vi.stubEnv('ASSISTANT_BROWSER_LIGHT_WRITES', 'false');
+  }
 });

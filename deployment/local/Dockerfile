@@ -10,6 +10,10 @@ COPY scripts/provision-client.mts scripts/
 COPY apps/assistant-api/src/app/clients/registry.ts apps/assistant-api/src/app/clients/
 USER node
 
+FROM base AS satellite
+COPY --chown=node:node scripts/satellite-chat.mjs scripts/workstation.mjs scripts/
+USER node
+
 FROM base AS development
 COPY package.json ./
 RUN npm install --global "$(node -p 'require("./package.json").packageManager')" \
