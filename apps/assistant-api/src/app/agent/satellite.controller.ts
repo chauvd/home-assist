@@ -49,6 +49,7 @@ export class SatelliteController {
     return this.dispatch(body, response, async () => ({
       selectRead: this.selector(),
       ...identity,
+      owner: request.homeGrant?.assignment.userId,
       homeToken: request.homeGrant?.token,
       voice: request.headers['x-voice-turn'] === '1',
       revision,

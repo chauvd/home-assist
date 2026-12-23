@@ -49,6 +49,7 @@ export async function presentResult(
   { fact, ...reply }: LightResult,
   model: LanguageModel,
   signal: AbortSignal,
+  report?: (reason: string) => void,
 ): Promise<SatelliteReply> {
   const rows = reply.lights;
   let name = fact?.name;
@@ -88,9 +89,15 @@ export async function presentResult(
   try {
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(2500)]);
     const draft = await model.summarizeLight?.(facts, deadline);
-    if (!deadline.aborted && draft && consistent(draft, facts))
+    if (!deadline.aborted && draft && consistent(draft, facts)) {
       sentence = draft;
+      report?.('none');
+    } else
+      report?.(
+        deadline.aborted ? 'timeout' : draft ? 'inconsistent' : 'unavailable',
+      );
   } catch {
+    report?.('inference failed');
     // A completed command must never be retried because narration failed.
   }
   const text = sentence.replace(

@@ -49,6 +49,13 @@ it('requires complete private configuration, distinct keys and a local client li
       HOME_ASSISTANT_LIGHTING_SCENES: 'scene.example',
     };
     expect(homeConfig(writes)?.writer?.scenes.has('scene.example')).toBe(true);
+    const first = homeConfig(writes);
+    first?.approved.clear();
+    first?.writer?.lights.clear();
+    const restarted = homeConfig(writes);
+    expect([...(restarted?.approved ?? [])]).toEqual([entity]);
+    expect([...(restarted?.writer?.lights ?? [])]).toEqual([entity]);
+    expect(homeConfig(env)?.writer).toBeUndefined();
     for (const override of [
       { ASSISTANT_WRITER_KEY_FILE: env.ASSISTANT_CLIENT_KEY_FILE },
       { ASSISTANT_WRITER_KEY_FILE: undefined },

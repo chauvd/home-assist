@@ -12,6 +12,9 @@ import type { ollamaConfig } from './ollama.config';
 import { readLines, parseRecord, readChat, record } from './ollama-response';
 
 export class OllamaProvider implements LanguageModel {
+  get modelVersion() {
+    return this.config.model ?? 'unconfigured';
+  }
   private active = 0;
   private probe?: Promise<InferenceHealth>;
   private warming?: Promise<void>;

@@ -1,3 +1,5 @@
+import { AccountStore } from './persistence/account-store';
+import { ProfileController } from './persistence/profile.controller';
 import { HomeAuth } from './clients/home-auth';
 import { APP_GUARD } from '@nestjs/core';
 import { BrowserController, BrowserSessions } from './clients/browser';
@@ -31,6 +33,7 @@ import { SpeechModule } from './speech/speech.module';
   controllers: [
     ClientController,
     BrowserController,
+    ProfileController,
     AgentController,
     SatelliteController,
     OpenApiController,
@@ -39,6 +42,7 @@ import { SpeechModule } from './speech/speech.module';
     HealthController,
   ],
   providers: [
+    AccountStore,
     BrowserSessions,
     HomeAuth,
     { provide: APP_GUARD, useClass: ClientIdentityGuard },

@@ -1,3 +1,5 @@
+import { AccountStore } from '../persistence/account-store';
+import { LANGUAGE_MODEL } from '../inference/language-model';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,7 +12,7 @@ import { configureHttp } from '../http';
 import { HOME_CONFIG } from '../home/home.config';
 import { WRITER } from '../home/home';
 import { SATELLITE_LIGHTS } from '../mcp/satellite-lights';
-import { assignments } from './home-auth';
+import { assignments, HomeAuth } from './home-auth';
 
 const dir = mkdtempSync(join(tmpdir(), 'simulated-identity-'));
 const file = join(dir, 'assignments.json');
@@ -45,6 +47,9 @@ const robot = {
 function save(entries: unknown[] = [office, hall, robot]) {
   writeFileSync(file, JSON.stringify({ version: 1, satellites: entries }));
 }
+const draft = vi.fn(async function* () {
+  yield 'reply';
+});
 const revoked = new Set<string>();
 const lookup = vi.fn(async () => ({
   lights: [
@@ -127,6 +132,8 @@ beforeAll(async () => {
     });
   });
   const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(LANGUAGE_MODEL)
+    .useValue({ chat: draft })
     .overrideProvider(HOME_CONFIG)
     .useValue(config)
     .overrideProvider(WRITER)
@@ -289,6 +296,15 @@ it('binds a dedicated token to its HA user, filters targets and rejects stale or
   expect((await me()).status).toBe(401);
   expect(execute).toHaveBeenCalledTimes(1);
 });
+it('reloads the operator assignment and honors removal after restart', async () => {
+  const loginMachine = () =>
+    new HomeAuth(config).machine('Bearer ' + machineToken);
+  expect((await loginMachine()).assignment.control).toBe(true);
+  save([office, hall, { ...robot, control: false }]);
+  expect((await loginMachine()).assignment.control).toBe(false);
+  save([office, hall]);
+  await expect(loginMachine()).rejects.toThrow();
+});
 it('rejects malformed, duplicated and out-of-policy assignments', () => {
   for (const entries of [
     [office, office],
@@ -301,5 +317,91 @@ it('rejects malformed, duplicated and out-of-policy assignments', () => {
     expect(() =>
       assignments(JSON.stringify({ version: 1, satellites: entries }), config),
     ).toThrow();
+  }
+});
+
+it('binds stored turns to the signed-in account and excludes speech summaries', async () => {
+  const store = app.get(AccountStore);
+  const history = vi.spyOn(store, 'record').mockResolvedValue(undefined);
+  const memory = vi
+    .spyOn(store, 'context')
+    .mockResolvedValue({ system: 'memory', history: [] });
+  const profile = vi
+    .spyOn(store, 'profile')
+    .mockResolvedValue({ order: 'name', memory: [], history: [], events: [] });
+  const audit = vi.spyOn(store, 'audit');
+  try {
+    expect(
+      (await local('/browser/profile', '', { action: 'review' })).status,
+    ).toBe(401);
+    const cookie = (await login()).headers.getSetCookie()[0].split(';')[0];
+    expect(
+      (await local('/browser/profile', cookie, { action: 'review' })).status,
+    ).toBe(200);
+    expect(profile).toHaveBeenCalledWith(owner, { action: 'review' });
+    expect(
+      (
+        await local('/inference/chat', cookie, {
+          message: 'hello',
+          stream: true,
+        })
+      ).status,
+    ).toBe(200);
+    expect(history).toHaveBeenCalledWith(owner, 'hello', 'reply');
+    expect(memory).toHaveBeenCalledWith(owner);
+    expect(draft).toHaveBeenCalledWith('hello', expect.anything(), {
+      system: 'memory',
+      history: [],
+    });
+    expect(
+      (
+        await local('/inference/chat', cookie, {
+          message: 'summarize',
+          purpose: 'speech-summary',
+        })
+      ).status,
+    ).toBe(200);
+    expect(history).toHaveBeenCalledTimes(1);
+    expect(audit).toHaveBeenCalledTimes(1);
+    expect(audit).toHaveBeenCalledWith(owner, expect.any(String), {
+      operation: 'chat',
+      outcome: 'completed',
+      elapsedMs: expect.any(Number),
+    });
+    expect(memory).toHaveBeenCalledTimes(1);
+    expect(
+      (
+        await local('/browser/lights', cookie, {
+          message: 'List lights',
+          sessionId: randomUUID(),
+        })
+      ).status,
+    ).toBe(200);
+    expect(history).toHaveBeenLastCalledWith(
+      owner,
+      'List lights',
+      expect.any(String),
+    );
+    expect(audit).toHaveBeenCalledWith(
+      owner,
+      expect.any(String),
+      expect.objectContaining({ outcome: 'lights.list' }),
+      expect.objectContaining({
+        before: expect.stringContaining('Desk'),
+        fallback: 'unavailable',
+        verification: 'read',
+      }),
+    );
+    revoked.add(refreshed);
+    expect(
+      (await local('/browser/profile', cookie, { action: 'clearHistory' }))
+        .status,
+    ).toBe(401);
+    expect(profile).toHaveBeenCalledTimes(1);
+  } finally {
+    history.mockRestore();
+    memory.mockRestore();
+    profile.mockRestore();
+    audit.mockRestore();
   }
 });

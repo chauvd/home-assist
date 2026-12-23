@@ -1,6 +1,8 @@
+import { AccountStore } from '../persistence/account-store';
 import {
   Inject,
   Injectable,
+  Optional,
   HttpException,
   ServiceUnavailableException,
   ForbiddenException,
@@ -30,6 +32,7 @@ export class AgentService {
   constructor(
     @Inject(HomeService) private readonly home: HomeService,
     @Inject(LANGUAGE_MODEL) private readonly model: LanguageModel,
+    @Optional() @Inject(AccountStore) private readonly store?: AccountStore,
   ) {}
   onModuleDestroy() {
     this.shutdown.abort();
@@ -39,6 +42,7 @@ export class AgentService {
     input: unknown,
     client: AbortSignal,
     requestId: string,
+    owner?: string,
   ): Promise<AgentResponse> {
     const audit: AgentAudit = {
       event: 'agent.request',
@@ -58,7 +62,12 @@ export class AgentService {
           ...(await this.sessions.turn(
             intent.sessionId,
             intent.message,
-            (ctx) => this.chat(intent.message, signal, ctx),
+            async (ctx) =>
+              this.chat(
+                intent.message,
+                signal,
+                (await this.store?.context(owner, ctx)) ?? ctx,
+              ),
           )),
         };
       } else if (intent.kind === 'session.end') {

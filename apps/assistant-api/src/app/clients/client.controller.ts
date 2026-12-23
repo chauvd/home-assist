@@ -53,6 +53,7 @@ export class ClientIdentityGuard implements CanActivate {
       (await this.sessions.authorized(req))
     ) {
       requireLocalBrowser(req);
+      if (scope === 'chat') req.homeGrant = this.sessions.grant(req);
       if (scope === 'diagnostics' || scope === 'chat') return true;
       if (
         (scope === 'speech.recognition' || scope === 'speech.synthesis') &&
@@ -74,6 +75,7 @@ export class ClientIdentityGuard implements CanActivate {
       const scopes: Scope[] = ['identity', 'diagnostics', 'chat', 'home.read'];
       if (p.control) scopes.push('home.write');
       if (!scopes.includes(scope)) throw new ForbiddenException();
+      if (scope === 'chat') req.homeGrant = grant;
       if (operation === 'satelliteTurn') {
         const voice = req.headers['x-voice-turn'];
         if (voice !== undefined && voice !== '1')

@@ -16,6 +16,7 @@ export interface SummaryFacts {
   readonly result: string;
 }
 export interface LanguageModel {
+  readonly modelVersion?: string;
   summarizeLight?(
     result: SummaryFacts,
     signal: AbortSignal,

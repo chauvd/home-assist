@@ -1,8 +1,10 @@
+import { AccountStore } from '../persistence/account-store';
 import {
   LANGUAGE_MODEL,
   type LanguageModel,
 } from '../inference/language-model';
 import { presentResult, type LightResult } from './light-summary';
+import type { Trace } from '../persistence/events';
 import { chooseRead, readSubject, type SelectRead } from './read-selection';
 import { Settings } from '../configuration/settings';
 import {
@@ -39,6 +41,7 @@ interface Session {
   chat?: string;
 }
 type Identity = {
+  owner?: string;
   homeToken?: string;
   voice?: boolean;
   selectRead?: SelectRead;
@@ -91,6 +94,7 @@ export class SatelliteService {
   private readonly shutdown = new AbortController();
   constructor(
     @Inject(LANGUAGE_MODEL) private readonly model: LanguageModel,
+    @Inject(AccountStore) private readonly store: AccountStore,
     @Inject(Settings) private readonly settings: Settings,
     @Inject(AgentService) private readonly agent: AgentService,
     @Inject(ActionService) private readonly actions: ActionService,
@@ -129,6 +133,8 @@ export class SatelliteService {
     this.sessions.set(key, session);
     const intent = interpret(request.message, this.settings.phrases);
     let result = 'failed';
+    const start = performance.now();
+    let trace: Trace | undefined;
     try {
       const reply = await this.respond(
         intent,
@@ -139,13 +145,61 @@ export class SatelliteService {
         requestId,
       );
       result = reply.outcome ?? reply.kind;
-      return await presentResult(reply, this.model, signal);
+      let fallback = 'not applicable';
+      const presented = await presentResult(
+        reply,
+        this.model,
+        signal,
+        (reason) => {
+          fallback = reason;
+        },
+      );
+      if (
+        identity.owner &&
+        ['lights.list', 'lights.state', 'action'].includes(reply.kind)
+      ) {
+        trace = {
+          before: reply.text,
+          response: presented.text,
+          speechText: presented.text,
+          verification: reply.outcome ?? 'read',
+          fallback,
+          model: this.model.modelVersion ?? 'unknown',
+          prompt: 'light-summary-v1',
+        };
+      }
+      if (identity.owner && !signal.aborted) {
+        if (
+          presented.lights?.length &&
+          (await this.store.order(identity.owner)) === 'on-first'
+        )
+          presented.lights.sort(
+            (a, b) => Number(b.state === 'on') - Number(a.state === 'on'),
+          );
+        await this.store.record(
+          identity.owner,
+          request.message,
+          presented.text,
+        );
+      }
+      return presented;
     } catch (error) {
       session.last = undefined;
       if (error instanceof ForbiddenException) result = 'denied';
       if (signal.aborted) result = 'cancelled';
       throw error;
     } finally {
+      if (identity.owner)
+        await this.store.audit(
+          identity.owner,
+          requestId,
+          {
+            operation: intent.kind,
+            outcome: result,
+            elapsedMs: Math.round(performance.now() - start),
+          },
+          trace,
+        );
       session.busy = false;
       if (!session.chat && !session.last) this.sessions.delete(key);
       else if (this.sessions.has(key))
@@ -180,6 +234,7 @@ export class SatelliteService {
         { mode: 'chat', message, sessionId: session.chat ?? 'new' },
         signal,
         requestId,
+        identity.owner,
       );
       if (reply.kind !== 'chat') throw new ServiceUnavailableException();
       session.chat = reply.sessionId;

@@ -69,6 +69,16 @@ const lightSchema = object({
   brightness: { type: 'integer', minimum: 0, maximum: 255, nullable: true },
   area: { ...string, nullable: true },
 });
+const accountRows = {
+  type: 'array',
+  items: object({
+    id: { ...string, format: 'uuid' },
+    message: string,
+    reply: { ...string, nullable: true },
+    created: { ...string, format: 'date-time' },
+    expires: { ...string, format: 'date-time' },
+  }),
+};
 const turnHeaders = [
   {
     in: 'header',
@@ -124,6 +134,45 @@ export const operations = {
       schema: string,
     })),
     errors: [403],
+  },
+  browserProfile: {
+    tag: 'Clients',
+    summary: 'Review or update your personal records',
+    description:
+      'Requires an authenticated Home Assistant browser. History keeps the latest 100 turns for 30 days. Save up to 20 memories of 256 characters for 90 days.',
+    browser: true,
+    input: json({
+      oneOf: [
+        object({
+          action: choice(
+            'review',
+            'clearHistory',
+            'clearMemory',
+            'resetOrder',
+            'startTracing',
+            'stopTracing',
+            'clearAudit',
+          ),
+        }),
+        object({
+          action: choice('remember'),
+          value: { ...string, minLength: 1, maxLength: 256 },
+        }),
+        object({ action: choice('order'), value: choice('name', 'on-first') }),
+        object({
+          action: choice('forget', 'deleteTurn'),
+          id: { ...string, format: 'uuid' },
+        }),
+      ],
+    }),
+    output: json(
+      object({
+        order: choice('name', 'on-first'),
+        memory: accountRows,
+        history: accountRows,
+      }),
+    ),
+    errors: [400, 401, 403, 429, 503],
   },
   browserSession: {
     tag: 'Clients',
@@ -449,6 +498,7 @@ export const operations = {
         {
           message: { ...string, minLength: 1, maxLength: 4096, pattern: '\\S' },
           stream: { type: 'boolean', default: false },
+          purpose: choice('speech-summary'),
         },
         ['message'],
       ),
@@ -540,6 +590,7 @@ export const clientScopes: Record<OperationId, Scope | null> = {
   browserAuth: null,
   browserLogin: null,
   browserCallback: null,
+  browserProfile: null,
   browserSession: null,
   browserPhrases: null,
   browserLights: null,

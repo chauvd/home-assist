@@ -79,6 +79,7 @@ export async function browserLightIdentity(
   const device = grant?.assignment;
   return {
     id: device ? 'browser-' + device.id : 'browser',
+    owner: device?.userId,
     homeToken: grant?.token,
     revision: createHash('sha256')
       .update(cookie)
