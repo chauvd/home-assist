@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { SoundProvider, SoundToggle } from './sound';
+import { FeedbackButtons } from './feedback';
 import { useVoice } from './voice';
 import type { Devices } from './media';
 import { LightList } from './light-list';
@@ -330,7 +331,7 @@ function Thread({
           <div className="empty">
             <Icon name="wave" size={46} />
             <h2>How can I help?</h2>
-            <p>Ask a question or try “List lights”.</p>
+            <p>Try “List lights” or “What can you do?”</p>
           </div>
         )}
         {chat.turns.map((turn, index) => (
@@ -355,6 +356,19 @@ function Thread({
                   ) : (
                     turn.reply
                   )}
+                  {turn.reply && !turn.notice && (
+                    <FeedbackButtons
+                      value={turn.feedback}
+                      disabled={!!turn.saving}
+                      change={(next) => void chat.rate(turn.id, next)}
+                    />
+                  )}
+                  {turn.ratingError && (
+                    <small role="status">Rating not saved.</small>
+                  )}
+                  {turn.audioError && (
+                    <small role="status">Recording not saved.</small>
+                  )}
                   {turn.notice && (
                     <div role="alert" className="notice">
                       {turn.notice}{' '}
@@ -370,6 +384,7 @@ function Thread({
                 </div>
               </div>
             )}
+            {turn.reaction && <div className="question">{turn.reaction}</div>}
           </article>
         ))}
       </div>

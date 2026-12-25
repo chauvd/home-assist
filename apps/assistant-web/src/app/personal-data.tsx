@@ -1,8 +1,65 @@
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
+import { FeedbackButtons } from './feedback';
+import { rateReply } from './session';
+import type { Feedback } from '@home-assist/contracts';
+
+function Recording({ id }: { id: string }) {
+  const [url, setUrl] = useState('');
+  const [status, setStatus] = useState('');
+  const request = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      request.current?.abort();
+      if (url) URL.revokeObjectURL(url);
+    },
+    [url],
+  );
+  async function load() {
+    const controller = new AbortController();
+    request.current = controller;
+    setStatus('Loading');
+    try {
+      const response = await fetch('/api/browser/recording', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(10000),
+        ]),
+      });
+      if (!response.ok) throw Error();
+      const audio = await response.blob();
+      if (audio.type !== 'audio/wav' || audio.size > 960044) throw Error();
+      if (!controller.signal.aborted) setUrl(URL.createObjectURL(audio));
+    } catch {
+      if (!controller.signal.aborted) setStatus('Retry recording');
+    }
+  }
+  return url ? (
+    <audio controls aria-label="Recorded question" src={url} />
+  ) : (
+    <button
+      className="plain"
+      disabled={status === 'Loading'}
+      onClick={() => void load()}
+    >
+      {status || 'Load recording'}
+    </button>
+  );
+}
+
 const entry = z.object({
   id: z.uuid(),
+  conversationId: z.uuid().nullish(),
+  transcript: z.string().max(4096).nullish(),
+  feedback: z.enum(['up', 'down']).nullish(),
+  reaction: z.string().max(80).nullish(),
+  hasAudio: z.boolean().optional(),
   message: z.string().max(4096),
   reply: z.string().max(16384).nullable(),
   created: z.iso.datetime(),
@@ -22,6 +79,16 @@ const account = z.object({
   history: z.array(entry).max(100),
 });
 
+function grouped(entries: z.infer<typeof entry>[]) {
+  const groups = new Map<string, typeof entries>();
+  for (const item of entries) {
+    const key = item.conversationId ?? item.id;
+    const group = groups.get(key) ?? [];
+    group.unshift(item);
+    groups.set(key, group);
+  }
+  return Array.from(groups.values());
+}
 export function PersonalData() {
   const [data, setData] = useState<z.infer<typeof account>>();
   const [note, setNote] = useState('');
@@ -29,6 +96,26 @@ export function PersonalData() {
   const [error, setError] = useState('');
   const current = useRef<AbortController | null>(null);
   useEffect(() => () => current.current?.abort(), []);
+  async function rate(id: string, feedback: Feedback | null) {
+    setBusy(true);
+    setError('');
+    try {
+      await rateReply(id, feedback);
+      setData(
+        (old) =>
+          old && {
+            ...old,
+            history: old.history.map((item) =>
+              item.id === id ? { ...item, feedback } : item,
+            ),
+          },
+      );
+    } catch {
+      setError('Rating not saved. Refresh records and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
   async function update(action: string, args: Record<string, string> = {}) {
     if (current.current) return;
     const controller = new AbortController();
@@ -77,8 +164,10 @@ export function PersonalData() {
       <h2>History and memory</h2>
       <p>
         With local storage connected, signed-in chats keep the latest 100
-        exchanges for up to 30 days. Only notes you save here become memories.
-        They expire after 90 days.
+        exchanges for up to 30 days, including voice recordings, transcripts and
+        feedback. Deleting an exchange removes its recording. Backup copies can
+        remain until rotation. Only notes you save here become memories. They
+        expire after 90 days.
       </p>
       <div className="personalActions">
         <button
@@ -110,7 +199,8 @@ export function PersonalData() {
             <p>
               Activity records keep operation, outcome and duration for 30 days.
               Troubleshooting saves light results, replies and speech text for
-              up to 7 days across your satellites. No recordings or training.
+              up to 7 days across your satellites. Troubleshooting does not
+              include audio or train models.
             </p>
             <div className="personalActions">
               {data.events.some(
@@ -195,7 +285,7 @@ export function PersonalData() {
           </button>
           <h3>Saved memories ({data.memory.length}/20)</h3>
           <p>
-            These notes can inform general chat on devices signed in as you.
+            Your assistant can recall these notes on devices signed in as you.
             Leave out passwords and other secrets.
           </p>
           <form
@@ -225,26 +315,53 @@ export function PersonalData() {
               {kind === 'history' && (
                 <h3>Chat history ({data.history.length})</h3>
               )}
-              {data[kind].map((item) => (
-                <article key={item.id}>
-                  <strong>{item.message}</strong>
-                  {item.reply && <p>{item.reply}</p>}
-                  <small>
-                    {new Date(item.created).toLocaleString()} &middot; Expires{' '}
-                    {new Date(item.expires).toLocaleDateString()}
-                  </small>
-                  <button
-                    className="plain"
-                    disabled={busy}
-                    onClick={() =>
-                      void update(kind === 'memory' ? 'forget' : 'deleteTurn', {
-                        id: item.id,
-                      })
-                    }
-                  >
-                    {kind === 'memory' ? 'Forget' : 'Delete exchange'}
-                  </button>
-                </article>
+              {grouped(data[kind]).map((items) => (
+                <section key={items[0].id}>
+                  {kind === 'history' && (
+                    <h4>
+                      Conversation &middot;{' '}
+                      {new Date(items[0].created).toLocaleString()}
+                    </h4>
+                  )}
+                  {items.map((item) => (
+                    <article key={item.id}>
+                      <strong>{item.transcript ?? item.message}</strong>
+                      {item.transcript && item.transcript !== item.message && (
+                        <small>Understood as {item.message}</small>
+                      )}
+                      {item.hasAudio && <Recording id={item.id} />}
+                      {item.reply && (
+                        <p>
+                          {item.reply}
+                          <FeedbackButtons
+                            value={item.feedback}
+                            disabled={busy}
+                            change={(next) => void rate(item.id, next)}
+                          />
+                        </p>
+                      )}
+                      {item.reaction && <small>Heard {item.reaction}</small>}
+                      <small>
+                        {new Date(item.created).toLocaleString()} &middot;
+                        Expires {new Date(item.expires).toLocaleDateString()}
+                      </small>
+                      <button
+                        className="plain"
+                        disabled={busy}
+                        onClick={() =>
+                          void update(
+                            kind === 'memory' ? 'forget' : 'deleteTurn',
+                            {
+                              id: item.id,
+                            },
+                          )
+                        }
+                      >
+                        {kind === 'memory' ? 'Forget' : 'Delete exchange'}
+                      </button>
+                    </article>
+                  ))}
+                </section>
               ))}
               {!!data[kind].length && (
                 <button

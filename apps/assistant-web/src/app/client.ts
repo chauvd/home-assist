@@ -1,3 +1,4 @@
+import type { Exchange } from '@home-assist/contracts';
 import { interpret, type Intent, type Phrase } from '@home-assist/contracts';
 import type {
   ChatEvent,
@@ -149,6 +150,7 @@ export async function lightTurn(
   revision?: string,
   turnId: string = crypto.randomUUID(),
   voice = false,
+  exchange?: Exchange,
 ) {
   const unavailable = writing
     ? 'Command outcome unknown. Check the light before trying again.'
@@ -161,7 +163,7 @@ export async function lightTurn(
       ...(voice ? { 'X-Voice-Turn': '1' } : {}),
       ...(revision ? { 'X-Phrase-Revision': revision } : {}),
     },
-    body: JSON.stringify({ message, sessionId }),
+    body: JSON.stringify({ message, sessionId, exchange }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]),
     redirect: 'error',
   }).catch(() => null);
@@ -249,11 +251,12 @@ export async function streamChat(
   signal: AbortSignal,
   onText: (text: string) => void,
   purpose?: 'speech-summary',
+  exchange?: Exchange,
 ) {
   const response = await fetch('/api/inference/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message, stream: true, purpose }),
+    body: JSON.stringify({ message, stream: true, purpose, exchange }),
     signal,
     redirect: 'error',
   });

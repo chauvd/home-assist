@@ -243,6 +243,24 @@ it('defaults to read only and honors the browser voice choice', async () => {
   save([{ id: office.id, userId: owner }]);
   const response = await login('office', false);
   const cookie = response.headers.getSetCookie()[0].split(';')[0];
+  const ask = (extra: object = {}) =>
+    local('/inference/chat', cookie, {
+      message: 'Which lights can I control?',
+      ...extra,
+    });
+  expect((await ask({ lighting: 'control' })).status).toBe(400);
+  expect((await ask({ retention: 'account' })).status).toBe(400);
+  expect((await ask()).status).toBe(200);
+  expect(draft).toHaveBeenLastCalledWith(
+    'Which lights can I control?',
+    expect.anything(),
+    {
+      system: '',
+      history: [],
+      lighting: 'read',
+      retention: 'session',
+    },
+  );
   expect(await (await local('/browser/session', cookie)).json()).toMatchObject({
     speech: false,
   });
@@ -296,6 +314,39 @@ it('binds a dedicated token to its HA user, filters targets and rejects stale or
   expect((await me()).status).toBe(401);
   expect(execute).toHaveBeenCalledTimes(1);
 });
+it('attaches a headless voice reaction to the last turn without generating a reply', async () => {
+  const store = app.get(AccountStore);
+  const rate = vi.spyOn(store, 'rate').mockResolvedValue({ feedback: 'down' });
+  const sessionId = randomUUID();
+  const send = (message: string) =>
+    request(base + '/satellite/turns', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + machineToken,
+        'content-type': 'application/json',
+        'x-turn-id': randomUUID(),
+        'x-voice-turn': '1',
+      },
+      body: JSON.stringify({ sessionId, message }),
+    });
+  try {
+    expect((await send('List lights')).status).toBe(200);
+    const before = draft.mock.calls.length;
+    expect(await (await send("That didn't work.")).json()).toEqual({
+      kind: 'feedback',
+      feedback: 'down',
+      text: '',
+    });
+    expect(rate).toHaveBeenCalledWith(owner, {
+      id: expect.any(String),
+      reaction: "That didn't work.",
+    });
+    expect(draft.mock.calls.length).toBe(before);
+    expect(execute).not.toHaveBeenCalled();
+  } finally {
+    rate.mockRestore();
+  }
+});
 it('reloads the operator assignment and honors removal after restart', async () => {
   const loginMachine = () =>
     new HomeAuth(config).machine('Bearer ' + machineToken);
@@ -330,6 +381,7 @@ it('binds stored turns to the signed-in account and excludes speech summaries', 
     .spyOn(store, 'profile')
     .mockResolvedValue({ order: 'name', memory: [], history: [], events: [] });
   const audit = vi.spyOn(store, 'audit');
+  const connected = vi.spyOn(store, 'enabled', 'get').mockReturnValue(true);
   try {
     expect(
       (await local('/browser/profile', '', { action: 'review' })).status,
@@ -339,19 +391,39 @@ it('binds stored turns to the signed-in account and excludes speech summaries', 
       (await local('/browser/profile', cookie, { action: 'review' })).status,
     ).toBe(200);
     expect(profile).toHaveBeenCalledWith(owner, { action: 'review' });
+    const exchange = {
+      id: randomUUID(),
+      conversationId: randomUUID(),
+      transcript: 'Hello!',
+    };
+    expect(
+      (
+        await local('/browser/feedback', cookie, {
+          id: exchange.id,
+          feedback: 'up',
+          owner,
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await local('/browser/recording', cookie, { id: 'invalid' })).status,
+    ).toBe(400);
     expect(
       (
         await local('/inference/chat', cookie, {
           message: 'hello',
+          exchange,
           stream: true,
         })
       ).status,
     ).toBe(200);
-    expect(history).toHaveBeenCalledWith(owner, 'hello', 'reply');
+    expect(history).toHaveBeenCalledWith(owner, 'hello', 'reply', exchange);
     expect(memory).toHaveBeenCalledWith(owner);
     expect(draft).toHaveBeenCalledWith('hello', expect.anything(), {
       system: 'memory',
       history: [],
+      lighting: 'control',
+      retention: 'account',
     });
     expect(
       (
@@ -381,6 +453,7 @@ it('binds stored turns to the signed-in account and excludes speech summaries', 
       owner,
       'List lights',
       expect.any(String),
+      expect.objectContaining({ conversationId: expect.any(String) }),
     );
     expect(audit).toHaveBeenCalledWith(
       owner,
@@ -403,5 +476,6 @@ it('binds stored turns to the signed-in account and excludes speech summaries', 
     memory.mockRestore();
     profile.mockRestore();
     audit.mockRestore();
+    connected.mockRestore();
   }
 });

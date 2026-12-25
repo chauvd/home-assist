@@ -223,8 +223,16 @@ describe('browser assistant', () => {
       fireEvent.click(await screen.findByLabelText('Mute all sounds'));
       await activate();
       expect(await screen.findByText('Desk is off.')).toBeTruthy();
+      const recording = request.mock.calls.find(
+        ([url]) => url === '/api/browser/recording',
+      );
       const call = request.mock.calls.find(
         ([url]) => url === '/api/browser/lights',
+      );
+      const exchange = JSON.parse(String(call?.[1]?.body)).exchange;
+      expect(exchange.transcript).toBe(transcript.trim());
+      expect(new Headers(recording?.[1]?.headers).get('X-Turn-Id')).toBe(
+        exchange.id,
       );
       expect(JSON.parse(String(call?.[1]?.body)).message).toBe(
         transcript === 'List all lights.' ? transcript : 'List lights',
@@ -244,8 +252,88 @@ describe('browser assistant', () => {
     },
   );
 
+  it('rates the last turn from speech without inference and lets a click override it', async () => {
+    mockWakeTurn();
+    request.mockImplementation(async (url, options) => {
+      if (url === '/api/browser/session')
+        return Response.json({ speech: true });
+      if (url === '/api/browser/lights')
+        return Response.json({ kind: 'lights.list', text: 'Desk is on.' });
+      if (url === '/api/speech/transcribe')
+        return Response.json({ text: 'Thank you!' });
+      if (url === '/api/browser/feedback') {
+        const value = JSON.parse(String(options?.body));
+        return Response.json({
+          feedback: value.reaction ? 'up' : value.feedback,
+        });
+      }
+      return Response.json(status);
+    });
+    view('/satellite');
+    fireEvent.click(await screen.findByLabelText('Mute all sounds'));
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'List lights' },
+    });
+    fireEvent.click(screen.getByLabelText('Send message'));
+    await screen.findByText('Desk is on.');
+    const submit = mockWakeTurn();
+    fireEvent.click(screen.getByLabelText('Stop listening'));
+    fireEvent.click(screen.getByLabelText('Resume listening'));
+    await submit();
+    expect(await screen.findByText('Thank you!')).toBeTruthy();
+    expect(screen.getByLabelText('Helpful').getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText('Not helpful').hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    fireEvent.click(screen.getByLabelText('Not helpful'));
+    expect(
+      screen.getByLabelText('Not helpful').getAttribute('aria-pressed'),
+    ).toBe('true');
+    const votes = request.mock.calls
+      .filter(([url]) => url === '/api/browser/feedback')
+      .map(([, init]) => JSON.parse(String(init?.body)));
+    expect(votes).toEqual([
+      { id: expect.any(String), reaction: 'Thank you!' },
+      { id: votes[0].id, feedback: 'down' },
+    ]);
+    expect(
+      request.mock.calls.some(
+        ([url]) =>
+          url === '/api/inference/chat' ||
+          url === '/api/speech/synthesize' ||
+          url === '/api/browser/recording',
+      ),
+    ).toBe(false);
+    localStorage.removeItem('spokenReplies');
+  });
+  it('asks for the rest of a spoken list request without guessing a target', async () => {
+    const activate = mockWakeTurn();
+    request.mockImplementation(async (url) => {
+      if (url === '/api/browser/session')
+        return Response.json({ speech: true });
+      if (url === '/api/speech/transcribe')
+        return Response.json({ text: 'List.' });
+      return Response.json(status);
+    });
+    view('/satellite');
+    await activate();
+    expect(await screen.findByText(/I only heard/)).toBeTruthy();
+    expect(
+      request.mock.calls.some(
+        ([url]) =>
+          url === '/api/browser/lights' || url === '/api/inference/chat',
+      ),
+    ).toBe(false);
+  });
+
   it.each([
     'List flights.',
+    'This flights.',
+    'List likes.',
     "Let's light the stove.",
     'Last lights off',
     'Turn off the desk light',
@@ -837,6 +925,14 @@ describe('browser assistant', () => {
     expect(ids).toHaveLength(7);
     expect(ids[0]).toEqual(ids[1]);
     expect(ids[0]).not.toEqual(ids[6]);
+    const history = request.mock.calls
+      .filter(([url]) => url === '/api/browser/lights')
+      .map(([, init]) => JSON.parse(String(init?.body)).exchange);
+    expect(new Set(history.slice(0, 6).map((x) => x.conversationId)).size).toBe(
+      1,
+    );
+    expect(history[6].conversationId).not.toBe(history[0].conversationId);
+    expect(new Set(history.map((x) => x.id)).size).toBe(7);
     expect(
       request.mock.calls.some(([url]) => url === '/api/inference/chat'),
     ).toBe(false);

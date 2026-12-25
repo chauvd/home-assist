@@ -23,9 +23,11 @@ export interface LightSummary {
   percent?: number;
 }
 export interface SatelliteReply {
+  feedback?: 'up' | 'down';
   lights?: LightSummary[];
   kind:
     | 'chat'
+    | 'feedback'
     | 'lights.list'
     | 'lights.state'
     | 'clarify'

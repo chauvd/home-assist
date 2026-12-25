@@ -1,4 +1,6 @@
-import { AccountStore } from '../persistence/account-store';
+import { spokenFeedback } from '@home-assist/contracts';
+import { randomUUID } from 'node:crypto';
+import { AccountStore, parseExchange } from '../persistence/account-store';
 import {
   LANGUAGE_MODEL,
   type LanguageModel,
@@ -35,6 +37,7 @@ import {
 } from './satellite-intent';
 
 interface Session {
+  previous?: string;
   busy: boolean;
   timer?: NodeJS.Timeout;
   last?: string;
@@ -44,6 +47,7 @@ type Identity = {
   owner?: string;
   homeToken?: string;
   voice?: boolean;
+  satellite?: boolean;
   selectRead?: SelectRead;
   id: string;
   scopes: readonly Scope[];
@@ -111,6 +115,12 @@ export class SatelliteService {
     client: AbortSignal,
     requestId: string,
   ): Promise<SatelliteReply> {
+    let exchange;
+    if (input && typeof input === 'object' && 'exchange' in input) {
+      const { exchange: raw, ...turn } = input;
+      exchange = parseExchange(raw);
+      input = turn;
+    }
     const request = parseTurn(input);
     const key = identity.id + ':' + identity.revision + ':' + request.sessionId;
     const signal = AbortSignal.any([client, this.shutdown.signal]);
@@ -136,6 +146,25 @@ export class SatelliteService {
     const start = performance.now();
     let trace: Trace | undefined;
     try {
+      if (
+        identity.satellite &&
+        identity.owner &&
+        identity.voice &&
+        session.previous &&
+        spokenFeedback(request.message)
+      ) {
+        const rated = await this.store.rate(identity.owner, {
+          id: session.previous,
+          reaction: request.message,
+        });
+        result = 'feedback';
+        return {
+          kind: 'feedback',
+          text: '',
+          feedback: rated.feedback ?? undefined,
+        };
+      }
+      session.previous = undefined;
       const reply = await this.respond(
         intent,
         request.message,
@@ -176,11 +205,18 @@ export class SatelliteService {
           presented.lights.sort(
             (a, b) => Number(b.state === 'on') - Number(a.state === 'on'),
           );
+        exchange ??= {
+          id: randomUUID(),
+          conversationId: request.sessionId,
+          transcript: identity.voice ? request.message : undefined,
+        };
         await this.store.record(
           identity.owner,
           request.message,
           presented.text,
+          exchange,
         );
+        if (identity.satellite) session.previous = exchange.id;
       }
       return presented;
     } catch (error) {
@@ -201,7 +237,8 @@ export class SatelliteService {
           trace,
         );
       session.busy = false;
-      if (!session.chat && !session.last) this.sessions.delete(key);
+      if (!session.chat && !session.last && !session.previous)
+        this.sessions.delete(key);
       else if (this.sessions.has(key))
         session.timer = setTimeout(
           () => this.sessions.delete(key),
@@ -235,6 +272,12 @@ export class SatelliteService {
         signal,
         requestId,
         identity.owner,
+        !this.home || !identity.scopes.includes('home.read')
+          ? 'none'
+          : this.actions.supportsLightWrites &&
+              identity.scopes.includes('home.write')
+            ? 'control'
+            : 'read',
       );
       if (reply.kind !== 'chat') throw new ServiceUnavailableException();
       session.chat = reply.sessionId;

@@ -167,6 +167,11 @@ The API reserves IDs before dispatch for the lifetime of the pairing. Duplicate 
 
 ## Account records
 
+Send optional `exchange` metadata with chat or lighting requests. Use a fresh UUID v4 `id` per exchange and a UUID v4 `conversationId` until New chat. Include the original `transcript` only for voice. IDs carry no permissions. Never reuse a lighting reference or authentication session as a browser history identifier.
+
+- `POST /api/browser/feedback` accepts JSON containing a saved exchange `id` and either `feedback` (up, down or null) or a standalone `reaction`. Authenticated account owners only. Manual correction changes the vote while retaining the latest spoken reaction. An authenticated headless satellite can also send a standalone voice reaction via `/api/satellite/turns` with the same sessionId, X-Voice-Turn set to 1 and a fresh X-Turn-Id. A feedback result has empty text and requires no spoken response.
+- `POST /api/browser/recording` accepts one canonical microphone WAV from a signed-in speech-enabled browser with the exchange UUID in X-Turn-Id within two minutes of saving the voice turn. The same route with a JSON id returns owner-only audio/wav. Missing and foreign records both return 404. Do not retry or replay device commands if saving fails.
+
 Use same-origin `POST /api/browser/profile` with a current Home Assistant browser session and JSON. Successful operations return the sort string `order` and the `memory` and `history` record arrays. Each record contains an ID, message, nullable reply and creation and expiry timestamps. The server derives the owner from the session. No user ID is accepted. Responses are non-cacheable.
 
 | Action                                                | Additional fields                      |

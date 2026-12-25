@@ -69,12 +69,25 @@ const lightSchema = object({
   brightness: { type: 'integer', minimum: 0, maximum: 255, nullable: true },
   area: { ...string, nullable: true },
 });
+const exchange = object(
+  {
+    id: { ...string, format: 'uuid' },
+    conversationId: { ...string, format: 'uuid' },
+    transcript: { ...string, maxLength: 4096 },
+  },
+  ['id', 'conversationId'],
+);
 const accountRows = {
   type: 'array',
   items: object({
     id: { ...string, format: 'uuid' },
     message: string,
     reply: { ...string, nullable: true },
+    conversationId: { ...string, format: 'uuid', nullable: true },
+    transcript: { ...string, nullable: true },
+    feedback: { ...choice('up', 'down'), nullable: true },
+    reaction: { ...string, nullable: true },
+    hasAudio: { type: 'boolean' },
     created: { ...string, format: 'date-time' },
     expires: { ...string, format: 'date-time' },
   }),
@@ -134,6 +147,38 @@ export const operations = {
       schema: string,
     })),
     errors: [403],
+  },
+  feedback: {
+    tag: 'Clients',
+    summary: 'Rate a saved reply',
+    description:
+      'Authenticated owner only. Supply the exchange ID and either an explicit vote (null clears it) or a standalone spoken reaction. Browser session or Home Assistant satellite token. No inference or speech playback.',
+    input: json({
+      oneOf: [
+        object({
+          id: { ...string, format: 'uuid' },
+          feedback: { ...choice('up', 'down'), nullable: true },
+        }),
+        object({
+          id: { ...string, format: 'uuid' },
+          reaction: { ...string, maxLength: 80 },
+        }),
+      ],
+    }),
+    output: json(
+      object({ feedback: { ...choice('up', 'down'), nullable: true } }),
+    ),
+    errors: [400, 401, 404, 503],
+  },
+  recording: {
+    tag: 'Clients',
+    browser: true,
+    summary: 'Attach or play a voice request',
+    description:
+      'Owner only. Post WAV with X-Turn-Id once within two minutes of a saved voice exchange. Post JSON with its id to retrieve the recording.',
+    input: { ...wave, ...json(object({ id: { ...string, format: 'uuid' } })) },
+    output: { ...wave, ...json(object({ saved: { type: 'boolean' } })) },
+    errors: [400, 401, 404, 413, 503],
   },
   browserProfile: {
     tag: 'Clients',
@@ -218,10 +263,14 @@ export const operations = {
       'Paired local browser only. Power and brightness require a separate browser write grant and the host writer allowlist. Verified means Home Assistant reported the requested state.',
     browser: true,
     input: json(
-      object({
-        sessionId: { ...string, format: 'uuid' },
-        message: { ...string, minLength: 1, maxLength: 4096 },
-      }),
+      object(
+        {
+          sessionId: { ...string, format: 'uuid' },
+          message: { ...string, minLength: 1, maxLength: 4096 },
+          exchange,
+        },
+        ['sessionId', 'message'],
+      ),
     ),
     output: json(
       object(
@@ -249,13 +298,17 @@ export const operations = {
     tag: 'Satellite',
     summary: 'Submit one typed or transcribed turn',
     description:
-      'A registered Home Assistant token or standalone workstation identity is required. Chat and household operations require separate permissions. Use a fresh UUID per conversation. Reset clears chat history and the last light reference.',
+      'A registered Home Assistant token or standalone workstation identity is required. Chat and household operations require separate permissions. Use a fresh UUID per conversation. Reset clears working context. A standalone X-Voice-Turn reaction rates the last saved reply in this conversation. For kind feedback, display the rating and do not synthesize text.',
     input: json({
       oneOf: [
-        object({
-          sessionId: { ...string, format: 'uuid' },
-          message: { ...string, minLength: 1, maxLength: 4096 },
-        }),
+        object(
+          {
+            sessionId: { ...string, format: 'uuid' },
+            message: { ...string, minLength: 1, maxLength: 4096 },
+            exchange,
+          },
+          ['sessionId', 'message'],
+        ),
         object({
           sessionId: { ...string, format: 'uuid' },
           reset: { type: 'boolean', enum: [true] },
@@ -267,6 +320,7 @@ export const operations = {
         {
           kind: choice(
             'chat',
+            'feedback',
             'lights.list',
             'lights.state',
             'clarify',
@@ -274,6 +328,7 @@ export const operations = {
             'reset',
             'unavailable',
           ),
+          feedback: choice('up', 'down'),
           text: string,
           lights: lightList,
           observed: observation,
@@ -490,15 +545,16 @@ export const operations = {
   },
   chat: {
     tag: 'Inference',
-    summary: 'Chat with the local model',
+    summary: 'Ask the local household assistant for help',
     description:
-      'Send a nonblank message. Set stream to true for newline-delimited JSON. Each line is a delta with text, a terminal done event or a terminal error with an error code. Disconnecting cancels generation.',
+      'Tool-free household chat supports greetings, assistant help and saved notes. Use satellite turns for device commands. For speech-summary, send the reply text alone. Set stream to true for newline-delimited JSON. Each line is a delta with text, a terminal done event or a terminal error with an error code. Disconnecting cancels generation.',
     input: json(
       object(
         {
           message: { ...string, minLength: 1, maxLength: 4096, pattern: '\\S' },
           stream: { type: 'boolean', default: false },
           purpose: choice('speech-summary'),
+          exchange,
         },
         ['message'],
       ),
@@ -590,6 +646,8 @@ export const clientScopes: Record<OperationId, Scope | null> = {
   browserAuth: null,
   browserLogin: null,
   browserCallback: null,
+  feedback: 'chat',
+  recording: null,
   browserProfile: null,
   browserSession: null,
   browserPhrases: null,

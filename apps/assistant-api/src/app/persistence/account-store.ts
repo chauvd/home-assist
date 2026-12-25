@@ -4,6 +4,9 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { spokenFeedback, type Exchange } from '@home-assist/contracts';
+import { NotFoundException } from '@nestjs/common';
+import { readWave } from '../speech/wave';
 import { Pool } from 'pg';
 import {
   PostgresEvents,
@@ -47,6 +50,39 @@ function connection() {
 }
 const sensitive =
   /(?:\b(?:bearer|password|passphrase|api[ _-]?key|access[ _-]?token|private key|authorization)\b|sat_[a-f0-9]{64}|eyJ[\w-]+\.[\w-]+\.[\w-]+|[a-f0-9]{64})/i;
+function uuid(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+      value,
+    )
+  );
+}
+export function parseExchange(value: unknown): Exchange | undefined {
+  if (value === undefined) return;
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('id' in value) ||
+    !uuid(value.id) ||
+    !('conversationId' in value) ||
+    !uuid(value.conversationId) ||
+    Object.keys(value).some(
+      (key) => !['id', 'conversationId', 'transcript'].includes(key),
+    )
+  )
+    throw new BadRequestException();
+  const transcript = 'transcript' in value ? value.transcript : undefined;
+  if (
+    transcript !== undefined &&
+    (typeof transcript !== 'string' ||
+      !transcript.trim() ||
+      transcript.length > 4096 ||
+      transcript.includes('\0'))
+  )
+    throw new BadRequestException();
+  return { id: value.id, conversationId: value.conversationId, transcript };
+}
 export function profileAction(input: unknown) {
   if (
     !input ||
@@ -196,18 +232,68 @@ export class AccountStore {
       return 'name';
     }
   }
-  async record(owner: string | undefined, message: string, reply: string) {
+  async rate(owner: string, body: unknown) {
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      Object.keys(body).length !== 2 ||
+      !('id' in body) ||
+      !uuid(body.id)
+    )
+      throw new BadRequestException();
+    const reaction =
+      'reaction' in body && typeof body.reaction === 'string'
+        ? body.reaction.trim()
+        : undefined;
+    const value =
+      reaction && reaction.length <= 80
+        ? spokenFeedback(reaction)
+        : 'feedback' in body
+          ? body.feedback
+          : undefined;
+    if (value !== null && value !== 'up' && value !== 'down')
+      throw new BadRequestException();
+    if (!this.records) throw new ServiceUnavailableException();
+    if (!(await this.records.rate(owner, body.id, value, reaction)))
+      throw new NotFoundException();
+    return { feedback: value } as const;
+  }
+  async audio(owner: string, id: unknown, wav?: unknown) {
+    if (!uuid(id)) throw new BadRequestException();
+    if (!this.records) throw new ServiceUnavailableException();
+    if (wav !== undefined) {
+      if (!Buffer.isBuffer(wav)) throw new BadRequestException();
+      try {
+        readWave(wav);
+      } catch {
+        throw new BadRequestException();
+      }
+      if (!(await this.records.attach(owner, id, wav)))
+        throw new NotFoundException();
+      return;
+    }
+    const audio = await this.records.audio(owner, id);
+    if (!audio) throw new NotFoundException();
+    return audio;
+  }
+  async record(
+    owner: string | undefined,
+    message: string,
+    reply: string,
+    exchange?: Exchange,
+  ) {
     if (
       !owner ||
       !this.records ||
       !reply.trim() ||
       sensitive.test(message) ||
+      (exchange?.transcript && sensitive.test(exchange.transcript)) ||
       sensitive.test(reply) ||
       reply.length > 16384
     )
       return;
     try {
-      await this.records.add(owner, message, reply);
+      await this.records.add(owner, message, reply, exchange);
     } catch {
       unavailable();
     }

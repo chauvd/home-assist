@@ -1,5 +1,10 @@
 import type { ClientRequest } from '../clients/client.controller';
-import { AccountStore } from '../persistence/account-store';
+import { ActionService } from '../agent/action.controller';
+import {
+  SATELLITE_LIGHTS,
+  type SatelliteLights,
+} from '../mcp/satellite-lights';
+import { AccountStore, parseExchange } from '../persistence/account-store';
 import { ApiOperation } from '../openapi/operations';
 import type { ChatEvent } from '@home-assist/contracts';
 import {
@@ -16,6 +21,7 @@ import { once } from 'node:events';
 import type { ServerResponse } from 'node:http';
 import {
   InferenceError,
+  type ChatContext,
   LANGUAGE_MODEL,
   type LanguageModel,
 } from './language-model';
@@ -33,7 +39,44 @@ export class InferenceController {
   constructor(
     @Inject(LANGUAGE_MODEL) private readonly provider: LanguageModel,
     @Optional() @Inject(AccountStore) private readonly store?: AccountStore,
+    @Optional()
+    @Inject(SATELLITE_LIGHTS)
+    private readonly lights?: SatelliteLights | null,
+    @Optional() @Inject(ActionService) private readonly actions?: ActionService,
   ) {}
+
+  // Descriptive only. Device endpoints still verify their own caller and target.
+  private lighting(req: ClientRequest): ChatContext['lighting'] {
+    if (!this.lights) return 'none';
+    const scopes = req.clientIdentity?.scopes;
+    if (scopes) {
+      if (!scopes.includes('home.read')) return 'none';
+      return this.actions?.supportsLightWrites && scopes.includes('home.write')
+        ? 'control'
+        : 'read';
+    }
+    if (process.env.ASSISTANT_BROWSER_LIGHTS !== 'true') return 'none';
+    if (process.env.API_BIND_HOST !== 'assistant-ingress') return undefined;
+    const control = req.homeGrant?.assignment.control ?? !req.homeGrant;
+    return this.actions?.supportsLightWrites &&
+      control &&
+      process.env.ASSISTANT_BROWSER_LIGHT_WRITES === 'true'
+      ? 'control'
+      : 'read';
+  }
+
+  private async chatContext(
+    req: ClientRequest,
+    owner?: string,
+  ): Promise<ChatContext> {
+    const memory = owner ? await this.store?.context(owner) : undefined;
+    return {
+      system: memory?.system ?? '',
+      history: memory?.history ?? [],
+      lighting: this.lighting(req),
+      retention: owner && this.store?.enabled ? 'account' : 'session',
+    };
+  }
 
   @ApiOperation('inferenceHealth')
   @Get('health')
@@ -63,12 +106,15 @@ export class InferenceController {
       ('stream' in input && typeof input.stream !== 'boolean') ||
       ('purpose' in input && input.purpose !== 'speech-summary') ||
       Object.keys(input).some(
-        (k) => !['message', 'stream', 'purpose'].includes(k),
+        (k) => !['message', 'stream', 'purpose', 'exchange'].includes(k),
       )
     ) {
       json(400, { error: 'invalid_request' });
       return;
     }
+    const exchange = parseExchange(
+      'exchange' in input ? input.exchange : undefined,
+    );
     const stream = 'stream' in input && input.stream;
     const client = new AbortController();
     const cancel = () => client.abort();
@@ -78,7 +124,10 @@ export class InferenceController {
     const start = performance.now();
     let completed = false;
     try {
-      const context = owner ? await this.store?.context(owner) : undefined;
+      const context =
+        'purpose' in input
+          ? { purpose: 'speech-summary' as const, system: '', history: [] }
+          : await this.chatContext(req, owner);
       let reply = '';
       for await (const text of this.provider.chat(
         input.message,
@@ -105,7 +154,7 @@ export class InferenceController {
         }
       }
       if (owner && !client.signal.aborted)
-        await this.store?.record(owner, input.message, reply);
+        await this.store?.record(owner, input.message, reply, exchange);
       completed = true;
       if (stream) res.end('{"type":"done"}\n');
       else json(200, { message: reply });

@@ -204,6 +204,29 @@ networks:
         '1',
       );
       await events.append(a, randomUUID(), audit, trace);
+      const exchange = {
+        id: randomUUID(),
+        conversationId: randomUUID(),
+        transcript: 'Showlights.',
+      };
+      await records.add(a, 'List lights', 'One light', exchange);
+      const audio = Buffer.alloc(100, 3);
+      assert.equal(await records.attach(b, exchange.id, audio), false);
+      assert.equal(await records.attach(a, exchange.id, audio), true);
+      assert.equal(await records.attach(a, exchange.id, audio), false);
+      assert.deepEqual(await records.audio(a, exchange.id), audio);
+      assert.equal(await records.audio(b, exchange.id), undefined);
+      assert.equal(await records.rate(b, exchange.id, 'down'), false);
+      assert.equal(await records.rate(a, exchange.id, 'up', 'Thank you'), true);
+      assert.equal(await records.rate(a, exchange.id, 'down'), true);
+      const saved = (await records.list(a, 'history'))[0];
+      assert.equal(saved.conversationId, exchange.conversationId);
+      assert.equal(saved.transcript, exchange.transcript);
+      assert.equal(saved.reaction, 'Thank you');
+      assert.equal(saved.feedback, 'down');
+      assert.equal(saved.hasAudio, true);
+      await records.remove(a, 'history', exchange.id);
+      assert.equal(await records.audio(a, exchange.id), undefined);
       await records.add(a, 'my note');
       await records.add(b, 'other note');
       const note = (await records.list(a, 'memory'))[0];

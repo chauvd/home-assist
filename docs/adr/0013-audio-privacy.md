@@ -33,3 +33,7 @@ Use synthetic fixtures by default. Provide review, correction, export, expiry an
 ## Security and Operational Considerations
 
 Indicate active capture, release devices on mute and clear pending buffers. Keep media out of logs, telemetry and source control. Restrict retained samples and backups to authorized users.
+
+### Saved voice exchanges (2026-12-24)
+
+The operator approved default audio retention for signed-in browser history. This supersedes the earlier no-archive rule only for completed exchanges. Preserve the original post-cue WAV submitted for transcription (16 kHz mono PCM, up to 30 seconds). Never archive wake monitoring, the cue, abandoned clips or standalone reaction audio. A visible notice accompanies listening. The browser releases its buffers after sending. Owner review, deletion and expiry follow [ADR-0020](0020-assistant-persistence.md). A rating is a user signal, not verified execution or permission for training. No automatic export, retraining or external processing.

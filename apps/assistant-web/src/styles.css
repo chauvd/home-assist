@@ -475,6 +475,26 @@ header a {
 .answer > svg {
   margin-top: 4px;
 }
+.feedback {
+  display: inline-flex;
+  margin-inline-start: 6px;
+  vertical-align: middle;
+  gap: 2px;
+}
+.feedback button {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  padding: 5px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+}
+.feedback button:hover,
+.feedback button[aria-pressed='true'] {
+  color: #5142a2;
+  background: #efedff;
+}
 .notice,
 .error {
   color: #ad3545;

@@ -297,7 +297,7 @@ The `postgres-backup` service creates a compressed PostgreSQL archive at startup
 
 Use `docker compose @storage ps postgres-backup` and `docker compose @storage logs --tail 20 postgres-backup` to check status. A failed job marks the worker unhealthy and retries on the next check. Check free disk space, file permissions, role grants and database connectivity. The health check tracks the last successful archive check. It cannot replace a restore drill. For a second snapshot on the same day use the manual procedure below.
 
-Archives include personal data and are unencrypted. Protect the directory, including any expired or deleted records still present in older dumps. A local archive on the same workstation does not protect against host loss. Use a protected, separately backed-up location via `ASSISTANT_DB_BACKUP_DIR` if needed. Avoid using a shared folder that other processes can modify.
+Archives include personal data, including signed-in voice requests from migration 0005 onward, and are unencrypted. Protect the directory, including any expired or deleted records still present in older dumps. A local archive on the same workstation does not protect against host loss. Use a protected, separately backed-up location via `ASSISTANT_DB_BACKUP_DIR` if needed. Avoid using a shared folder that other processes can modify.
 
 ### Backup and restore drill
 

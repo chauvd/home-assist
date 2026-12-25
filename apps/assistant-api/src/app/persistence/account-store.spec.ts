@@ -6,7 +6,8 @@ import { PostgresRecords } from './records';
 import { PostgresEvents } from './events';
 import { PostgresPreferences } from './preferences';
 import { it, expect, vi } from 'vitest';
-import { profileAction, AccountStore } from './account-store';
+import { spokenFeedback } from '@home-assist/contracts';
+import { profileAction, AccountStore, parseExchange } from './account-store';
 it.each([
   null,
   { action: 'clearHistory', owner: 'other' },
@@ -86,5 +87,28 @@ it('uses only saved notes as context and keeps chat available if storage fails',
     vi.unstubAllEnvs();
     rmSync(file);
     rmdirSync(dir);
+  }
+});
+
+it.each<[string, string | undefined]>([
+  ['Thank you!', 'up'],
+  ["That didn't work.", 'down'],
+  ['That wasn\u2019t correct', 'down'],
+  ['Thanks, switch off the lights', undefined],
+  ['That was correct unless it changed', undefined],
+])('limits voice reactions to whole phrases: %s', (text, expected) => {
+  expect(spokenFeedback(text)).toBe(expected);
+});
+it('rejects malformed exchange metadata and attempts to set the owner', () => {
+  const id = '12345678-1234-4123-a234-123456789012';
+  const item = { id, conversationId: id, transcript: 'List lights' };
+  expect(parseExchange(item)).toEqual(item);
+  for (const extra of [
+    { owner: 'someone' },
+    { transcript: ' ' },
+    { transcript: 'a'.repeat(4097) },
+    { conversationId: 'login' },
+  ]) {
+    expect(() => parseExchange({ ...item, ...extra })).toThrow();
   }
 });
