@@ -4,15 +4,23 @@ Run commands from the directory containing `nx.json`. See the [project overview]
 
 The default setup uses environment variables. See the [configuration workflow](../infrastructure/configuration.md) for optional file settings, validation and live reload.
 
+## Phase 15 model evaluation
+
+See [Local LoRA experiments](model-training.md) for the isolated Python environment, synthetic data splits, measured results and rollback checks.
+
+Run `pnpm exec vitest run apps/assistant-api/src/app/agent/home-baseline.spec.ts` from the workspace root. The [home-v1 fixture](../../apps/assistant-api/src/app/agent/home-baseline.spec.ts) runs in process with synthetic devices, simulated writes and an intentionally incorrect model reply. No model download, Docker, household login or microphone is needed.
+
+Use the development home for prompt work. Reserve the holdout home and its wording for regression checks. Each home repeats seven turns three times with fresh sessions. A changed reading, unauthorized call, wrong target or false confirmation fails the run. The exact wording checks apply to the deterministic fallback only. Measure actual model quality and latency separately. Version new cases independently of model changes and keep candidate prompts free of holdout examples.
+
 ## History and memory
 
 In **Settings → History and memory → Review my data → Activity and troubleshooting**, review the latest activity and light details. Activity expires after 30 days. **Clear activity** removes audit metadata only. **Enable troubleshooting for 7 days** saves light names, readings, prepared replies and narration details across the account. Each entry expires after seven days. **Stop and delete troubleshooting data** clears those details and withdraws consent. These controls do not affect history, memories, audio or training. Older backups may retain deleted entries.
 
 Open **Settings > History and memory > Review my data** after signing in. The browser requests your saved records only when you open them. All satellites signed in as the same Home Assistant user share this data. Give shared rooms a separate account if other people have access to the screen.
 
-With [storage connected](../deployment/README.md#connect-the-authenticated-api), history automatically keeps your latest 100 completed exchanges for up to 30 days, including text submitted by voice. **New chat** and **Clear conversation** clear the active tab only. Delete individual exchanges or all saved history separately. The assistant does not replay stored history into its model. Never include secrets in chat. The API skips common credential patterns but cannot identify every secret.
+With [storage connected](../deployment/README.md#connect-the-authenticated-api), history automatically keeps your latest 100 completed exchanges for up to 30 days, including the submitted voice clip, its original transcript, the interpreted request, the reply and feedback. Click **Load recording** to fetch audio on demand. The newest conversation appears first, with turns in chronological order. Old exchanges without conversation IDs remain separate. **New chat** and **Clear conversation** clear the active tab only. Delete individual exchanges or all saved history separately. The assistant does not replay stored history into its model. Never include secrets in chat. The API skips common credential patterns but cannot identify every secret.
 
-Use **Remember** to add up to 20 short notes. General chat receives saved notes for 90 days or until you forget them. To edit, forget the old note and save a new one. History and memory have no enable switches. Deletion does not retract earlier model replies, clear other open tabs or erase existing backup copies. Audio recording, troubleshooting archives and training data collection remain off. Change the order of lists with **Light list order** and use **Reset order** to restore name sorting.
+Use **Remember** to add up to 20 short notes. General chat receives saved notes for 90 days or until you forget them. To edit, forget the old note and save a new one. History and memory have no enable switches. Deletion does not retract earlier model replies, clear other open tabs or erase existing backup copies. Training and dataset export remain off. The small thumbs beside a reply select, replace or clear a rating. Standalone voice reactions like "thank you", "that didn't work" and "that wasn't correct" update the last reply without chat inference or playback. Use the normal wake cue first. A manual correction preserves the original reaction text. Change the order of lists with **Light list order** and use **Reset order** to restore name sorting.
 
 ## Isolated database test
 
