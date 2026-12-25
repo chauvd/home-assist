@@ -6,3 +6,5 @@
 *.ico binary
 *.wav binary
 *.woff2 binary
+# Migration 0005 was applied with CRLF. Its recorded checksum covers those bytes.
+deployment/local/postgres/migrations/0005_conversations.sql text eol=crlf
