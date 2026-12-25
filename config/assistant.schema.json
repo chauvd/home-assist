@@ -7,6 +7,18 @@
     "schemaVersion": {
       "const": 1
     },
+    "assistant": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^\\p{L}[\\p{L}\\p{M} -]{0,31}(?<! )$",
+          "default": "Jarvis"
+        },
+        "tone": { "enum": ["warm", "concise", "formal"], "default": "warm" }
+      }
+    },
     "inference": {
       "type": "object",
       "additionalProperties": false,

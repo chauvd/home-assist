@@ -43,6 +43,9 @@ export class WriterGuard implements CanActivate {
 
 @Injectable()
 export class ActionService {
+  get supportsLightWrites() {
+    return !!this.writer && !!this.config?.writer?.lights.size;
+  }
   private readonly shutdown = new AbortController();
   private busy = false;
   constructor(

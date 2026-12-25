@@ -9,10 +9,18 @@ export function ollamaConfig(env: NodeJS.ProcessEnv) {
       'OLLAMA_BASE_URL must be a local HTTP origin with a valid port',
     );
   }
-  const model = env.OLLAMA_CHAT_MODEL?.trim();
-  if (model && (!/^[\w][\w./:-]{0,127}$/.test(model) || /cloud/i.test(model))) {
-    throw new Error('OLLAMA_CHAT_MODEL must identify a local model');
+  function localModel(key: 'OLLAMA_CHAT_MODEL' | 'OLLAMA_ROUTER_MODEL') {
+    const value = env[key]?.trim();
+    if (
+      value &&
+      (!/^[\w][\w./:-]{0,127}$/.test(value) || /cloud/i.test(value))
+    ) {
+      throw new Error(key + ' must identify a local model');
+    }
+    return value;
   }
+  const model = localModel('OLLAMA_CHAT_MODEL');
+  const routerModel = localModel('OLLAMA_ROUTER_MODEL') || model;
   function limit(key: string, fallback: number, max: number) {
     const value = env[key] ?? String(fallback);
     if (!/^[1-9]\d*$/.test(value) || Number(value) > max)
@@ -27,6 +35,7 @@ export function ollamaConfig(env: NodeJS.ProcessEnv) {
     keepAliveSeconds: limit('OLLAMA_KEEP_ALIVE_SECONDS', 1800, 86400),
     origin,
     model,
+    routerModel,
     timeoutMs: limit(
       limits.inference.key,
       limits.inference.fallback,

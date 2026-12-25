@@ -2,6 +2,9 @@ import type { InferenceHealth } from '@home-assist/contracts';
 export const LANGUAGE_MODEL = Symbol('LANGUAGE_MODEL');
 
 export interface ChatContext {
+  readonly lighting?: 'none' | 'read' | 'control';
+  readonly retention?: 'account' | 'session';
+  readonly purpose?: 'speech-summary';
   readonly system: string;
   readonly history: readonly {
     readonly role: 'user' | 'assistant';

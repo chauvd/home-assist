@@ -147,6 +147,13 @@ export function interpret(
     result = match;
   }
   if (result) return result;
+  // Help about a command must never select a device or issue that command.
+  if (
+    /^how (?:(?:can|do) i|to) (?:list|control|dim|switch|turn on|turn off|check)\b/.test(
+      message,
+    )
+  )
+    return { kind: 'chat' };
   if (
     /^(?:turn|set|dim|activate|switch|toggle|list)\b|\b(?:lights?|dimmers?)\b|\blight\./.test(
       message,

@@ -110,3 +110,14 @@ export async function presentResult(
   );
   return { ...reply, text };
 }
+
+export function summaryInstruction(facts: SummaryFacts) {
+  return (
+    'Write one short, conversational English sentence for a home speaker. Keep the exact state and percentage. No extra facts, quotes, markdown or explanations. ' +
+    (facts.outcome === 'verified'
+      ? "Confirm the completed command in first person and past tense. Use the literal placeholder [light] once, for example I've turned on the [light] light for you."
+      : facts.kind === 'lights.list' && /^\d/.test(facts.result)
+        ? 'Report both counts in digits with their on and off labels. Do not include a device name.'
+        : 'Report the current reading in present tense. Use the literal placeholder [light] once as the subject. No command was issued. Do not use first person. Omit brightness when no percentage is provided.')
+  );
+}

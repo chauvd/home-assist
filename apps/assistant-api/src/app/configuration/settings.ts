@@ -11,10 +11,36 @@ type Section = (typeof sections)[number];
 type Timeouts = Readonly<Record<Section, number>>;
 const fields = Object.keys(lightingLimits) as (keyof LightingVerification)[];
 type Candidate = {
+  assistant: AssistantProfile;
   phrases: readonly Phrase[];
   timeouts: Timeouts;
   lighting: LightingVerification;
 };
+export type AssistantProfile = Readonly<{
+  name: string;
+  tone: 'warm' | 'concise' | 'formal';
+}>;
+export const defaultProfile: AssistantProfile = Object.freeze({
+  name: 'Jarvis',
+  tone: 'warm',
+});
+
+function profile(value: unknown): AssistantProfile {
+  if (
+    !object(value) ||
+    Object.keys(value).some((key) => key !== 'name' && key !== 'tone')
+  )
+    throw new SettingsError('Invalid assistant profile');
+  const { name = defaultProfile.name, tone = defaultProfile.tone } = value;
+  if (
+    typeof name !== 'string' ||
+    !/^\p{L}[\p{L}\p{M} -]{0,31}$/u.test(name) ||
+    name.trim() !== name ||
+    (tone !== 'warm' && tone !== 'concise' && tone !== 'formal')
+  )
+    throw new SettingsError('Invalid assistant name or tone');
+  return Object.freeze({ name, tone });
+}
 function checked(field: keyof LightingVerification, value: unknown) {
   const { min, max } = lightingLimits[field];
   if (
@@ -128,6 +154,7 @@ function parsePhrases(input: unknown): readonly Phrase[] {
 }
 
 export function parseSettings(raw: string): Partial<Timeouts> & {
+  assistant?: AssistantProfile;
   phrases?: readonly Phrase[];
   lighting?: Partial<LightingVerification>;
 } {
@@ -141,13 +168,22 @@ export function parseSettings(raw: string): Partial<Timeouts> & {
     throw new SettingsError('Expected schemaVersion 1');
   if (
     Object.keys(doc).some(
-      (k) => !['schemaVersion', 'intents', 'lighting', ...sections].includes(k),
+      (k) =>
+        ![
+          'schemaVersion',
+          'assistant',
+          'intents',
+          'lighting',
+          ...sections,
+        ].includes(k),
     )
   )
     throw new SettingsError('Unknown or restart-only setting');
   const result: Partial<Record<Section, number>> & {
+    assistant?: AssistantProfile;
     phrases?: readonly Phrase[];
   } = {};
+  if (doc.assistant !== undefined) result.assistant = profile(doc.assistant);
   if (doc.intents !== undefined) result.phrases = parsePhrases(doc.intents);
   for (const section of sections) {
     const item = doc[section];
@@ -247,6 +283,9 @@ export class Settings {
   get phrases() {
     return this.active.phrases;
   }
+  get assistant() {
+    return this.active.assistant;
+  }
   get lighting() {
     return this.active.lighting;
   }
@@ -254,6 +293,7 @@ export class Settings {
     const raw = this.file ? readLocal(this.file, 65536) : '';
     const {
       phrases = Object.freeze([]),
+      assistant = defaultProfile,
       lighting: light,
       ...file
     } = this.file ? parseSettings(raw) : {};
@@ -271,6 +311,7 @@ export class Settings {
       );
     return {
       values: {
+        assistant,
         phrases,
         timeouts: Object.freeze(values),
         lighting: Object.freeze(lighting),
@@ -281,6 +322,10 @@ export class Settings {
   }
   private changes(next: Candidate) {
     return [
+      ...(next.assistant.name !== this.active.assistant.name ||
+      next.assistant.tone !== this.active.assistant.tone
+        ? ['assistant']
+        : []),
       ...(JSON.stringify(next.phrases) !== JSON.stringify(this.active.phrases)
         ? ['intents']
         : []),

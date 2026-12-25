@@ -1,7 +1,7 @@
 import { initialize } from './initialize';
 import { resolve } from 'node:path';
 import { managementPort, operatorKey } from './management';
-import { phraseIds, Settings, SettingsError } from './settings';
+import { defaultProfile, phraseIds, Settings, SettingsError } from './settings';
 import { limits, lightingLimits } from './limits';
 
 async function main() {
@@ -36,6 +36,21 @@ async function main() {
           required: ['schemaVersion'],
           properties: {
             schemaVersion: { const: 1 },
+            assistant: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                name: {
+                  type: 'string',
+                  pattern: '^\\p{L}[\\p{L}\\p{M} -]{0,31}(?<! )$',
+                  default: defaultProfile.name,
+                },
+                tone: {
+                  enum: ['warm', 'concise', 'formal'],
+                  default: defaultProfile.tone,
+                },
+              },
+            },
             inference: section(limits.inference),
             speech: section(limits.speech),
             intents: {

@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "assistant": { "name": "Jarvis", "tone": "warm" },
   "inference": { "timeoutMs": 180000 },
   "speech": { "timeoutMs": 30000 },
   "intents": { "lights.list": { "aliases": ["show my dimmers"] } },

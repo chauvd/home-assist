@@ -40,6 +40,23 @@ The polling interval cannot exceed the verification timeout. Tolerance uses Home
 
 Explicit environment overrides win over file fields, then defaults apply. All file fields must validate even when masked. Remove an override and replace the process to give the file control. Offline validation uses the CLI process environment. Use the live plan to see the API's actual overrides.
 
+## Household assistant profile
+
+The optional `assistant` object in `config/local/assistant.json` controls the chat persona. Keep existing sections when editing. For example, a minimal file is
+
+```json
+{
+  "schemaVersion": 1,
+  "assistant": { "name": "Jarvis", "tone": "warm" }
+}
+```
+
+Names start with a letter and allow letters, combining marks, spaces and hyphens up to 32 characters. Tone accepts `warm`, `concise` or `formal`. The example shows the defaults. Plan and reload to use a new profile on subsequent turns. The wake phrase remains **Hey Jarvis**. Changing the name does not retrain the detector or change the Piper voice.
+
+Try “Hello”, “What can you do?”, “How do I dim the lights?” or “What do you remember about me?”. Use “List lights” and “Dim it to 50 percent” through an authorized satellite. Chat alone has no live state or device access. The chat model decides whether a question fits its household role. It may occasionally answer off-topic questions. The API independently checks device operations. See [the household scope decision](../adr/0014-model-lifecycle.md#household-assistant-profile).
+
+The server supplies the current lighting access and history policy on each chat turn. No profile fields are required. These facts describe configured access, not connectivity or the success of a specific command or save. Review stored entries in Settings under History and memory.
+
 ## Command aliases
 
 The workstation API on port 3100 owns command aliases for the terminal and paired browser. The built-in phrases work without a file. Add an optional `intents` object to your existing settings. This example adds phrases without changing permissions.

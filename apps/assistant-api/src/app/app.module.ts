@@ -67,6 +67,7 @@ import { SpeechModule } from './speech/speech.module';
             },
           },
           settings.speech.language,
+          () => settings.assistant,
         ),
     },
   ],

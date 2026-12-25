@@ -43,6 +43,7 @@ export class AgentService {
     client: AbortSignal,
     requestId: string,
     owner?: string,
+    lighting?: ChatContext['lighting'],
   ): Promise<AgentResponse> {
     const audit: AgentAudit = {
       event: 'agent.request',
@@ -63,11 +64,11 @@ export class AgentService {
             intent.sessionId,
             intent.message,
             async (ctx) =>
-              this.chat(
-                intent.message,
-                signal,
-                (await this.store?.context(owner, ctx)) ?? ctx,
-              ),
+              this.chat(intent.message, signal, {
+                ...((await this.store?.context(owner, ctx)) ?? ctx),
+                lighting,
+                retention: owner && this.store?.enabled ? 'account' : 'session',
+              }),
           )),
         };
       } else if (intent.kind === 'session.end') {
