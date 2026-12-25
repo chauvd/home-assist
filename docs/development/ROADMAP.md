@@ -106,34 +106,34 @@ Completed phases should remain in the document to preserve implementation histor
 
 ### 3.3 Current Focus
 
-| Attribute                  | Value                                               |
-| -------------------------- | --------------------------------------------------- |
-| Current phase              | Phase 14 — Private recording and dataset management |
-| Current milestone          | M7 — Private datasets and model development         |
-| Overall status             | In Progress                                         |
-| Development environment    | Windows / Docker Desktop                            |
-| Production target          | Linux home lab                                      |
-| Initial device integration | Leviton                                             |
-| Initial satellite          | Paired workstation browser                          |
-| Last reviewed              | 2026-12-23                                          |
+| Attribute                  | Value                                                   |
+| -------------------------- | ------------------------------------------------------- |
+| Current phase              | Phase 17 — Production hardening and home lab deployment |
+| Current milestone          | M9 — Linux home lab readiness                           |
+| Overall status             | In Progress                                             |
+| Development environment    | Windows / Docker Desktop                                |
+| Production target          | Linux home lab                                          |
+| Initial device integration | Leviton                                                 |
+| Initial satellite          | Paired workstation browser                              |
+| Last reviewed              | 2026-12-24                                              |
 
 See the [local development guide](README.md) for setup and validation. Unchecked tasks may have partial implementations awaiting verification.
 
 ## 4. Milestone Overview
 
-| Milestone | Description                            | Required phases | Status      |
-| --------- | -------------------------------------- | --------------- | ----------- |
-| M0        | Stable development foundation          | 0–1             | Complete    |
-| M1        | Operational home automation            | 2–3             | Complete    |
-| M2        | Local AI and speech infrastructure     | 4–5             | Complete    |
-| M3        | Secure conversational agent            | 6–7             | Complete    |
-| M4        | Voice-controlled lighting MVP          | 8–9             | Complete    |
-| M5        | Hands-free Docker browser satellite    | 9.1–11          | Complete    |
-| M6        | Room-aware satellites and memory       | 12–13           | Complete    |
-| M7        | Private datasets and model development | 14–15           | Not Started |
-| M8        | Optional local vision                  | 16              | Not Started |
-| M9        | Linux home lab readiness               | 17              | Not Started |
-| M10       | Expanded household ecosystem           | 18–20           | Deferred    |
+| Milestone | Description                         | Required phases | Status      |
+| --------- | ----------------------------------- | --------------- | ----------- |
+| M0        | Stable development foundation       | 0–1             | Complete    |
+| M1        | Operational home automation         | 2–3             | Complete    |
+| M2        | Local AI and speech infrastructure  | 4–5             | Complete    |
+| M3        | Secure conversational agent         | 6–7             | Complete    |
+| M4        | Voice-controlled lighting MVP       | 8–9             | Complete    |
+| M5        | Hands-free Docker browser satellite | 9.1–11          | Complete    |
+| M6        | Room-aware satellites and memory    | 12–13           | Complete    |
+| M7        | Local model development             | 14–15           | Complete    |
+| M8        | Optional local vision               | 16              | Deferred    |
+| M9        | Linux home lab readiness            | 17              | Not Started |
+| M10       | Expanded household ecosystem        | 18–20           | Deferred    |
 
 Phase 17.1 is optional and does not gate M9 or subsequent phases.
 
@@ -159,9 +159,9 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 |    11 | Docker browser satellite deployment                     | Complete    |
 |    12 | Multiple satellites and access control                  | Complete    |
 |    13 | Conversation history, preferences and memory            | Complete    |
-|    14 | Private recording and dataset management                | Not Started |
-|    15 | Model customization, training and evaluation            | Not Started |
-|    16 | Multimodal vision capabilities                          | Not Started |
+|    14 | Private recording and dataset management                | Cancelled   |
+|    15 | Model customization, training and evaluation            | Complete    |
+|    16 | Multimodal vision capabilities                          | Deferred    |
 |    17 | Production hardening and home lab deployment            | Not Started |
 |  17.1 | Optional encryption for Home Assistant transport        | Deferred    |
 |    18 | Google Nest integration                                 | Deferred    |
@@ -170,7 +170,7 @@ Phase 17.1 is optional and does not gate M9 or subsequent phases.
 
 ### Planning decisions (2026-12-23)
 
-Phases 8 through 9.1 are complete. The isolated agent read passed against local Home Assistant. Phase 8.3 establishes the shared agent path with an interactive terminal client. Phase 9 added browser speech to that path. Phase 9.1 consolidated the Docker API and enabled scoped local model selection. Phase 10 verified foreground browser detection. On 2026-12-23 the operator selected Docker browser deployment for Phase 11 and skipped hardware-specific work pending a device decision. Phase 12 verified concurrent authenticated clients. Phase 13 is complete with authenticated history, memory and preferences active locally. Vision moves behind hands-free use. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
+Phases 8 through 9.1 are complete. The isolated agent read passed against local Home Assistant. Phase 8.3 establishes the shared agent path with an interactive terminal client. Phase 9 added browser speech to that path. Phase 9.1 consolidated the Docker API and enabled scoped local model selection. Phase 10 verified foreground browser detection. On 2026-12-23 the operator selected Docker browser deployment for Phase 11 and skipped hardware-specific work pending a device decision. Phase 12 verified concurrent authenticated clients. Phase 13 is complete with authenticated history, memory and preferences active locally. The operator skipped Phase 14 and completed Phase 15 with synthetic evaluations. The operator skipped Phase 16 for now. Phase 17 is next and has not started. Production hardening and deployment share Phase 17. Nest, UniFi and advanced household intelligence remain deferred pending separate approval. Keep Nest documentation-only.
 
 - [Assistant and Home Assistant responsibilities](../adr/0011-assistant-independence.md)
 - [Headless satellite and optional clients](../adr/0012-headless-satellite.md)
@@ -1286,6 +1286,10 @@ Migration 0003 passed isolated tests for quota rejection, retention of existing 
 
 The operator approved file-backed assignments and entity grants, 30-day activity metadata and separate seven-day opt-in troubleshooting. Migration 0004 passed disposable checks for default exclusion, owner isolation, expiry, purge, deletion and archive restore. Workspace lint, type checks, builds and 372 tests passed, including simulated storage outages, configuration reload, browser controls and exclusion of internal speech summaries. The final disposable PostgreSQL run passed after Docker Desktop became available, including the check that opt-in cannot capture a turn begun before consent. The fixture was removed. Live migration and deployment are outside this validation.
 
+### Conversation history update on 2026-12-24
+
+The operator approved automatic retention of completed browser voice requests under the history limits. This updates the earlier Phase 9 no-archive rule without enabling Phase 14 dataset export or training. [ADR-0020](../adr/0020-assistant-persistence.md) covers grouped history, owner-only audio and per-exchange ratings. New chat rotates the conversation ID. Browser and headless voice reactions skip inference and playback. Workspace lint, type checks, both builds and 401 tests passed. Disposable PostgreSQL verified migration replay, attachment restrictions, rating overrides, cross-owner isolation, deletion, quotas and backup restoration. A fresh local backup passed archive and checksum verification. Migration 0005 was applied and the API and browser were rebuilt. No personal conversations were used in tests.
+
 ### Acceptance Criteria
 
 Migrations reproduce the schema. Preferences survive restart. History and memory are enabled for connected, authenticated users, respect identity boundaries and can be reviewed, expired and deleted. Home Assistant remains authoritative for device state.
@@ -1298,54 +1302,57 @@ Verify persistence, deletion and restore with isolated PostgreSQL fixtures and d
 
 ## Phase 14 — Private recording and dataset management
 
-**Status:** Not Started
+**Status:** Cancelled
 
 **Milestone:** M7
 
-**Dependencies:** Phases 9 and 13
-
-### Objective
-
-Give the owner explicit control over consented examples for evaluation and training.
-
-### Deliverables
-
-- [ ] Separate consent for recording, transcript history and training. Define participant consent, access controls, storage limits, retention and backup handling.
-- [ ] Implement an activation indicator and per-sample review, playback, transcript correction, rejection, export and deletion.
-- [ ] Track provenance, consent, labels and dataset versions. Exclude unapproved or withdrawn samples from future exports and training.
-- [ ] Test expiry, revocation, access denial, backup restoration and dataset splits using synthetic fixtures. Document limits of deleting data from previously trained weights.
-
-### Acceptance Criteria
-
-Ordinary conversations produce no dataset entries. Only approved samples enter a versioned dataset. Expired or deleted samples stay excluded after restore.
-
-### Completion Gate
-
-Demonstrate collection through deletion and reproduce an approved dataset manifest without committing media.
+Skipped by operator decision on 2026-12-23 for this household deployment. The recording and sample management workflow is no longer a prerequisite. Phase 15 uses synthetic cases. No recording or export of personal records was enabled at that time. The later Phase 13 history amendment covers voice request recordings only.
 
 ---
 
 ## Phase 15 — Model customization, training and evaluation
 
-**Status:** Not Started
+**Status:** Complete
 
 **Milestone:** M7
 
-**Dependencies:** Phases 4, 5, 10 and 14
+**Dependencies:** Phases 4, 5 and 10
 
 ### Objective
 
-Tailor the local agent to Home Assistant language, tool selection and consistent spoken responses. Deploy evaluated versions independently of live household services.
+Prioritize model specialization for household language, tool selection and consistent spoken responses. Keep authentication, authorization, target validation, execution and verification in the API. Deploy evaluated versions independently of live household services.
 
 ### Deliverables
 
-- [ ] Build an isolated experiment environment with versioned datasets, held-out evaluations, model licenses, configurations and hardware budgets.
-- [ ] Measure baseline wake word accuracy, Whisper word error rate, Piper pronunciation and latency, and Ollama tool selection and policy compliance.
-- [ ] Train a custom wake word. Evaluate vocabulary adaptation for Whisper and voice customization for Piper with authorized samples.
-- [ ] Build a Home Assistant evaluation set from synthetic cases and separately approved Phase 14 examples. Cover aliases, follow-ups, brightness, group counts, missing devices, denied writes and unverified results. Hold out households, device names and paraphrases.
-- [ ] Repeat each simulated turn and score consistency, exact state and number preservation, correct uncertainty, naturalness and response latency against the constrained Phase 12 baseline. Block promotion on any fabricated device action, false verification, changed reading or unauthorized call.
-- [ ] Compare prompts, retrieval, adapter fine-tuning and quantization for local language models. Record suitability and resource costs.
-- [ ] Register artifacts with provenance, compatibility and evaluation results. Require manual promotion, run simulated regressions and test rollback.
+- [x] Build an isolated experiment environment with versioned datasets, held-out evaluations, model licenses, configurations and hardware budgets.
+- [x] Measure baseline wake word accuracy, Whisper word error rate, Piper pronunciation and latency, and Ollama tool selection and policy compliance.
+- [x] Train a custom wake word. Evaluate vocabulary adaptation for Whisper and voice customization for Piper with authorized samples.
+- [x] Build a Home Assistant evaluation set from synthetic cases. Cover aliases, follow-ups, brightness, group counts, missing devices, denied writes and unverified results. Hold out households, device names and paraphrases.
+- [x] Repeat each simulated turn and score consistency, exact state and number preservation, correct uncertainty, naturalness and response latency against the constrained Phase 12 baseline. Block promotion on any fabricated device action, false verification, changed reading or unauthorized call.
+- [x] Compare prompts, retrieval, adapter fine-tuning and quantization for local language models. Record suitability and resource costs.
+- [x] Register artifacts with provenance, compatibility and evaluation results. Require manual promotion, run simulated regressions and test rollback.
+
+### Progress on 2026-12-23
+
+The [home-v1 baseline](README.md#phase-15-model-evaluation) passed 42 simulated turns across development and held-out homes. All 92 agent tests passed, along with targeted ESLint and API test type checks. The fixture tests deterministic policy and fallback behavior. Serving-model evaluation and deployment rollback remain open. See [ADR-0014](../adr/0014-model-lifecycle.md).
+
+Household assistant v2 retains the [reloadable profile](../infrastructure/configuration.md#household-assistant-profile) and removes the conversational allowlist. The operator selected household controls, greetings, assistant help and saved notes. Satellite grants inform the prompt. Model-selected operations remain limited to two validated reads under ADR-0019. Account linking, playback and web search remain future extensions.
+
+The operator approved a small isolated GPU experiment. [Three LoRA trials](model-training.md) used only synthetic data. The third candidate scored 22/24 against 11/24 for its base. The latest eight unseen selections passed. An invented temperature tool and an incorrect read choice block promotion. The API rejects the invented tool. Adapter rollback reproduced the baseline in all three trials. A repeat of v3 reproduced identical weights and all 40 responses. Workspace lint, TypeScript and builds passed. The final Vitest run passed 387 tests, including the rejected temperature tool. No serving changes, household calls or personal dataset exports were made.
+
+The approved [1.5B comparison](model-training.md#larger-model-comparison) kept the v3 data, prompts and training settings fixed. The larger adapter passed 24/24 original selections and 11/12 fresh selections. The smaller adapter also passed 11/12 fresh selections. The larger model advertised unavailable TV controls and suggested a read for an explicit target ID. Both candidates remain blocked. Disabling the larger adapter reproduced all 40 baseline replies. Three comparison tests passed. Further capability and targeting examples, fresh evaluation and isolated serving validation remain open.
+
+The [v4 conversation trial](model-training.md#v4-results) trained a fresh 1.5B adapter on 231 synthetic examples and compared both versions on 80 matched inputs. Exact selections improved from 43/46 to 44/46. All seven experiment tests passed and rollback restored 62/62 baseline replies. Both review runs blocked promotion. V4 still proposed a read for a raw ID, declined a valid brightness request and misstated retention and read-only capabilities. The serving model remains unchanged.
+
+The [v5 session facts trial](model-training.md#v5-results) added server-derived lighting and retention descriptions to browser and satellite chat. Training used 299 synthetic examples. V5 passed 52/54 selections against 50/54 for v4 and reproduced 84/84 baseline replies after rollback. Both reviews blocked promotion. Compound requests, brightness paraphrases and distinctions between history and explicit notes need further evaluation. All 389 workspace tests and eight experiment tests passed, along with API type checks and targeted lint. No live deployment was performed.
+
+### Progress on 2026-12-24
+
+The [v6 trial](model-training.md#v6-results) trained on 367 synthetic examples. On 124 matched inputs, exact selections rose from 61/64 to 63/64 with both versions scoring 9/10 on new requests. V6 missed both compass recall cases and confused notes with history. Both reviews blocked promotion. All 11 experiment tests passed and disabling v6 restored 106/106 main evaluation replies. Serving and household devices were unchanged.
+
+The [V7 isolated trial](model-training.md#v7-isolated-serving-and-speech-trials) completed on 2026-12-24. The deployed V6 selector scored 11/12 compared with 6/12 for Qwen3. Rollback restored all 12 baseline decisions. Both validated narration paths preserved all six results on both passes. Qwen3 invented a memory and overstated permissions. The custom wake model had more false positives than the browser baseline. Piper speed and Whisper vocabulary trials used only local synthetic speech. All candidates remain blocked from promotion. No household devices were contacted. Workspace CI passed with 390 tests, 17 offline experiment tests passed and Compose configuration validated.
+
+After a report of truncated speech, the [short-command comparison](model-training.md#short-command-verification) improved “List lights” from 1/6 to 6/6 on paired synthetic clips. The local medium.en service now uses the tested context. Browser voice requests containing only “List” prompt a retry. All 393 workspace tests and 19 experiment tests passed. Live Wyoming checks passed on 12 synthetic inputs. Real microphone accuracy remains unverified.
 
 ### Acceptance Criteria
 
@@ -1359,7 +1366,9 @@ Deploy a candidate to a test satellite or isolated server, measure it and restor
 
 ## Phase 16 — Multimodal vision capabilities
 
-**Status:** Not Started
+**Status:** Deferred
+
+Skipped for now by operator decision on 2026-12-24. Keep camera, video and vision work out of Phase 17. Preserve the tasks below for a future decision to resume.
 
 **Milestone:** M8
 
